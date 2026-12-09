@@ -45,7 +45,7 @@ class PersonRepository
             $params[] = $filter['status'];
         }
 
-        $sql = 'SELECT p.id, p.vorname, p.nachname, p.geburtsname,
+        $sql = 'SELECT p.id, p.titel, p.vorname, p.nachname, p.geburtsname,
                        p.geburtsdatum, p.geburtsdatum_genauigkeit,
                        p.sterbedatum, p.sterbedatum_genauigkeit,
                        p.biografie_kurz, p.bemerkung, p.biografie_dokument_id,
@@ -72,7 +72,7 @@ class PersonRepository
     public function findByName(string $nachname, ?string $vorname): ?array
     {
         $stmt = $this->pdo->prepare(
-            'SELECT id, vorname, nachname, geburtsname, geburtsdatum, sterbedatum,
+            'SELECT id, titel, vorname, nachname, geburtsname, geburtsdatum, sterbedatum,
                     biografie_kurz, wikipedia_name, wikidata_id_person
              FROM personen
              WHERE LOWER(nachname) = LOWER(?)
@@ -87,7 +87,7 @@ class PersonRepository
     public function findById(int $id): ?array
     {
         $stmt = $this->pdo->prepare(
-            'SELECT p.id, p.vorname, p.nachname, p.geburtsname,
+            'SELECT p.id, p.titel, p.vorname, p.nachname, p.geburtsname,
                     p.geburtsdatum, p.geburtsdatum_genauigkeit,
                     p.sterbedatum, p.sterbedatum_genauigkeit,
                     p.biografie_kurz, p.bemerkung, p.biografie_dokument_id,
@@ -108,15 +108,16 @@ class PersonRepository
     {
         $stmt = $this->pdo->prepare(
             'INSERT INTO personen
-                (vorname, nachname, geburtsname,
+                (titel, vorname, nachname, geburtsname,
                  geburtsdatum, geburtsdatum_genauigkeit,
                  sterbedatum, sterbedatum_genauigkeit,
                  biografie_kurz, bemerkung, wikipedia_name, wikidata_id_person,
                  status, erstellt_von, geaendert_von)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
 
         $stmt->execute([
+            self::normalisiereTitel($data['titel'] ?? null),
             $data['vorname']                     ?? null,
             $data['nachname'],
             $data['geburtsname']                 ?? null,
@@ -140,6 +141,7 @@ class PersonRepository
     {
         $stmt = $this->pdo->prepare(
             'UPDATE personen SET
+                titel                       = ?,
                 vorname                     = ?,
                 nachname                    = ?,
                 geburtsname                 = ?,
@@ -157,6 +159,7 @@ class PersonRepository
         );
 
         $stmt->execute([
+            self::normalisiereTitel($data['titel'] ?? null),
             $data['vorname']                     ?? null,
             $data['nachname'],
             $data['geburtsname']                 ?? null,
@@ -197,5 +200,14 @@ class PersonRepository
         $stmt = $this->pdo->prepare('DELETE FROM personen WHERE id = ?');
         $stmt->execute([$id]);
         return $stmt->rowCount() > 0;
+    }
+
+    /**
+     * Titel bereinigen: Leerzeichen trimmen, leere Werte als NULL speichern.
+     */
+    public static function normalisiereTitel(?string $titel): ?string
+    {
+        $titel = trim((string) $titel);
+        return $titel === '' ? null : $titel;
     }
 }

@@ -646,7 +646,7 @@ document.addEventListener('alpine:init', () => {
         // ----- Löschen -----------------------------------------------------
         openDelete(stein) {
             this.deleteId        = stein.id;
-            this.deleteSteinName = [stein.vorname, stein.nachname].filter(Boolean).join(' ')
+            this.deleteSteinName = [stein.titel, stein.vorname, stein.nachname].filter(Boolean).join(' ')
                                  + ' – '
                                  + ([stein.strasse_aktuell, stein.hausnummer_aktuell].filter(Boolean).join(' ') || '?');
             this.deleteConfirmOpen = true;
@@ -672,7 +672,7 @@ document.addEventListener('alpine:init', () => {
 
         // ----- Hilfsfunktionen ---------------------------------------------
         personAnzeige(stein) {
-            return [stein.vorname, stein.nachname].filter(Boolean).join(' ') || '–';
+            return [stein.titel, stein.vorname, stein.nachname].filter(Boolean).join(' ') || '–';
         },
 
         adresseAnzeige(stein) {

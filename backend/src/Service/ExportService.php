@@ -164,7 +164,7 @@ class ExportService
             }
             $result[] = [
                 'lokal_id'    => (int) $stein['id'],
-                'person'      => trim(($stein['nachname'] ?? '') . ', ' . ($stein['vorname'] ?? '')),
+                'person'      => trim(($stein['nachname'] ?? '') . ', ' . $this->vornameMitTitel($stein)),
                 'adresse'     => trim(($stein['strasse'] ?? '') . ' ' . ($stein['hausnummer'] ?? '')),
                 'osm_id'      => $stein['osm_id'] ? (int) $stein['osm_id'] : null,
                 'stadtteil'   => $stein['stadtteil'] ?? null,
@@ -233,7 +233,7 @@ class ExportService
             }
             $alleSteineVerarbeitet[] = [
                 'lokal_id'    => (int) $stein['id'],
-                'person'      => trim(($stein['nachname'] ?? '') . ', ' . ($stein['vorname'] ?? '')),
+                'person'      => trim(($stein['nachname'] ?? '') . ', ' . $this->vornameMitTitel($stein)),
                 'adresse'     => trim(($stein['strasse'] ?? '') . ' ' . ($stein['hausnummer'] ?? '')),
                 'osm_id'      => $stein['osm_id'] ? (int) $stein['osm_id'] : null,
                 'stadtteil'   => $stein['stadtteil'] ?? null,
@@ -595,6 +595,7 @@ class ExportService
     private function buildRenderVars(array $stein): array
     {
         return [
+            '[[PERSON.TITEL]]'            => $stein['titel']                ?? '',
             '[[PERSON.VORNAME]]'          => $stein['vorname']              ?? '',
             '[[PERSON.NACHNAME]]'         => $stein['nachname']             ?? '',
             '[[PERSON.GEBURTSNAME]]'      => $stein['geburtsname']          ?? '',
@@ -604,12 +605,12 @@ class ExportService
             '[[PERSON.WIKIDATA_ID]]'      => $stein['wikidata_id_person']   ?? '',
             '[[PERSON.BIOGRAFIE_KURZ]]'   => $stein['biografie_kurz']       ?? '',
             '[[PERSON.NAME_VOLL]]'        => trim(
-                ($stein['nachname'] ?? '') . ', ' . ($stein['vorname'] ?? '')
+                ($stein['nachname'] ?? '') . ', ' . $this->vornameMitTitel($stein)
                 . (($stein['geburtsname'] ?? '') !== '' ? ' geb. ' . $stein['geburtsname'] : '')
             ),
             '[[PERSON.NAME_VOLL_WIKIPEDIA]]' => (function() use ($stein): string {
                 $nameVoll = trim(
-                    ($stein['nachname'] ?? '') . ', ' . ($stein['vorname'] ?? '')
+                    ($stein['nachname'] ?? '') . ', ' . $this->vornameMitTitel($stein)
                     . (($stein['geburtsname'] ?? '') !== '' ? ' geb. ' . $stein['geburtsname'] : '')
                 );
                 $wpName = $stein['person_wikipedia_name'] ?? '';
@@ -619,7 +620,7 @@ class ExportService
             })(),
             // OSM-spezifisch: Vorname Nachname (geb. Geburtsname)
             '[[PERSON.NAME_OSM]]'         => trim(
-                ($stein['vorname'] ?? '') . ' ' . ($stein['nachname'] ?? '')
+                $this->vornameMitTitel($stein) . ' ' . ($stein['nachname'] ?? '')
                 . (($stein['geburtsname'] ?? '') !== '' ? ' (geb. ' . $stein['geburtsname'] . ')' : '')
             ),
 
@@ -770,6 +771,7 @@ class ExportService
         $stmt = $this->pdo->prepare(
             'SELECT
                 s.id,
+                p.titel,
                 p.vorname,                      p.nachname,             p.geburtsname,
                 p.geburtsdatum,                 p.geburtsdatum_genauigkeit,
                 p.sterbedatum,                  p.sterbedatum_genauigkeit,
@@ -964,5 +966,14 @@ class ExportService
             'monat' => (self::MONATE[$month] ?? '') . ' ' . $year,
             default => $day . '. ' . (self::MONATE[$month] ?? '') . ' ' . $year,
         };
+    }
+
+    /**
+     * Vorname mit vorangestelltem Titel, z. B. "Dr. Hans".
+     * Fehlt eines von beiden, wird nur das vorhandene geliefert.
+     */
+    private function vornameMitTitel(array $stein): string
+    {
+        return trim(($stein['titel'] ?? '') . ' ' . ($stein['vorname'] ?? ''));
     }
 }

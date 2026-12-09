@@ -420,6 +420,7 @@
                                             <thead>
                                                 <tr>
                                                     <th>Nachname</th>
+                                                    <th>Titel</th>
                                                     <th>Vorname</th>
                                                     <th>Geburtsname</th>
                                                     <th>Geboren</th>
@@ -433,6 +434,7 @@
                                                 <template x-for="p in personen" :key="p.id">
                                                     <tr class="tr-clickable" @click="openEdit(p)">
                                                         <td x-text="p.nachname"></td>
+                                                        <td x-text="p.titel || ''"></td>
                                                         <td x-text="p.vorname || '–'"></td>
                                                         <td x-text="p.geburtsname || '–'"></td>
                                                         <td x-text="formatDate(p.geburtsdatum, p.geburtsdatum_genauigkeit)"></td>
@@ -484,10 +486,15 @@
                                 </header>
 
                                 <form @submit.prevent="save()">
-                                    <div class="grid">
+                                    <div class="grid" style="grid-template-columns: 2fr 1fr 2fr;">
                                         <label>
                                             Nachname *
                                             <input id="p-nachname" type="text" x-model="form.nachname" required :disabled="saving">
+                                        </label>
+                                        <label>
+                                            Titel
+                                            <input type="text" x-model="form.titel" placeholder="z. B. Dr." maxlength="50" :disabled="saving"
+                                                   title="Akademischer Titel – nicht in den Vornamen schreiben">
                                         </label>
                                         <label>
                                             Vorname
@@ -908,7 +915,7 @@
                                         <template x-if="personDisplay">
                                             <div class="adresse-block">
                                                 <span style="flex:1; display:flex; align-items:center; gap:0.4rem; flex-wrap:wrap;">
-                                                    <span x-text="[personDisplay.vorname, personDisplay.nachname].filter(Boolean).join(' ')"></span>
+                                                    <span x-text="[personDisplay.titel, personDisplay.vorname, personDisplay.nachname].filter(Boolean).join(' ')"></span>
                                                     <span x-show="personDisplay.status" class="badge" :class="'badge-status-' + personDisplay.status" x-text="statusLabel(personDisplay.status)"></span>
                                                 </span>
                                                 <button type="button" class="btn-icon btn-outlined"
@@ -939,7 +946,7 @@
                                                     </template>
                                                     <template x-for="p in personLookup.ergebnisse" :key="p.id">
                                                         <div class="lookup-item" @click="personWaehlen(p)" style="display:flex; justify-content:space-between; align-items:baseline; gap:0.5rem;">
-                                                            <span x-text="[p.vorname, p.nachname].filter(Boolean).join(' ') + (p.geburtsname ? ' geb. ' + p.geburtsname : '')"></span>
+                                                            <span x-text="[p.titel, p.vorname, p.nachname].filter(Boolean).join(' ') + (p.geburtsname ? ' geb. ' + p.geburtsname : '')"></span>
                                                             <small x-text="formatDate(p.geburtsdatum, p.geburtsdatum_genauigkeit)"
                                                                    style="color:var(--pico-muted-color); white-space:nowrap; flex-shrink:0;"></small>
                                                         </div>
@@ -1782,7 +1789,7 @@
                                                 <tbody>
                                                     <template x-for="stein in linkedSteine" :key="stein.id">
                                                         <tr>
-                                                            <td x-text="[stein.vorname, stein.nachname].filter(Boolean).join(' ')"></td>
+                                                            <td x-text="[stein.titel, stein.vorname, stein.nachname].filter(Boolean).join(' ')"></td>
                                                             <td><span class="badge" :class="'badge-status-' + stein.status" x-text="statusLabel(stein.status)"></span></td>
                                                             <td style="text-align:right; white-space:nowrap;">
                                                                 <button class="btn-icon btn-outlined"
@@ -2452,7 +2459,7 @@
                                                         <td>
                                                             <template x-if="zeile.person">
                                                                 <span>
-                                                                    <span x-text="[zeile.person.vorname, zeile.person.nachname].filter(Boolean).join(' ')"></span>
+                                                                    <span x-text="[zeile.person.titel, zeile.person.vorname, zeile.person.nachname].filter(Boolean).join(' ')"></span>
                                                                     <span style="color:var(--pico-muted-color); font-size:0.75rem;"
                                                                           x-text="' (' + personStatusLabel(zeile.person_status) + ')'"></span>
                                                                 </span>

@@ -59,6 +59,7 @@ INSERT INTO konfiguration (schluessel, wert, beschreibung) VALUES
 
 CREATE TABLE IF NOT EXISTS personen (
     id                  INT             NOT NULL AUTO_INCREMENT,
+    titel               VARCHAR(50)     COMMENT 'Akademischer Titel, z. B. Dr.',
     vorname             VARCHAR(255),
     nachname            VARCHAR(255)    NOT NULL,
     geburtsname         VARCHAR(255),
@@ -67,6 +68,7 @@ CREATE TABLE IF NOT EXISTS personen (
     sterbedatum                 DATE,
     sterbedatum_genauigkeit     ENUM('tag', 'monat', 'jahr'),
     biografie_kurz          TEXT,
+    bemerkung               TEXT            COMMENT 'Freies internes Bemerkungsfeld',
     biografie_dokument_id   INT NULL    COMMENT 'Biografie-Dokument (max. 1 je Person)',
     wikipedia_name          VARCHAR(255),
     wikidata_id_person      VARCHAR(50),

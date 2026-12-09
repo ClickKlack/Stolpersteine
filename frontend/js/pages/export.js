@@ -65,8 +65,9 @@ document.addEventListener('alpine:init', () => {
             ],
             zeile: [
                 { gruppe: 'Person', items: [
-                    { key: '[[PERSON.NAME_VOLL]]',           info: 'Nachname, Vorname (geb. Geburtsname)' },
-                    { key: '[[PERSON.NAME_VOLL_WIKIPEDIA]]', info: 'Wie NAME_VOLL, aber als Wikipedia-Link: [[Artikelname|Nachname, Vorname]]' },
+                    { key: '[[PERSON.NAME_VOLL]]',           info: 'Nachname, Titel Vorname (geb. Geburtsname)' },
+                    { key: '[[PERSON.NAME_VOLL_WIKIPEDIA]]', info: 'Wie NAME_VOLL, aber als Wikipedia-Link: [[Artikelname|Nachname, Titel Vorname]]' },
+                    { key: '[[PERSON.TITEL]]',          info: 'Akademischer Titel, z. B. Dr.' },
                     { key: '[[PERSON.VORNAME]]',        info: 'Vorname' },
                     { key: '[[PERSON.NACHNAME]]',       info: 'Nachname' },
                     { key: '[[PERSON.GEBURTSNAME]]',    info: 'Geburtsname' },
@@ -413,8 +414,9 @@ document.addEventListener('alpine:init', () => {
             ],
             tags: [
                 { gruppe: 'Person', items: [
-                    { key: '[[PERSON.NAME_OSM]]',    info: 'Vorname Nachname (geb. Geburtsname) – OSM-Format' },
-                    { key: '[[PERSON.NAME_VOLL]]',   info: 'Nachname, Vorname geb. Geburtsname – Wikipedia-Format' },
+                    { key: '[[PERSON.NAME_OSM]]',    info: 'Titel Vorname Nachname (geb. Geburtsname) – OSM-Format' },
+                    { key: '[[PERSON.NAME_VOLL]]',   info: 'Nachname, Titel Vorname geb. Geburtsname – Wikipedia-Format' },
+                    { key: '[[PERSON.TITEL]]',       info: 'Akademischer Titel, z. B. Dr.' },
                     { key: '[[PERSON.VORNAME]]',     info: 'Vorname' },
                     { key: '[[PERSON.NACHNAME]]',    info: 'Nachname' },
                     { key: '[[PERSON.WIKIDATA_ID]]', info: 'Wikidata-ID der Person (für subject:wikidata)' },

@@ -308,7 +308,7 @@ class DokumentRepository
     private function getPersonen(int $dokId): array
     {
         $stmt = $this->pdo->prepare(
-            'SELECT p.id, p.vorname, p.nachname, p.geburtsname, p.geburtsdatum,
+            'SELECT p.id, p.titel, p.vorname, p.nachname, p.geburtsname, p.geburtsdatum,
                     (p.biografie_dokument_id = ?) AS ist_biografie
              FROM dokument_personen dp
              JOIN personen p ON p.id = dp.person_id

@@ -239,6 +239,7 @@ document.addEventListener('alpine:init', () => {
 
         feldLabel(feld) {
             const labels = {
+                titel:                'Titel (z. B. Dr.)',
                 nachname:             'Nachname *',
                 vorname:              'Vorname',
                 geburtsname:          'Geburtsname',

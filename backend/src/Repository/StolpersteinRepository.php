@@ -78,7 +78,7 @@ class StolpersteinRepository
         }
 
         $sql = 'SELECT s.id, s.person_id, s.verlegeort_id,
-                       p.vorname, p.nachname, p.status AS person_status,
+                       p.titel, p.vorname, p.nachname, p.status AS person_status,
                        str.name AS strasse_aktuell, v.hausnummer_aktuell,
                        st.name  AS stadtteil, v.status AS verlegeort_status,
                        s.inschrift, s.verlegedatum, s.status, s.zustand,
@@ -113,7 +113,7 @@ class StolpersteinRepository
     {
         $stmt = $this->pdo->prepare(
             'SELECT s.*,
-                    p.vorname, p.nachname, p.geburtsdatum, p.sterbedatum,
+                    p.titel, p.vorname, p.nachname, p.geburtsdatum, p.sterbedatum,
                     p.status  AS person_status,
                     str.name AS strasse_aktuell, v.hausnummer_aktuell,
                     v.beschreibung AS verlegeort_beschreibung,

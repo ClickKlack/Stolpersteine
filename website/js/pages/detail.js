@@ -39,7 +39,8 @@ document.addEventListener('alpine:init', () => {
 
         get name() {
             if (!this.stein) return '';
-            const teile = [this.stein.nachname, this.stein.vorname].filter(Boolean);
+            const vorname = [this.stein.titel, this.stein.vorname].filter(Boolean).join(' ');
+            const teile   = [this.stein.nachname, vorname].filter(Boolean);
             if (this.stein.geburtsname) teile.push(`geb. ${this.stein.geburtsname}`);
             return teile.join(', ');
         },

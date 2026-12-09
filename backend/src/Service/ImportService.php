@@ -20,7 +20,7 @@ class ImportService
 {
     // Felder die aus der Excel-Datei gemappt werden können
     private const PERSON_FIELDS = [
-        'nachname', 'vorname', 'geburtsname',
+        'titel', 'nachname', 'vorname', 'geburtsname',
         'geburtsdatum', 'sterbedatum', 'biografie_kurz',
         'wikipedia_name', 'wikidata_id_person',
     ];
@@ -47,6 +47,10 @@ class ImportService
     ];
 
     private const DATE_FIELDS = ['geburtsdatum', 'sterbedatum', 'verlegedatum'];
+
+    // Akademische Titel, die aus Vor- und Nachname abgetrennt werden.
+    // Längere Varianten zuerst, damit "Dr. med." nicht als "Dr." erkannt wird.
+    private const TITEL_MUSTER = '/(?<![\\p{L}.-])(Prof\\.|Dr\\.\\s?(?:med\\.\\s?dent|rer\\.\\s?nat|med|phil|jur|theol|h\\.\\s?c)\\.|Dr\\.|Dipl\\.-Ing\\.)(?=\\s|$)/u';
 
     private PersonRepository $personRepo;
     private VerlegeortRepository $ortRepo;
@@ -255,6 +259,8 @@ class ImportService
                 }
                 $data[$field] = $cellValue;
             }
+
+            $data = $this->trenneTitel($data);
 
             // Leerzeilen überspringen (kein Nachname vorhanden)
             if (empty($data['nachname'])) {
@@ -545,6 +551,42 @@ class ImportService
             }
         }
         return $result;
+    }
+
+    /**
+     * Trennt akademische Titel aus Vor- und Nachname ab und legt sie in 'titel' ab.
+     * Erkennt "Dr. Hans", "Hans Dr.", "Prof. Dr. Hans", "Dr. med. Hans" usw.
+     * Ein per Spalte gemappter Titel bleibt erhalten und steht vorne.
+     */
+    private function trenneTitel(array $data): array
+    {
+        $titel = [];
+        $gemappt = trim((string) ($data['titel'] ?? ''));
+        if ($gemappt !== '') {
+            $titel[] = $gemappt;
+        }
+
+        foreach (['vorname', 'nachname'] as $feld) {
+            $wert = (string) ($data[$feld] ?? '');
+            if ($wert === '' || !preg_match_all(self::TITEL_MUSTER, $wert, $treffer)) {
+                continue;
+            }
+            foreach ($treffer[1] as $t) {
+                $t = preg_replace('/\\.\\s*(?=\\p{L})/u', '. ', $t);   // "Dr.med." → "Dr. med."
+                if (!in_array($t, $titel, true)) {
+                    $titel[] = $t;
+                }
+            }
+            $rest = trim(preg_replace('/\\s+/u', ' ', preg_replace(self::TITEL_MUSTER, ' ', $wert)));
+            $data[$feld] = $rest !== '' ? $rest : null;
+
+            Logger::get()->debug('Import: Titel abgetrennt', [
+                'feld' => $feld, 'vorher' => $wert, 'nachher' => $data[$feld], 'titel' => $treffer[1],
+            ]);
+        }
+
+        $data['titel'] = $titel !== [] ? implode(' ', $titel) : null;
+        return $data;
     }
 
     private function personKey(array $data): string

@@ -77,7 +77,7 @@ class SuchindexService
     {
         $stmt = $this->pdo->prepare(
             'SELECT s.id, s.inschrift, s.verlegedatum,
-                    p.vorname, p.nachname, p.geburtsname, p.geburtsdatum, p.sterbedatum, p.biografie_kurz,
+                    p.titel, p.vorname, p.nachname, p.geburtsname, p.geburtsdatum, p.sterbedatum, p.biografie_kurz,
                     str.name AS strasse_aktuell, v.hausnummer_aktuell,
                     st.name  AS stadtteil, pl.plz AS plz_aktuell,
                     v.beschreibung AS ort_beschreibung, v.bemerkung_historisch
@@ -98,6 +98,7 @@ class SuchindexService
     private function buildPersonSection(array $stein): string
     {
         $teile = array_filter([
+            $stein['titel'],
             $stein['vorname'],
             $stein['nachname'],
             $stein['geburtsname'] ? 'geb. ' . $stein['geburtsname'] : null,

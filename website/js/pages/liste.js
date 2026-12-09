@@ -65,7 +65,8 @@ document.addEventListener('alpine:init', () => {
         },
 
         _formatName(s) {
-            const teile = [s.nachname, s.vorname].filter(Boolean);
+            const vorname = [s.titel, s.vorname].filter(Boolean).join(' ');
+            const teile   = [s.nachname, vorname].filter(Boolean);
             if (s.geburtsname) teile.push(`geb. ${s.geburtsname}`);
             return teile.join(', ');
         },

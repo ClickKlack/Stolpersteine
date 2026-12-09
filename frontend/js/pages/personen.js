@@ -17,6 +17,7 @@ document.addEventListener('alpine:init', () => {
         editId: null,
 
         form: {
+            titel:           '',
             vorname:         '',
             nachname:        '',
             geburtsname:     '',
@@ -86,7 +87,7 @@ document.addEventListener('alpine:init', () => {
             this.modalMode = 'create';
             this.editId    = null;
             this.form = {
-                vorname: '', nachname: '', geburtsname: '',
+                titel: '', vorname: '', nachname: '', geburtsname: '',
                 geburtsdatum_genauigkeit: 'tag', geburtsdatum_voll: '',
                 geburtsdatum_jahr: '', geburtsdatum_monat: '',
                 sterbedatum_genauigkeit: 'tag', sterbedatum_voll: '',
@@ -109,6 +110,7 @@ document.addEventListener('alpine:init', () => {
             const ster = this._decompose(person.sterbedatum,  person.sterbedatum_genauigkeit);
 
             this.form = {
+                titel:              person.titel              ?? '',
                 vorname:            person.vorname            ?? '',
                 nachname:           person.nachname           ?? '',
                 geburtsname:        person.geburtsname        ?? '',
@@ -153,6 +155,7 @@ document.addEventListener('alpine:init', () => {
             this.formError = null;
             try {
                 const payload = {
+                    titel:              this.form.titel?.trim()      || null,
                     vorname:            this.form.vorname            || null,
                     nachname:           this.form.nachname,
                     geburtsname:        this.form.geburtsname        || null,
@@ -186,7 +189,7 @@ document.addEventListener('alpine:init', () => {
         // ----- Löschen -----------------------------------------------------
         openDelete(person) {
             this.deleteId          = person.id;
-            this.deletePersonName  = [person.vorname, person.nachname].filter(Boolean).join(' ');
+            this.deletePersonName  = [person.titel, person.vorname, person.nachname].filter(Boolean).join(' ');
             this.deleteConfirmOpen = true;
         },
 

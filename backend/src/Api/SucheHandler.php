@@ -31,7 +31,7 @@ class SucheHandler extends BaseHandler
         $pdo    = Database::connection();
         $select = 's.id, s.status, s.zustand, s.verlegedatum,
                    s.wikidata_id_stein, s.osm_id,
-                   p.vorname, p.nachname,
+                   p.titel, p.vorname, p.nachname,
                    str.name AS strasse_aktuell, v.hausnummer_aktuell,
                    st.name  AS stadtteil';
         $joins  = 'JOIN personen    p   ON p.id  = s.person_id
