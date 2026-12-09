@@ -41,3 +41,6 @@ TODO.md
 # Bruno – Environments mit Secrets (production, staging)
 bruno/environments/production.bru
 bruno/environments/staging.bru
+
+# DB-Backups (personenbezogene Daten)
+backups/
