@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Stolpersteine\Api;
 
 use Stolpersteine\Auth\Auth;
+use Stolpersteine\Config\Logger;
+use Stolpersteine\Repository\PersonRepository;
 use Stolpersteine\Repository\StolpersteinRepository;
+use Stolpersteine\Repository\VerlegeortRepository;
 use Stolpersteine\Repository\AuditRepository;
 use Stolpersteine\Service\SuchindexService;
 
@@ -67,6 +70,7 @@ class StolpersteineHandler extends BaseHandler
         $stein = $this->repo->findById($id);
 
         AuditRepository::log($user['benutzername'], 'INSERT', 'stolpersteine', $id, null, $stein);
+        Logger::get()->info('Stolperstein erstellt', ['id' => $id, 'person_id' => $body['person_id'], 'verlegeort_id' => $body['verlegeort_id'], 'von' => $user['benutzername']]);
         $this->suchindex->update($id);
 
         Response::created($stein);
@@ -86,10 +90,26 @@ class StolpersteineHandler extends BaseHandler
 
         $this->validateRequiredFields($body);
 
-        // Status darf nur aus "validierung" heraus wenn Person UND Verlegeort "ok" sind
+        // Status darf nur aus "validierung" heraus wenn Person UND Verlegeort "ok" sind.
+        // Geprüft werden die im Request gewählten Datensätze, nicht die bisher zugeordneten –
+        // sonst scheitert die Freigabe, wenn Person oder Verlegeort im selben Schritt gewechselt werden.
         $neuerStatus = $body['status'] ?? $alt['status'];
         if ($neuerStatus !== 'validierung') {
-            if (($alt['person_status'] ?? '') !== 'ok' || ($alt['verlegeort_status'] ?? '') !== 'ok') {
+            $person     = (new PersonRepository())->findById((int) $body['person_id']);
+            $verlegeort = (new VerlegeortRepository())->findById((int) $body['verlegeort_id']);
+            $personStatus     = $person['status']     ?? '';
+            $verlegeortStatus = $verlegeort['status'] ?? '';
+
+            if ($personStatus !== 'ok' || $verlegeortStatus !== 'ok') {
+                Logger::get()->warning('Statusänderung Stolperstein abgelehnt: Person/Verlegeort nicht ok', [
+                    'id'                => $id,
+                    'status_neu'        => $neuerStatus,
+                    'person_id'         => $body['person_id'],
+                    'person_status'     => $personStatus,
+                    'verlegeort_id'     => $body['verlegeort_id'],
+                    'verlegeort_status' => $verlegeortStatus,
+                    'von'               => $user['benutzername'],
+                ]);
                 Response::error(
                     'Der Status des Stolpersteins kann erst geändert werden, wenn Person und Verlegeort den Status "Ok" haben.',
                     422
@@ -101,6 +121,13 @@ class StolpersteineHandler extends BaseHandler
         $neu = $this->repo->findById($id);
 
         AuditRepository::log($user['benutzername'], 'UPDATE', 'stolpersteine', $id, $alt, $neu);
+        Logger::get()->info('Stolperstein aktualisiert', [
+            'id'            => $id,
+            'status'        => $neu['status'] ?? null,
+            'verlegeort_id' => $neu['verlegeort_id'] ?? null,
+            'person_id'     => $neu['person_id'] ?? null,
+            'von'           => $user['benutzername'],
+        ]);
         $this->suchindex->update($id);
 
         Response::success($neu);
@@ -120,6 +147,7 @@ class StolpersteineHandler extends BaseHandler
         $this->repo->delete($id);
 
         AuditRepository::log($user['benutzername'], 'DELETE', 'stolpersteine', $id, $alt, null);
+        Logger::get()->info('Stolperstein gelöscht', ['id' => $id, 'von' => $user['benutzername']]);
 
         Response::noContent();
     }

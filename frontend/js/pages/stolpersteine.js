@@ -293,7 +293,12 @@ document.addEventListener('alpine:init', () => {
 
         personWaehlen(person) {
             this.form.person_id = person.id;
-            this.personDisplay  = { id: person.id, vorname: person.vorname || '', nachname: person.nachname || '' };
+            this.personDisplay  = {
+                id:       person.id,
+                vorname:  person.vorname  || '',
+                nachname: person.nachname || '',
+                status:   person.status   || '',
+            };
             this._resetPersonLookup();
         },
 
@@ -338,6 +343,7 @@ document.addEventListener('alpine:init', () => {
                 beschreibung: ort.beschreibung     || '',
                 stadtteil:  ort.stadtteil          || '',
                 plz:        ort.plz_aktuell        || '',
+                status:     ort.status             || '',
             };
             this.verlegeortGrid = {
                 n: ort.grid_n ? parseInt(ort.grid_n) : null,
