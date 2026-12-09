@@ -29,31 +29,85 @@ document.addEventListener('alpine:init', () => {
                 .map(([key, n]) => ({ key, n, pct: this.pct(n, total) }));
         },
 
-        // Anzahl im Balken nur anzeigen wenn Segment breit genug (≥ 8%)
-        segLabel(seg) {
-            return seg.pct >= 8 ? String(seg.n) : '';
+        // Zahl mit Tausenderpunkt
+        zahl(n) {
+            return Number(n ?? 0).toLocaleString('de-DE');
         },
 
-        // Hintergrundfarbe je Status/Zustand/URL-Status
+        begruessung() {
+            const h = new Date().getHours();
+            const gruss = h < 11 ? 'Guten Morgen' : h < 18 ? 'Guten Tag' : 'Guten Abend';
+            const name = Alpine.store('auth').user?.benutzername;
+            return name ? `${gruss}, ${name}` : gruss;
+        },
+
+        heute() {
+            return new Date().toLocaleDateString('de-DE', {
+                weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+            });
+        },
+
+        // Konfiguration der Dashboard-Karten (KPI + Detail)
+        get karten() {
+            const s = this.stats;
+            if (!s) return [];
+            return [
+                {
+                    key: 'personen', titel: 'Personen', icon: 'dashPerson',
+                    gesamt: s.personen.gesamt, okText: 'validiert',
+                    charts: [{ label: 'Status', feld: 'status', data: s.personen.status }],
+                },
+                {
+                    key: 'stolpersteine', titel: 'Stolpersteine', icon: 'dashStein',
+                    gesamt: s.stolpersteine.gesamt, okText: 'freigegeben',
+                    charts: [
+                        { label: 'Status',  feld: 'status',  data: s.stolpersteine.status },
+                        { label: 'Zustand', feld: 'zustand', data: s.stolpersteine.zustand },
+                    ],
+                    stadtteile: s.stolpersteine.stadtteile,
+                },
+                {
+                    key: 'verlegeorte', titel: 'Verlegeorte', icon: 'dashOrt',
+                    gesamt: s.verlegeorte.gesamt, okText: 'freigegeben',
+                    charts: [{ label: 'Status', feld: 'status', data: s.verlegeorte.status }],
+                    stadtteile: s.verlegeorte.stadtteile,
+                },
+                {
+                    key: 'dokumente', titel: 'Dokumente', icon: 'dashDokument',
+                    gesamt: s.dokumente.gesamt, okText: 'erreichbar',
+                    charts: [{ label: 'URL-Status', feld: 'url_status', data: s.dokumente.url_status }],
+                },
+            ];
+        },
+
+        // Anteil "in Ordnung" (grüne Schlüssel) im ersten Diagramm der Karte
+        okQuote(k) {
+            const data = k.charts[0]?.data || {};
+            const ok = ['ok', 'freigegeben', 'verfuegbar']
+                .reduce((sum, key) => sum + (data[key] || 0), 0);
+            return this.pct(ok, k.gesamt);
+        },
+
+        // Farbe je Status/Zustand/URL-Status
         statusColor(key) {
             const map = {
-                ok:            '#dcfce7',
-                freigegeben:   '#dcfce7',
-                verfuegbar:    '#dcfce7',
-                validierung:   '#fef3c7',
-                neu:           '#dbeafe',
-                archiviert:    '#f3f4f6',
-                kein_stein:    '#fce7f3',
-                fehlerhaft:    '#fee2e2',
-                stein_fehlend: '#fee2e2',
-                beschaedigt:   '#ffedd5',
-                unleserlich:   '#fef9c3',
-                ohne_url:      '#f3f4f6',
-                ungeprueft:    '#fef3c7',
-                umleitung:     '#dbeafe',
-                fehler:        '#fee2e2',
+                ok:            '#22c55e',
+                freigegeben:   '#22c55e',
+                verfuegbar:    '#22c55e',
+                validierung:   '#f59e0b',
+                ungeprueft:    '#f59e0b',
+                neu:           '#3b82f6',
+                umleitung:     '#3b82f6',
+                archiviert:    '#94a3b8',
+                ohne_url:      '#94a3b8',
+                kein_stein:    '#ec4899',
+                fehlerhaft:    '#ef4444',
+                stein_fehlend: '#ef4444',
+                fehler:        '#ef4444',
+                beschaedigt:   '#f97316',
+                unleserlich:   '#eab308',
             };
-            return map[key] ?? '#e5e7eb';
+            return map[key] ?? '#cbd5e1';
         },
 
         // Lesbares Label je Schlüssel

@@ -204,82 +204,48 @@
         <div>
 
             <!-- Navigation -->
-            <header class="container-fluid">
-                <nav>
-                    <a class="nav-brand" href="#dashboard"
-                       x-text="config.stadt_name ? 'Stolpersteine (' + config.stadt_name + ')' : 'Stolpersteine'">
+            <header class="app-header">
+                <nav class="app-nav">
+                    <a class="nav-brand" href="#dashboard">
+                        <span class="nav-brand-mark" aria-hidden="true"></span>
+                        <span class="nav-brand-text">
+                            <span>Stolpersteine</span>
+                            <small x-show="config.stadt_name" x-text="config.stadt_name"></small>
+                        </span>
                     </a>
 
                     <ul class="nav-links">
-                        <li>
-                            <a href="#dashboard"
-                               :class="{ active: router.is('dashboard') }">
-                                Dashboard
-                            </a>
-                        </li>
-                        <li>
-                            <a href="#personen"
-                               :class="{ active: router.is('personen') }">
-                                Personen
-                            </a>
-                        </li>
-                        <li>
-                            <a href="#stolpersteine"
-                               :class="{ active: router.is('stolpersteine') }">
-                                Stolpersteine
-                            </a>
-                        </li>
-                        <li>
-                            <a href="#verlegeorte"
-                               :class="{ active: router.is('verlegeorte') }">
-                                Verlegeorte
-                            </a>
-                        </li>
-                        <li>
-                            <a href="#dokumente"
-                               :class="{ active: router.is('dokumente') }">
-                                Dokumente
-                            </a>
-                        </li>
-                        <li>
-                            <a href="#import"
-                               :class="{ active: router.is('import') }">
-                                Import
-                            </a>
-                        </li>
-                        <li x-show="auth.isAdmin">
-                            <a href="#export"
-                               :class="{ active: router.is('export') }">
-                                Export
-                            </a>
-                        </li>
-                        <li x-show="auth.isAdmin">
-                            <a href="#adressen"
-                               :class="{ active: router.is('adressen') }">
-                                Adressen
-                            </a>
-                        </li>
-                        <li x-show="auth.isAdmin">
-                            <a href="#benutzerverwaltung"
-                               :class="{ active: router.is('benutzerverwaltung') }">
-                                Benutzer
-                            </a>
-                        </li>
+                        <li><a href="#dashboard" :class="{ active: router.is('dashboard') }">Dashboard</a></li>
+                        <li><a href="#personen" :class="{ active: router.is('personen') }">Personen</a></li>
+                        <li><a href="#stolpersteine" :class="{ active: router.is('stolpersteine') }">Stolpersteine</a></li>
+                        <li><a href="#verlegeorte" :class="{ active: router.is('verlegeorte') }">Verlegeorte</a></li>
+                        <li><a href="#dokumente" :class="{ active: router.is('dokumente') }">Dokumente</a></li>
+                        <li><a href="#import" :class="{ active: router.is('import') }">Import</a></li>
+                        <li x-show="auth.isAdmin"><a href="#export" :class="{ active: router.is('export') }">Export</a></li>
+                        <li x-show="auth.isAdmin"><a href="#adressen" :class="{ active: router.is('adressen') }">Adressen</a></li>
+                        <li x-show="auth.isAdmin"><a href="#benutzerverwaltung" :class="{ active: router.is('benutzerverwaltung') }">Benutzer</a></li>
                     </ul>
 
-                    <ul style="list-style:none; margin:0; padding:0;">
-                        <li style="display:flex; align-items:center; gap:0.5rem;">
-                            <a href="#profil"
-                               :class="{ active: router.is('profil') }"
-                               style="font-size:0.9rem;"
-                               x-text="auth.user.benutzername">
-                            </a>
-                            <a href="#" role="button" class="outline" style="font-size:0.85rem; padding: 0.3rem 0.7rem;"
-                               @click.prevent="auth.logout()">
-                                Abmelden
-                            </a>
-                        </li>
-                    </ul>
+                    <!-- Benutzer-Menü -->
+                    <div class="user-menu" x-data="{ open: false }" @click.outside="open = false" @keydown.escape="open = false">
+                        <button type="button" class="user-chip" :class="{ active: open || router.is('profil') }"
+                                @click="open = !open" :aria-expanded="open" aria-haspopup="menu">
+                            <span class="user-avatar" x-text="(auth.user.benutzername || '?').charAt(0).toUpperCase()"></span>
+                            <span class="user-chip-text">
+                                <span class="user-chip-name" x-text="auth.user.benutzername"></span>
+                                <span class="user-chip-role" x-text="auth.user.rolle"></span>
+                            </span>
+                            <svg class="user-chip-caret" viewBox="0 0 20 20" width="14" height="14" fill="currentColor" aria-hidden="true">
+                                <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/>
+                            </svg>
+                        </button>
+                        <div class="user-dropdown" x-show="open" x-transition.opacity.duration.120ms x-cloak role="menu">
+                            <a href="#profil" role="menuitem" @click="open = false">Mein Profil</a>
+                            <hr>
+                            <a href="#" role="menuitem" class="user-dropdown-logout"
+                               @click.prevent="open = false; auth.logout()">Abmelden</a>
+                        </div>
+                    </div>
                 </nav>
             </header>
 
@@ -288,8 +254,13 @@
 
                 <!-- Dashboard -->
                 <template x-if="router.is('dashboard')">
-                    <div x-data="dashboardPage" x-init="init()">
-                        <h2>Dashboard</h2>
+                    <div x-data="dashboardPage" x-init="init()" class="dash">
+                        <div class="dash-head">
+                            <div>
+                                <h2 x-text="begruessung()"></h2>
+                                <p class="dash-sub" x-text="heute()"></p>
+                            </div>
+                        </div>
 
                         <div x-show="loading" class="loading-spinner">
                             <span aria-busy="true"></span> Lade Statistiken …
@@ -301,194 +272,98 @@
 
                         <template x-if="!loading && stats">
                             <div>
-
-                                <!-- PERSONEN -->
-                                <div class="dash-block">
-                                    <a class="dash-number" @click.prevent="navigateTo('personen')" href="#personen">
-                                        <div class="stat-value" x-text="stats.personen.gesamt"></div>
-                                        <div class="stat-label">Personen</div>
-                                    </a>
-                                    <div class="dash-charts">
-                                        <div class="dash-chart-label">Status</div>
-                                        <div class="stat-bar-chart">
-                                            <template x-for="seg in segmente(stats.personen.status, stats.personen.gesamt)" :key="seg.key">
-                                                <div class="stat-bar-segment"
-                                                     :style="{ width: seg.pct + '%', background: statusColor(seg.key) }"
-                                                     x-text="segLabel(seg)"></div>
-                                            </template>
-                                        </div>
-                                        <div class="stat-bar-legend">
-                                            <template x-for="seg in segmente(stats.personen.status, stats.personen.gesamt)" :key="seg.key">
-                                                <span class="stat-bar-legend-item">
-                                                    <span class="stat-bar-legend-dot" :style="{ background: statusColor(seg.key) }"></span>
-                                                    <span x-text="seg.n + '\u00a0' + statusLabel(seg.key)"></span>
-                                                </span>
-                                            </template>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <!-- VERLEGEORTE -->
-                                <div class="dash-block">
-                                    <a class="dash-number" @click.prevent="navigateTo('verlegeorte')" href="#verlegeorte">
-                                        <div class="stat-value" x-text="stats.verlegeorte.gesamt"></div>
-                                        <div class="stat-label">Verlegeorte</div>
-                                    </a>
-                                    <div class="dash-charts">
-                                        <div class="dash-chart-label">Status</div>
-                                        <div class="stat-bar-chart">
-                                            <template x-for="seg in segmente(stats.verlegeorte.status, stats.verlegeorte.gesamt)" :key="seg.key">
-                                                <div class="stat-bar-segment"
-                                                     :style="{ width: seg.pct + '%', background: statusColor(seg.key) }"
-                                                     x-text="segLabel(seg)"></div>
-                                            </template>
-                                        </div>
-                                        <div class="stat-bar-legend">
-                                            <template x-for="seg in segmente(stats.verlegeorte.status, stats.verlegeorte.gesamt)" :key="seg.key">
-                                                <span class="stat-bar-legend-item">
-                                                    <span class="stat-bar-legend-dot" :style="{ background: statusColor(seg.key) }"></span>
-                                                    <span x-text="seg.n + '\u00a0' + statusLabel(seg.key)"></span>
-                                                </span>
-                                            </template>
-                                        </div>
-                                        <details class="stadtteil-details">
-                                            <summary x-text="'Stadtteile (' + stats.verlegeorte.stadtteile.length + ')'"></summary>
-                                            <table class="stadtteil-table">
-                                                <tbody>
-                                                    <template x-for="st in stats.verlegeorte.stadtteile" :key="st.name">
-                                                        <tr>
-                                                            <td x-text="st.name"></td>
-                                                            <td x-text="st.gesamt"></td>
-                                                            <td style="width:100%;">
-                                                                <div class="stat-bar-chart" style="height:1.1rem;">
-                                                                    <template x-for="seg in segmente(st.status, st.gesamt)" :key="seg.key">
-                                                                        <div class="stat-bar-segment"
-                                                                             :style="{ width: seg.pct + '%', background: statusColor(seg.key) }"
-                                                                             x-text="segLabel(seg)"></div>
-                                                                    </template>
-                                                                </div>
-                                                            </td>
-                                                        </tr>
-                                                    </template>
-                                                </tbody>
-                                            </table>
-                                        </details>
-                                    </div>
-                                </div>
-
-                                <!-- STOLPERSTEINE -->
-                                <div class="dash-block">
-                                    <a class="dash-number" @click.prevent="navigateTo('stolpersteine')" href="#stolpersteine">
-                                        <div class="stat-value" x-text="stats.stolpersteine.gesamt"></div>
-                                        <div class="stat-label">Stolpersteine</div>
-                                    </a>
-                                    <div class="dash-charts">
-                                        <div class="dash-charts-row">
-                                            <div class="dash-chart">
-                                                <div class="dash-chart-label">Status</div>
-                                                <div class="stat-bar-chart">
-                                                    <template x-for="seg in segmente(stats.stolpersteine.status, stats.stolpersteine.gesamt)" :key="seg.key">
-                                                        <div class="stat-bar-segment"
-                                                             :style="{ width: seg.pct + '%', background: statusColor(seg.key) }"
-                                                             x-text="segLabel(seg)"></div>
-                                                    </template>
-                                                </div>
-                                                <div class="stat-bar-legend">
-                                                    <template x-for="seg in segmente(stats.stolpersteine.status, stats.stolpersteine.gesamt)" :key="seg.key">
-                                                        <span class="stat-bar-legend-item">
-                                                            <span class="stat-bar-legend-dot" :style="{ background: statusColor(seg.key) }"></span>
-                                                            <span x-text="seg.n + '\u00a0' + statusLabel(seg.key)"></span>
-                                                        </span>
-                                                    </template>
-                                                </div>
+                                <!-- KPI-Kacheln -->
+                                <div class="kpi-grid">
+                                    <template x-for="k in karten" :key="k.key">
+                                        <a class="kpi-card" :href="'#' + k.key" @click.prevent="navigateTo(k.key)">
+                                            <div class="kpi-top">
+                                                <span class="kpi-label" x-text="k.titel"></span>
+                                                <span class="kpi-icon" :class="'kpi-icon-' + k.key" x-html="ICONS[k.icon]"></span>
                                             </div>
-                                            <div class="dash-chart">
-                                                <div class="dash-chart-label">Zustand</div>
-                                                <div class="stat-bar-chart">
-                                                    <template x-for="seg in segmente(stats.stolpersteine.zustand, stats.stolpersteine.gesamt)" :key="seg.key">
-                                                        <div class="stat-bar-segment"
-                                                             :style="{ width: seg.pct + '%', background: statusColor(seg.key) }"
-                                                             x-text="segLabel(seg)"></div>
-                                                    </template>
-                                                </div>
-                                                <div class="stat-bar-legend">
-                                                    <template x-for="seg in segmente(stats.stolpersteine.zustand, stats.stolpersteine.gesamt)" :key="seg.key">
-                                                        <span class="stat-bar-legend-item">
-                                                            <span class="stat-bar-legend-dot" :style="{ background: statusColor(seg.key) }"></span>
-                                                            <span x-text="seg.n + '\u00a0' + statusLabel(seg.key)"></span>
-                                                        </span>
-                                                    </template>
-                                                </div>
+                                            <div class="kpi-value" x-text="zahl(k.gesamt)"></div>
+                                            <div class="kpi-meta">
+                                                <span class="kpi-ok" x-text="okQuote(k) + ' %'"></span>
+                                                <span x-text="k.okText"></span>
                                             </div>
-                                        </div>
-                                        <details class="stadtteil-details">
-                                            <summary x-text="'Stadtteile (' + stats.stolpersteine.stadtteile.length + ')'"></summary>
-                                            <table class="stadtteil-table">
-                                                <tbody>
-                                                    <template x-for="st in stats.stolpersteine.stadtteile" :key="st.name">
-                                                        <tr>
-                                                            <td x-text="st.name"></td>
-                                                            <td x-text="st.gesamt"></td>
-                                                            <td style="width:60%;">
-                                                                <div class="stat-bar-chart" style="height:1.1rem;">
-                                                                    <template x-for="seg in segmente(st.status, st.gesamt)" :key="seg.key">
-                                                                        <div class="stat-bar-segment"
-                                                                             :style="{ width: seg.pct + '%', background: statusColor(seg.key) }"
-                                                                             x-text="segLabel(seg)"></div>
-                                                                    </template>
-                                                                </div>
-                                                            </td>
-                                                            <td style="width:40%;">
-                                                                <div class="stat-bar-chart" style="height:1.1rem;">
-                                                                    <template x-for="seg in segmente(st.zustand, st.gesamt)" :key="seg.key">
-                                                                        <div class="stat-bar-segment"
-                                                                             :style="{ width: seg.pct + '%', background: statusColor(seg.key) }"
-                                                                             x-text="segLabel(seg)"></div>
-                                                                    </template>
-                                                                </div>
-                                                            </td>
-                                                        </tr>
-                                                    </template>
-                                                </tbody>
-                                            </table>
-                                        </details>
-                                    </div>
+                                            <div class="kpi-progress"><span :style="{ width: okQuote(k) + '%' }"></span></div>
+                                        </a>
+                                    </template>
                                 </div>
 
-                                <!-- DOKUMENTE -->
-                                <div class="dash-block">
-                                    <a class="dash-number" @click.prevent="navigateTo('dokumente')" href="#dokumente">
-                                        <div class="stat-value" x-text="stats.dokumente.gesamt"></div>
-                                        <div class="stat-label">Dokumente</div>
-                                    </a>
-                                    <div class="dash-charts">
-                                        <div class="dash-chart-label">URL-Status</div>
-                                        <div class="stat-bar-chart">
-                                            <template x-for="seg in segmente(stats.dokumente.url_status, stats.dokumente.gesamt)" :key="seg.key">
-                                                <div class="stat-bar-segment"
-                                                     :style="{ width: seg.pct + '%', background: statusColor(seg.key) }"
-                                                     x-text="segLabel(seg)"></div>
-                                            </template>
-                                        </div>
-                                        <div class="stat-bar-legend">
-                                            <template x-for="seg in segmente(stats.dokumente.url_status, stats.dokumente.gesamt)" :key="seg.key">
-                                                <span class="stat-bar-legend-item">
-                                                    <span class="stat-bar-legend-dot" :style="{ background: statusColor(seg.key) }"></span>
-                                                    <span x-text="seg.n + '\u00a0' + statusLabel(seg.key)"></span>
-                                                </span>
-                                            </template>
-                                        </div>
-                                    </div>
-                                </div>
+                                <!-- Detail-Karten -->
+                                <div class="dash-grid">
+                                    <template x-for="k in karten" :key="'d-' + k.key">
+                                        <section class="dash-card" :class="{ 'dash-card-wide': k.stadtteile }">
+                                            <header class="dash-card-head">
+                                                <h3 x-text="k.titel"></h3>
+                                                <a :href="'#' + k.key" @click.prevent="navigateTo(k.key)" class="dash-card-link">Öffnen →</a>
+                                            </header>
 
+                                            <div class="dash-charts-row">
+                                                <template x-for="c in k.charts" :key="c.label">
+                                                    <div class="dash-chart">
+                                                        <div class="dash-chart-label" x-text="c.label"></div>
+                                                        <div class="stat-bar-chart">
+                                                            <template x-for="seg in segmente(c.data, k.gesamt)" :key="seg.key">
+                                                                <div class="stat-bar-segment"
+                                                                     :style="{ width: seg.pct + '%', background: statusColor(seg.key) }"
+                                                                     :title="statusLabel(seg.key) + ': ' + seg.n + ' (' + seg.pct + ' %)'"></div>
+                                                            </template>
+                                                        </div>
+                                                        <ul class="stat-legend">
+                                                            <template x-for="seg in segmente(c.data, k.gesamt)" :key="seg.key">
+                                                                <li>
+                                                                    <span class="stat-legend-dot" :style="{ background: statusColor(seg.key) }"></span>
+                                                                    <span class="stat-legend-name" x-text="statusLabel(seg.key)"></span>
+                                                                    <span class="stat-legend-n" x-text="zahl(seg.n)"></span>
+                                                                    <span class="stat-legend-pct" x-text="seg.pct + ' %'"></span>
+                                                                </li>
+                                                            </template>
+                                                        </ul>
+                                                    </div>
+                                                </template>
+                                            </div>
+
+                                            <template x-if="k.stadtteile && k.stadtteile.length">
+                                                <details class="stadtteil-details">
+                                                    <summary x-text="'Nach Stadtteil (' + k.stadtteile.length + ')'"></summary>
+                                                    <table class="stadtteil-table">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>Stadtteil</th>
+                                                                <th>Anzahl</th>
+                                                                <template x-for="c in k.charts" :key="'h-' + c.label">
+                                                                    <th x-text="c.label"></th>
+                                                                </template>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            <template x-for="st in k.stadtteile" :key="st.name">
+                                                                <tr>
+                                                                    <td x-text="st.name"></td>
+                                                                    <td x-text="st.gesamt"></td>
+                                                                    <template x-for="c in k.charts" :key="st.name + c.feld">
+                                                                        <td class="stadtteil-bar">
+                                                                            <div class="stat-bar-chart">
+                                                                                <template x-for="seg in segmente(st[c.feld], st.gesamt)" :key="seg.key">
+                                                                                    <div class="stat-bar-segment"
+                                                                                         :style="{ width: seg.pct + '%', background: statusColor(seg.key) }"
+                                                                                         :title="statusLabel(seg.key) + ': ' + seg.n"></div>
+                                                                                </template>
+                                                                            </div>
+                                                                        </td>
+                                                                    </template>
+                                                                </tr>
+                                                            </template>
+                                                        </tbody>
+                                                    </table>
+                                                </details>
+                                            </template>
+                                        </section>
+                                    </template>
+                                </div>
                             </div>
                         </template>
-
-                        <p style="color: var(--pico-muted-color); font-size: 0.9rem;">
-                            Angemeldet als
-                            <strong x-text="auth.user.benutzername"></strong>
-                            (<span x-text="auth.user.rolle"></span>)
-                        </p>
                     </div>
                 </template>
 
