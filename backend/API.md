@@ -340,6 +340,7 @@ Liste aller Verlegeorte. Optional filterbar.
 
 | Parameter | Beschreibung |
 |---|---|
+| `q` | Wortweise Suche über Straße, Hausnummer und Beschreibung, z. B. `Jakobstraße 7b`, `jakobstr. 7` oder `Jakobstraße Kirche`. Jedes Wort muss in `strassen.name` oder `verlegeorte.beschreibung` vorkommen (Teilsuche); Wörter, die mit einer Ziffer beginnen, treffen zusätzlich `verlegeorte.hausnummer_aktuell` als Präfix |
 | `stadtteil` | Teilsuche (LIKE) auf `stadtteile.name` |
 | `strasse` | Teilsuche (LIKE) auf `strassen.name` |
 | `plz` | Exakt auf `plz.plz` |

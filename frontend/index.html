@@ -1082,6 +1082,11 @@
                                             <div class="adresse-block">
                                                 <span style="display:flex; flex-wrap:wrap; align-items:center; gap:0.4rem; flex:1;">
                                                     <span x-text="[verlegeortDisplay.strasse, verlegeortDisplay.hausnummer].filter(Boolean).join(' ')"></span>
+                                                    <template x-if="verlegeortDisplay.beschreibung">
+                                                        <em style="color:var(--pico-muted-color);"
+                                                            x-text="'(' + (verlegeortDisplay.beschreibung.length > 60 ? verlegeortDisplay.beschreibung.substring(0, 60) + ' …' : verlegeortDisplay.beschreibung) + ')'"
+                                                            :title="verlegeortDisplay.beschreibung"></em>
+                                                    </template>
                                                     <template x-if="verlegeortDisplay.stadtteil || verlegeortDisplay.plz">
                                                         <span style="color:var(--pico-muted-color);">·</span>
                                                     </template>
@@ -1105,7 +1110,7 @@
                                                        x-model="verlegeortLookup.query"
                                                        @input.debounce.200ms="verlegeortSuchen()"
                                                        @focus="if(verlegeortLookup.ergebnisse.length) verlegeortLookup.offen = true"
-                                                       placeholder="Straße suchen …"
+                                                       placeholder="Straße, Hausnummer oder Hinweis, z. B. Jakobstraße 7b"
                                                        :disabled="saving"
                                                        style="margin:0;">
                                                 <div class="lookup-dropdown" x-show="verlegeortLookup.offen" @click.outside="verlegeortLookup.offen = false">
@@ -1116,10 +1121,16 @@
                                                         <div class="lookup-item lookup-loading">Keine Ergebnisse</div>
                                                     </template>
                                                     <template x-for="ort in verlegeortLookup.ergebnisse" :key="ort.id">
-                                                        <div class="lookup-item" @click="verlegeortWaehlen(ort)">
-                                                            <span x-text="[ort.strasse_aktuell, ort.hausnummer_aktuell].filter(Boolean).join(' ')"></span>
-                                                            <small style="color:var(--pico-muted-color);"
-                                                                   x-text="[ort.plz_aktuell, ort.stadtteil, ort.beschreibung ? ort.beschreibung.substring(0,40) : ''].filter(Boolean).join(' · ')"></small>
+                                                        <div class="lookup-item" @click="verlegeortWaehlen(ort)" :title="ort.beschreibung || ''">
+                                                            <span>
+                                                                <span x-text="[ort.strasse_aktuell, ort.hausnummer_aktuell].filter(Boolean).join(' ')"></span>
+                                                                <template x-if="ort.beschreibung">
+                                                                    <em style="color:var(--pico-muted-color);"
+                                                                        x-text="'– ' + (ort.beschreibung.length > 50 ? ort.beschreibung.substring(0, 50) + ' …' : ort.beschreibung)"></em>
+                                                                </template>
+                                                            </span>
+                                                            <small style="color:var(--pico-muted-color); white-space:nowrap;"
+                                                                   x-text="[ort.plz_aktuell, ort.stadtteil].filter(Boolean).join(' · ')"></small>
                                                         </div>
                                                     </template>
                                                 </div>

@@ -50,6 +50,23 @@ class VerlegeortRepository
             $params[] = '%' . $filter['strasse'] . '%';
         }
 
+        // Kombinierte Suche über Straße, Hausnummer und Beschreibung (Hinweis),
+        // z. B. "Jakobstraße 7b", "jakobstr. 7" oder "Jakobstraße Kirche".
+        // Jedes Suchwort muss in mindestens einem der Felder vorkommen.
+        if (!empty($filter['q'])) {
+            foreach (self::suchbegriffeZerlegen((string) $filter['q']) as $wort) {
+                $like = '%' . $wort . '%';
+                if (preg_match('/^\d/u', $wort)) {
+                    // Hausnummer: als Präfix, damit "7" auch "7b" findet, "7b" aber nicht "17b"
+                    $where[]  = "(REPLACE(v.hausnummer_aktuell, ' ', '') LIKE ? OR s.name LIKE ? OR v.beschreibung LIKE ?)";
+                    array_push($params, $wort . '%', $like, $like);
+                } else {
+                    $where[]  = '(s.name LIKE ? OR v.beschreibung LIKE ?)';
+                    array_push($params, $like, $like);
+                }
+            }
+        }
+
         if (!empty($filter['plz'])) {
             $where[]  = 'p.plz = ?';
             $params[] = $filter['plz'];
@@ -64,11 +81,35 @@ class VerlegeortRepository
             $sql .= ' WHERE ' . implode(' AND ', $where);
         }
 
-        $sql .= ' ORDER BY st.name, s.name, v.hausnummer_aktuell';
+        // Hausnummern natürlich sortieren (2, 7, 7b, 10 statt 10, 2, 7, 7b)
+        $sql .= ' ORDER BY st.name, s.name, CAST(v.hausnummer_aktuell AS UNSIGNED), v.hausnummer_aktuell';
 
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($params);
         return $stmt->fetchAll();
+    }
+
+    /**
+     * Zerlegt eine Sucheingabe in einzelne Suchwörter.
+     * "Jakobstraße 7 b" → ["Jakobstraße", "7b"], "jakobstr., Kirche" → ["jakobstr", "Kirche"]
+     *
+     * @return list<string>
+     */
+    private static function suchbegriffeZerlegen(string $eingabe): array
+    {
+        // Hausnummernzusatz zusammenziehen: "7 b" → "7b", "3 - 5" → "3-5"
+        $eingabe = preg_replace('/(\d)\s+([a-zA-Z])(?![\p{L}])/u', '$1$2', $eingabe) ?? $eingabe;
+        $eingabe = preg_replace('/(\d)\s*([-\/])\s*(\d)/u', '$1$2$3', $eingabe) ?? $eingabe;
+
+        $woerter = [];
+        foreach (preg_split('/[\s,;]+/u', $eingabe, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $wort) {
+            // "Str." als Abkürzung zulassen, LIKE-Platzhalter neutralisieren
+            $wort = addcslashes(rtrim($wort, '.'), '%_\\');
+            if ($wort !== '') {
+                $woerter[] = $wort;
+            }
+        }
+        return $woerter;
     }
 
     public function findByAddress(string $strasse, string $hausnummer): ?array

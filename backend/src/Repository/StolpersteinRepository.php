@@ -116,6 +116,7 @@ class StolpersteinRepository
                     p.vorname, p.nachname, p.geburtsdatum, p.sterbedatum,
                     p.status  AS person_status,
                     str.name AS strasse_aktuell, v.hausnummer_aktuell,
+                    v.beschreibung AS verlegeort_beschreibung,
                     st.name  AS stadtteil,
                     v.lat, v.lon,
                     v.status  AS verlegeort_status,

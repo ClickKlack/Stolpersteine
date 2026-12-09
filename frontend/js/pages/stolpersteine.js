@@ -243,6 +243,7 @@ document.addEventListener('alpine:init', () => {
                 id:         stein.verlegeort_id,
                 strasse:    stein.strasse_aktuell    || '',
                 hausnummer: stein.hausnummer_aktuell || '',
+                beschreibung: stein.verlegeort_beschreibung || '',
                 stadtteil:  stein.stadtteil          || '',
                 status:     stein.verlegeort_status  || '',
             };
@@ -317,7 +318,7 @@ document.addEventListener('alpine:init', () => {
             }
             this.verlegeortLookup.loading = true;
             try {
-                this.verlegeortLookup.ergebnisse = await api.get('/verlegeorte?strasse=' + encodeURIComponent(q));
+                this.verlegeortLookup.ergebnisse = await api.get('/verlegeorte?q=' + encodeURIComponent(q));
                 this.verlegeortLookup.offen = true;
             } catch {
                 this.verlegeortLookup.ergebnisse = [];
@@ -334,6 +335,7 @@ document.addEventListener('alpine:init', () => {
                 id:         ort.id,
                 strasse:    ort.strasse_aktuell    || '',
                 hausnummer: ort.hausnummer_aktuell || '',
+                beschreibung: ort.beschreibung     || '',
                 stadtteil:  ort.stadtteil          || '',
                 plz:        ort.plz_aktuell        || '',
             };

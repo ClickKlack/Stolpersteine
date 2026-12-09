@@ -24,12 +24,14 @@ class VerlegeorteHandler extends BaseHandler
         $this->suchindex = new SuchindexService();
     }
 
-    // GET /verlegeorte?stadtteil=&strasse=&plz=&status=
+    // GET /verlegeorte?q=&stadtteil=&strasse=&plz=&status=
+    // q = kombinierte Adresssuche "Straße Hausnummer" (z. B. "Jakobstraße 7b")
     public function index(array $params): void
     {
         Auth::required();
 
         $filter = array_filter([
+            'q'         => $this->queryParam('q'),
             'stadtteil' => $this->queryParam('stadtteil'),
             'strasse'   => $this->queryParam('strasse'),
             'plz'       => $this->queryParam('plz'),
