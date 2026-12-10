@@ -632,6 +632,11 @@ class ExportService
             '[[ORT.PLZ]]'                  => $stein['plz']                  ?? '',
             '[[ORT.BEMERKUNG_HISTORISCH]]' => $stein['bemerkung_historisch'] ?? '',
             '[[ORT.BESCHREIBUNG]]'         => $stein['verlegeort_beschreibung'] ?? '',
+            // Foto des Verlegeorts (Hauptbild bzw. erstes Foto mit Commons-Datei)
+            '[[ORT.FOTO]]'                 => $stein['ort_foto']            ?? '',
+            '[[ORT.FOTO_AUTOR]]'           => $stein['ort_foto_autor']      ?? '',
+            '[[ORT.FOTO_LIZENZ]]'          => $stein['ort_foto_lizenz']     ?? '',
+            '[[ORT.FOTO_LIZENZ_URL]]'      => $stein['ort_foto_lizenz_url'] ?? '',
             '[[ORT.ADRESSE]]'              => trim(
                 ($stein['strasse'] ?? '')
                 . (($stein['hausnummer'] ?? '') !== '' ? ' ' . $stein['hausnummer'] : '')
@@ -798,6 +803,10 @@ class ExportService
                 s.osm_id,
                 s.status,
                 s.zustand,
+                vf.wikimedia_commons    AS ort_foto,
+                vf.foto_lizenz_autor    AS ort_foto_autor,
+                vf.foto_lizenz_name     AS ort_foto_lizenz,
+                vf.foto_lizenz_url      AS ort_foto_lizenz_url,
                 dok.quelle_url          AS dok_url,
                 dok.titel               AS dok_titel,
                 dok.dateiname           AS dok_dateiname,
@@ -813,6 +822,12 @@ class ExportService
              LEFT JOIN staedte           sta ON sta.id = st.stadt_id
              LEFT JOIN plz                   ON plz.id = al.plz_id
              LEFT JOIN dokumente dok         ON dok.id = p.biografie_dokument_id
+             -- Foto des Verlegeorts für [[ORT.FOTO*]]: Hauptbild, sonst erstes Foto – nur mit Commons-Datei
+             LEFT JOIN verlegeort_fotos vf   ON vf.id = (
+                 SELECT f2.id FROM verlegeort_fotos f2
+                 WHERE f2.verlegeort_id = v.id AND f2.wikimedia_commons IS NOT NULL
+                 ORDER BY f2.hauptbild DESC, f2.reihenfolge, f2.id
+                 LIMIT 1)
              ' . $where . '
              ORDER BY p.nachname, p.vorname'
         );

@@ -88,6 +88,10 @@ document.addEventListener('alpine:init', () => {
                     { key: '[[ORT.PLZ]]',                  info: 'Postleitzahl' },
                     { key: '[[ORT.BESCHREIBUNG]]',         info: 'Beschreibung des Verlegeorts' },
                     { key: '[[ORT.BEMERKUNG_HISTORISCH]]', info: 'Historische Bemerkung' },
+                    { key: '[[ORT.FOTO]]',                 info: 'Commons-Dateiname des Verlegeort-Fotos (Hauptbild, sonst erstes Foto mit Commons-Datei); leer, wenn keins auf Commons liegt' },
+                    { key: '[[ORT.FOTO_AUTOR]]',           info: 'Autor des Verlegeort-Fotos (leer bei eigenen Fotos)' },
+                    { key: '[[ORT.FOTO_LIZENZ]]',          info: 'Lizenzname des Verlegeort-Fotos' },
+                    { key: '[[ORT.FOTO_LIZENZ_URL]]',      info: 'Lizenz-URL des Verlegeort-Fotos' },
                 ]},
                 { gruppe: 'Stein', items: [
                     { key: '[[STEIN.INSCHRIFT_BR]]',      info: 'Inschrift in Großbuchstaben, Zeilenumbrüche als <br />' },

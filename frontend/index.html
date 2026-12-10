@@ -4917,6 +4917,36 @@
                     </section>
                 </template>
 
+                <!-- Verweise Gesamtbild ↔ Einzelbilder (nur Admins, eigenes Verlegeort-Foto auf Commons) -->
+                <template x-if="$store.auth.isAdmin && !$store.commonsAbgleich.laden && $store.commonsAbgleich.verweiseMoeglich">
+                    <section class="ca-upload">
+                        <div class="ca-upload-start">
+                            <span class="ca-hinweis" style="margin:0; flex:1;">
+                                Gesamtbild und Einzelbilder (Zuschnitte dieses Fotos, die auf Commons liegen) gegenseitig unter „other versions“ verlinken.
+                            </span>
+                            <button type="button" class="outline" @click="$store.commonsAbgleich.verweiseAbgleichen()"
+                                    :aria-busy="$store.commonsAbgleich.verweiseLaufen" :disabled="$store.commonsAbgleich.verweiseLaufen"
+                                    style="margin:0; width:auto;">Verweise abgleichen</button>
+                        </div>
+                    </section>
+                </template>
+                <template x-if="$store.commonsAbgleich.verweisErgebnis">
+                    <div class="ca-hinweis">
+                        <template x-if="$store.commonsAbgleich.verweisErgebnis.geaendert.length">
+                            <p style="margin:0.3rem 0 0;" x-text="'Verlinkt: ' + $store.commonsAbgleich.verweisErgebnis.geaendert.join(', ')"></p>
+                        </template>
+                        <template x-if="$store.commonsAbgleich.verweisErgebnis.unveraendert.length">
+                            <p style="margin:0.3rem 0 0;" x-text="'Schon verlinkt: ' + $store.commonsAbgleich.verweisErgebnis.unveraendert.join(', ')"></p>
+                        </template>
+                        <template x-for="h in $store.commonsAbgleich.verweisErgebnis.hinweise" :key="h">
+                            <p style="margin:0.3rem 0 0; color:#a04000;" x-text="h"></p>
+                        </template>
+                        <template x-if="!$store.commonsAbgleich.verweisErgebnis.geaendert.length && !$store.commonsAbgleich.verweisErgebnis.unveraendert.length && !$store.commonsAbgleich.verweisErgebnis.hinweise.length">
+                            <p style="margin:0.3rem 0 0;">Keine Einzelbilder dieses Fotos auf Commons gefunden.</p>
+                        </template>
+                    </div>
+                </template>
+
                 <!-- Upload (nur Admins, nur wenn nichts Passendes verknüpft/identisch vorhanden ist) -->
                 <template x-if="$store.auth.isAdmin && !$store.commonsAbgleich.laden && $store.commonsAbgleich.uploadMoeglich">
                     <section class="ca-upload">

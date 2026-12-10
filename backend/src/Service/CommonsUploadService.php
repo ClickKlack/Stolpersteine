@@ -175,6 +175,49 @@ class CommonsUploadService
         ];
     }
 
+    /** Aktueller Wikitext einer Seite samt Zeitstempeln für die Konfliktprüfung beim Speichern */
+    public function seiteLesen(string $titel): ?array
+    {
+        $d = $this->anfrage([
+            'action' => 'query', 'titles' => $titel, 'prop' => 'revisions',
+            'rvprop' => 'content|timestamp', 'rvslots' => 'main', 'curtimestamp' => 1,
+        ]);
+        $p = $d['query']['pages'][0] ?? null;
+        if ($p === null || isset($p['missing'])) {
+            return null;
+        }
+        $rev = $p['revisions'][0] ?? [];
+        return [
+            'text'           => $rev['slots']['main']['content'] ?? '',
+            'basetimestamp'  => $rev['timestamp'] ?? null,
+            'starttimestamp' => $d['curtimestamp'] ?? null,
+        ];
+    }
+
+    /** Vorhandene Seite speichern (nie neu anlegen; Bearbeitungskonflikt wird gemeldet) */
+    public function bearbeiten(string $titel, string $text, string $zusammenfassung, array $stand): void
+    {
+        $this->anmelden();
+        $csrf = $this->anfrage(['action' => 'query', 'meta' => 'tokens'])['query']['tokens']['csrftoken'] ?? null;
+        $d = $this->anfrage([
+            'action'         => 'edit',
+            'title'          => $titel,
+            'text'           => $text,
+            'summary'        => $zusammenfassung,
+            'nocreate'       => 1,
+            'basetimestamp'  => $stand['basetimestamp'],
+            'starttimestamp' => $stand['starttimestamp'],
+            'token'          => $csrf,
+        ], true);
+        if (isset($d['error']) || ($d['edit']['result'] ?? '') !== 'Success') {
+            Logger::get()->error('Commons-Bearbeitung fehlgeschlagen', ['seite' => $titel, 'antwort' => $d['error'] ?? $d['edit'] ?? $d]);
+            if (($d['error']['code'] ?? '') === 'permissiondenied') {
+                throw new FotoException($this->rechteHinweis(), 403);
+            }
+            throw new FotoException('Commons-Seite „' . $titel . '“ konnte nicht gespeichert werden: ' . ($d['error']['info'] ?? 'unbekannt'), 502);
+        }
+    }
+
     /** Verständliche Meldung, welche Rechte der angemeldeten Sitzung (Bot-Passwort) fehlen */
     private function rechteHinweis(): string
     {

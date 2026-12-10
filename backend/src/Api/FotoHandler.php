@@ -99,7 +99,7 @@ class FotoHandler extends BaseHandler
             'foto_lizenz_autor' => $import['foto_lizenz_autor'],
             'foto_lizenz_name'  => $import['foto_lizenz_name'],
             'foto_lizenz_url'   => $import['foto_lizenz_url'],
-            'foto_eigenes'      => 0,
+            'foto_eigenes'      => $import['foto_eigenes'],
         ], $user['benutzername']);
 
         $neu = $this->repo->findById($id);

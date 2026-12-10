@@ -109,6 +109,7 @@ $router->add('GET',    '/commons-abgleich/{ziel}/{id}',          'Stolpersteine\
 $router->add('POST',   '/commons-abgleich/{ziel}/{id}',          'Stolpersteine\Api\CommonsHandler', 'uebernehmen');
 $router->add('GET',    '/commons-upload/{ziel}/{id}',            'Stolpersteine\Api\CommonsHandler', 'uploadVorschau');
 $router->add('POST',   '/commons-upload/{ziel}/{id}',            'Stolpersteine\Api\CommonsHandler', 'hochladen');
+$router->add('POST',   '/commons-verweise/{id}',                 'Stolpersteine\Api\CommonsHandler', 'verweise');
 
 $router->add('GET',    '/stolpersteine/{id}/foto/vergleich',      'Stolpersteine\Api\FotoHandler', 'vergleich');
 $router->add('POST',   '/stolpersteine/{id}/foto/upload',         'Stolpersteine\Api\FotoHandler', 'upload');

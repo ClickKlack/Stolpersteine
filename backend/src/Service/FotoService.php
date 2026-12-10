@@ -67,7 +67,7 @@ class FotoService
             'action'  => 'query',
             'titles'  => 'File:' . $dateiname,
             'prop'    => 'imageinfo',
-            'iiprop'  => 'url|sha1|extmetadata',
+            'iiprop'  => 'url|sha1|extmetadata|user',
             'iiextmetadatalanguage' => 'de',
             'format'  => 'json',
         ]);
@@ -96,7 +96,55 @@ class FotoService
             'autor'       => trim(strip_tags($meta['Artist']['value'] ?? '')),
             'lizenz_name' => $meta['LicenseShortName']['value'] ?? null,
             'lizenz_url'  => $meta['LicenseUrl']['value']       ?? null,
+            'hochgeladen_von' => $info['user'] ?? null,
         ];
+    }
+
+    /**
+     * Lizenzfelder für eine Commons-Datei: Stammt sie vom eigenen Commons-Konto
+     * (BotPassword-Benutzer bzw. konfigurierter Autor), gilt sie als eigenes Foto –
+     * dann ohne fremde Lizenzangaben, wie bei lokal hochgeladenen eigenen Fotos.
+     *
+     * @return array{foto_eigenes: int, foto_lizenz_autor: ?string, foto_lizenz_name: ?string, foto_lizenz_url: ?string}
+     */
+    public function lizenzFelder(array $info): array
+    {
+        $cfg   = CommonsUploadService::konfiguration();
+        $eigen = self::istEigeneDatei(
+            $info['hochgeladen_von'] ?? null,
+            (string) ($info['autor'] ?? ''),
+            CommonsUploadService::benutzer(),
+            isset($cfg['autor']) ? (string) $cfg['autor'] : null,
+        );
+        if ($eigen) {
+            Logger::get()->debug('Commons-Datei stammt vom eigenen Konto', ['von' => $info['hochgeladen_von'] ?? null]);
+            return ['foto_eigenes' => 1, 'foto_lizenz_autor' => null, 'foto_lizenz_name' => null, 'foto_lizenz_url' => null];
+        }
+        return [
+            'foto_eigenes'      => 0,
+            'foto_lizenz_autor' => ($info['autor'] ?? '') !== '' ? $info['autor'] : null,
+            'foto_lizenz_name'  => $info['lizenz_name'] ?? null,
+            'foto_lizenz_url'   => $info['lizenz_url'] ?? null,
+        ];
+    }
+
+    /** Gehört die Datei dem eigenen Konto? Hochlader = Commons-Benutzer, sonst Urheber = konfigurierter Autor */
+    public static function istEigeneDatei(?string $hochlader, string $urheber, ?string $benutzer, ?string $autorKonfig): bool
+    {
+        $norm = static fn(?string $n): string => mb_strtolower(trim(str_replace('_', ' ', (string) $n)));
+
+        if ($benutzer !== null && $benutzer !== '' && $hochlader !== null && $norm($hochlader) === $norm($benutzer)) {
+            return true;
+        }
+        if ($autorKonfig !== null && $autorKonfig !== '' && $urheber !== '') {
+            // "[[User:X|Jörg Schönebaum]]" → "Jörg Schönebaum"
+            $anzeige = preg_replace('/\[\[[^|\]]*\|([^\]]*)\]\]/', '$1', $autorKonfig);
+            $anzeige = preg_replace('/\[\[(?:User:)?([^\]]*)\]\]/i', '$1', $anzeige);
+            if ($norm(strip_tags($anzeige)) === $norm($urheber)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -166,10 +214,7 @@ class FotoService
             'foto_pfad'         => $datei['dateipfad'],
             'hash'              => $datei['hash'],
             'wikimedia_commons' => $dateiname,
-            'foto_lizenz_autor' => $info['autor'],
-            'foto_lizenz_name'  => $info['lizenz_name'],
-            'foto_lizenz_url'   => $info['lizenz_url'],
-        ];
+        ] + $this->lizenzFelder($info);
     }
 
     /**

@@ -111,12 +111,7 @@ class VerlegeortFotoHandler extends BaseHandler
             } else {
                 // Nur verlinken: Lizenzdaten holen, existiert die Datei überhaupt?
                 $info   = $this->fotoService->fetchCommonsInfo($dateiname);
-                $import = [
-                    'wikimedia_commons' => $dateiname,
-                    'foto_lizenz_autor' => $info['autor'],
-                    'foto_lizenz_name'  => $info['lizenz_name'],
-                    'foto_lizenz_url'   => $info['lizenz_url'],
-                ];
+                $import = ['wikimedia_commons' => $dateiname] + $this->fotoService->lizenzFelder($info);
                 $exif = ['aufnahme_datum' => null, 'lat' => null, 'lon' => null];
             }
         } catch (FotoException $e) {
@@ -127,7 +122,8 @@ class VerlegeortFotoHandler extends BaseHandler
             'reihenfolge' => $this->repo->naechsteReihenfolge($ortId),
             'hauptbild'   => $this->repo->hatHauptbild($ortId) ? 0 : 1,
         ];
-        $daten['foto_eigenes'] = 0;
+        // foto_eigenes kommt aus $import: eigenes Commons-Konto → eigenes Foto
+        $daten['foto_eigenes'] = $import['foto_eigenes'];
 
         $id  = $this->repo->create($ortId, $daten, $user['benutzername']);
         $neu = $this->repo->findById($id);
@@ -240,7 +236,6 @@ class VerlegeortFotoHandler extends BaseHandler
 
         $exif = $this->fotoService->exifLesen($import['foto_pfad']);
         $this->repo->update($id, $import + [
-            'foto_eigenes'   => 0,
             'aufnahme_datum' => $exif['aufnahme_datum'] ?? $alt['aufnahme_datum'],
             'lat'            => $exif['lat'] ?? $alt['lat'],
             'lon'            => $exif['lon'] ?? $alt['lon'],

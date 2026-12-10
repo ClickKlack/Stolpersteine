@@ -28,6 +28,7 @@ document.addEventListener('alpine:init', () => {
             this.fehler = null;
             this.suche = '';
             this.upload = null;
+            this.verweisErgebnis = null;
             this._nachUebernahme = nachUebernahme;
             this.offen = true;
             this.laden_();
@@ -121,7 +122,9 @@ document.addEventListener('alpine:init', () => {
                 const erg = await api.post('/commons-upload/' + this.ziel.typ + '/' + this.ziel.id, {
                     dateiname: name, text: u.text, kommentar: u.kommentar, warnungen_ignorieren: ignorieren,
                 });
-                Alpine.store('notify').success('Auf Commons hochgeladen: ' + erg.wikimedia_commons);
+                Alpine.store('notify').success('Auf Commons hochgeladen: ' + erg.wikimedia_commons + this._verweisText(erg.verweise));
+                if (erg.verweise_fehler) this.fehler = 'Hochgeladen, aber Verweise nicht gesetzt: ' + erg.verweise_fehler;
+                this.verweisErgebnis = erg.verweise;
                 this.upload = null;
                 if (this._nachUebernahme) this._nachUebernahme({ wikimedia_commons: erg.wikimedia_commons });
                 await this.laden_();
@@ -142,6 +145,35 @@ document.addEventListener('alpine:init', () => {
             const codes = this.upload.warnungen.map(w => w.code);
             if (!window.confirm('Trotz dieser Hinweise hochladen?\n\n' + this.upload.warnungen.map(w => '• ' + w.text).join('\n'))) return;
             this.hochladen(codes);
+        },
+
+        // ----- Verweise Gesamtbild ↔ Einzelbilder -----------------------
+        verweisErgebnis: null,
+        verweiseLaufen: false,
+
+        get verweiseMoeglich() {
+            const z = this.daten?.ziel;
+            return !!z && z.typ === 'verlegeort-foto' && !!z.wikimedia_commons && z.foto_eigenes;
+        },
+
+        async verweiseAbgleichen() {
+            if (!window.confirm('Auf Commons die Seiten des Gesamtbilds und der Einzelbilder gegenseitig verlinken („other versions“)?')) return;
+            this.verweiseLaufen = true;
+            this.fehler = null;
+            try {
+                this.verweisErgebnis = await api.post('/commons-verweise/' + this.ziel.id, {});
+                Alpine.store('notify').success('Verweise abgeglichen' + this._verweisText(this.verweisErgebnis));
+            } catch (e) {
+                this.fehler = e.message || 'Verweise konnten nicht gesetzt werden.';
+            } finally {
+                this.verweiseLaufen = false;
+            }
+        },
+
+        _verweisText(v) {
+            if (!v) return '';
+            const n = v.geaendert.length;
+            return n ? ' · ' + n + ' Seite' + (n === 1 ? '' : 'n') + ' verlinkt' : (v.unveraendert.length ? ' · Verweise schon vollständig' : '');
         },
 
         // ----- Anzeige -------------------------------------------------

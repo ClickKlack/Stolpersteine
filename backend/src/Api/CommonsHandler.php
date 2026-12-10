@@ -13,6 +13,7 @@ use Stolpersteine\Repository\VerlegeortRepository;
 use Stolpersteine\Service\CommonsBeschreibungService;
 use Stolpersteine\Service\CommonsService;
 use Stolpersteine\Service\CommonsUploadService;
+use Stolpersteine\Service\CommonsVerweisService;
 use Stolpersteine\Service\FotoException;
 use Stolpersteine\Service\FotoService;
 use Stolpersteine\Service\SuchindexService;
@@ -135,14 +136,15 @@ class CommonsHandler extends BaseHandler
             Response::error($e->getMessage(), $e->getCode() ?: 502);
         }
 
-        $daten = ['wikimedia_commons' => str_replace(' ', '_', $datei)];
-        if (!$ziel['foto_eigenes']) {
+        $daten  = ['wikimedia_commons' => str_replace(' ', '_', $datei)];
+        $lizenz = $this->fotoService->lizenzFelder($info);
+        if ($lizenz['foto_eigenes']) {
+            // Vom eigenen Commons-Konto hochgeladen → eigenes Foto
+            $daten += $lizenz;
+        } elseif (!$ziel['foto_eigenes']) {
             // Lizenz des Commons-Bildes; bei eigenen Fotos bleibt es beim eigenen Hinweis
-            $daten += [
-                'foto_lizenz_autor' => $info['autor'] ?: null,
-                'foto_lizenz_name'  => $info['lizenz_name'],
-                'foto_lizenz_url'   => $info['lizenz_url'],
-            ];
+            unset($lizenz['foto_eigenes']);
+            $daten += $lizenz;
         }
 
         if ($ziel['typ'] === 'stein') {
@@ -259,8 +261,47 @@ class CommonsHandler extends BaseHandler
             'ziel' => $ziel['typ'] . '/' . $ziel['id'], 'datei' => $neuName, 'api' => $upload->apiUrl(),
             'warnungen_ignoriert' => $ignorieren, 'von' => $user['benutzername'],
         ]);
+        // Gegenseitige Verweise Gesamtbild ↔ Einzelbilder; ein Fehler hier macht den Upload nicht ungeschehen
+        $verweise = null;
+        $verweisFehler = null;
+        try {
+            $vs = new CommonsVerweisService($upload);
+            $fotoId = $ziel['typ'] === 'stein' ? $vs->fotoZuStein($ziel['id']) : $ziel['id'];
+            if ($fotoId !== null) {
+                $verweise = $vs->synchronisieren($fotoId);
+            }
+        } catch (FotoException $e) {
+            $verweisFehler = $e->getMessage();
+            Logger::get()->warning('Commons-Verweise nach Upload nicht gesetzt', ['ziel' => $ziel['typ'] . '/' . $ziel['id'], 'fehler' => $verweisFehler]);
+        }
+
         $basis = preg_replace('#/w/api\.php$#', '', $upload->apiUrl());
-        Response::success(['wikimedia_commons' => $neuName, 'seite' => $basis . '/wiki/File:' . rawurlencode($neuName)]);
+        Response::success([
+            'wikimedia_commons' => $neuName,
+            'seite'             => $basis . '/wiki/File:' . rawurlencode($neuName),
+            'verweise'          => $verweise,
+            'verweise_fehler'   => $verweisFehler,
+        ]);
+    }
+
+    // POST /commons-verweise/{id}  – Verweise Gesamtbild (Verlegeort-Foto) ↔ Einzelbilder auf Commons abgleichen
+    public function verweise(array $params): void
+    {
+        $user   = Auth::requireAdmin();
+        $fotoId = $this->intParam($params, 'id');
+        if ((new VerlegeortFotoRepository())->findById($fotoId) === null) {
+            Response::error('Foto nicht gefunden.', 404);
+        }
+        if (!CommonsUploadService::eingerichtet()) {
+            Response::error('Commons-Upload ist nicht eingerichtet (Abschnitt commons in der Konfiguration).', 503);
+        }
+        try {
+            $erg = (new CommonsVerweisService(new CommonsUploadService()))->synchronisieren($fotoId);
+        } catch (FotoException $e) {
+            Response::error($e->getMessage(), $e->getCode() ?: 502);
+        }
+        Logger::get()->info('Commons-Verweise manuell abgeglichen', ['foto_id' => $fotoId, 'von' => $user['benutzername']] + $erg);
+        Response::success($erg);
     }
 
     // --- Hilfsmethoden ---

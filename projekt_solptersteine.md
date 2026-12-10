@@ -355,6 +355,7 @@ Ergebnisse werden in `validierungen` gespeichert.
 - `[[ORT.STRASSE]]`, `[[ORT.HAUSNUMMER]]`, `[[ORT.STRASSE_WIKIPEDIA]]`
 - `[[ORT.STADTTEIL]]`, `[[ORT.PLZ]]`
 - `[[ORT.BESCHREIBUNG]]`, `[[ORT.BEMERKUNG_HISTORISCH]]`
+- `[[ORT.FOTO]]`, `[[ORT.FOTO_AUTOR]]`, `[[ORT.FOTO_LIZENZ]]`, `[[ORT.FOTO_LIZENZ_URL]]` – Foto des Verlegeorts (Hauptbild, sonst erstes Foto mit Commons-Datei)
 
 **Stein (Zeilenebene)**
 - `[[STEIN.INSCHRIFT_BR]]` – Inschrift Großschrift, Zeilenumbrüche als `<br />`
