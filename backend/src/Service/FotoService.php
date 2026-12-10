@@ -70,8 +70,10 @@ class FotoService
             'iiprop'  => 'url|sha1|extmetadata|user',
             'iiextmetadatalanguage' => 'de',
             'format'  => 'json',
-            'maxage'  => 0,   // nicht aus dem Wikimedia-CDN-Cache (sonst bis zu 1 h veraltet)
-            'smaxage' => 0,
+            // nicht aus dem Wikimedia-CDN-Cache (sonst bis zu 1 h veraltet; eindeutige requestid erzwingt frische Antwort)
+            'maxage'    => 0,
+            'smaxage'   => 0,
+            'requestid' => bin2hex(random_bytes(6)),
         ]);
 
         $json = HttpClient::get($url);
@@ -81,6 +83,12 @@ class FotoService
         }
 
         $data  = json_decode($json, true);
+        if (!is_array($data)) {
+            Logger::get()->warning('Commons-API: keine gültige Antwort', ['datei' => $dateiname, 'antwort' => mb_substr(trim($json), 0, 200)]);
+            throw new FotoException(stripos($json, 'too many requests') !== false
+                ? 'Commons drosselt gerade die Anfragen dieses Servers – bitte in einer Minute noch einmal versuchen.'
+                : 'Unerwartete Antwort von Commons – bitte gleich noch einmal versuchen.', 503);
+        }
         $pages = $data['query']['pages'] ?? [];
         $page  = reset($pages);
 

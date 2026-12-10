@@ -700,6 +700,10 @@ class ExportService
             'rvprop'  => 'content',
             'rvslots' => 'main',
             'format'  => 'json',
+            // Aktuellen Stand erzwingen: das Wikimedia-CDN hält gleiche Adressen sonst bis zu 1 h
+            'maxage'    => 0,
+            'smaxage'   => 0,
+            'requestid' => bin2hex(random_bytes(6)),
         ]);
 
         $ch = curl_init($url);

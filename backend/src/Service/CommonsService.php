@@ -140,10 +140,12 @@ class CommonsService
             'iiurlwidth'            => self::VORSCHAU,
             'iiextmetadatafilter'   => 'Artist|LicenseShortName|LicenseUrl|DateTimeOriginal|ImageDescription',
             'iiextmetadatalanguage' => 'de',
-            // Ohne: das Wikimedia-CDN liefert die Antwort bis zu 1 h aus dem Cache – eine eben
-            // hochgeladene Datei wäre in der SHA-1-Suche dann unsichtbar
+            // Das Wikimedia-CDN liefert gleiche Adressen bis zu 1 h aus dem Cache (maxage=0 allein
+            // reicht nicht) – eine eben hochgeladene Datei wäre in der SHA-1-Suche dann unsichtbar.
+            // requestid ist ein offizieller API-Parameter; ein eindeutiger Wert erzwingt eine frische Antwort.
             'maxage'                => 0,
             'smaxage'               => 0,
+            'requestid'             => bin2hex(random_bytes(6)),
         ]);
 
         $json = HttpClient::get($url, 15);
@@ -152,6 +154,13 @@ class CommonsService
             throw new FotoException('Wikimedia Commons ist nicht erreichbar.', 502);
         }
         $daten = json_decode($json, true);
+        if (!is_array($daten)) {
+            // z. B. "You are making too many requests to the API" (Drosselung) – nicht still als "keine Treffer" werten
+            Logger::get()->warning('Commons-API: keine gültige Antwort', ['abfrage' => $generator, 'antwort' => mb_substr(trim($json), 0, 200)]);
+            throw new FotoException(stripos($json, 'too many requests') !== false
+                ? 'Commons drosselt gerade die Anfragen dieses Servers – bitte in einer Minute noch einmal versuchen.'
+                : 'Unerwartete Antwort von Commons – bitte gleich noch einmal versuchen.', 503);
+        }
         if (isset($daten['error'])) {
             Logger::get()->warning('Commons-API meldet Fehler', ['abfrage' => $generator, 'fehler' => $daten['error']]);
             throw new FotoException('Commons-Suche fehlgeschlagen: ' . ($daten['error']['info'] ?? 'unbekannter Fehler'), 502);

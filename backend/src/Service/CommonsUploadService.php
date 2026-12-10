@@ -350,8 +350,9 @@ class CommonsUploadService
             $mitDatei = array_filter($felder, fn($v) => $v instanceof CURLFile) !== [];
             $optionen[CURLOPT_POSTFIELDS] = $mitDatei ? $felder : http_build_query($felder);
         } else {
-            // Lesende Abfragen nie aus dem Wikimedia-CDN-Cache (sonst bis zu 1 h veraltet)
-            $felder += ['maxage' => 0, 'smaxage' => 0];
+            // Lesende Abfragen nie aus dem Wikimedia-CDN-Cache (sonst bis zu 1 h veraltet;
+            // maxage=0 allein reicht nicht, eine eindeutige requestid erzwingt eine frische Antwort)
+            $felder += ['maxage' => 0, 'smaxage' => 0, 'requestid' => bin2hex(random_bytes(6))];
             $optionen[CURLOPT_URL] = $this->api . '?' . http_build_query($felder);
         }
         curl_setopt_array($ch, $optionen);

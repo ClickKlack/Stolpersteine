@@ -12,6 +12,20 @@ class HttpClient
     public const USER_AGENT = 'Stolpersteine-App/1.0';
 
     /**
+     * User-Agent laut Wikimedia-Richtlinie mit Kontakt: commons.user_agent aus der Konfiguration,
+     * sonst der neutrale Standard (Anfragen ohne Kontakt drosselt Wikimedia eher).
+     */
+    public static function userAgent(): string
+    {
+        try {
+            $ua = (string) (\Stolpersteine\Config\Config::get('commons', [])['user_agent'] ?? '');
+        } catch (\RuntimeException) {
+            $ua = '';
+        }
+        return $ua !== '' ? $ua : self::USER_AGENT;
+    }
+
+    /**
      * Führt einen HTTP-GET-Request aus (cURL, Fallback auf file_get_contents).
      * Gibt den Body als String zurück oder false bei Fehler.
      */
@@ -22,7 +36,7 @@ class HttpClient
             curl_setopt_array($ch, [
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_TIMEOUT        => $timeout,
-                CURLOPT_USERAGENT      => self::USER_AGENT,
+                CURLOPT_USERAGENT      => self::userAgent(),
                 CURLOPT_FOLLOWLOCATION => true,
             ]);
             $body = curl_exec($ch);
@@ -32,7 +46,7 @@ class HttpClient
 
         $context = stream_context_create(['http' => [
             'timeout'       => $timeout,
-            'user_agent'    => self::USER_AGENT,
+            'user_agent'    => self::userAgent(),
             'ignore_errors' => true,
         ]]);
         return @file_get_contents($url, false, $context);
