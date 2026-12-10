@@ -42,11 +42,14 @@ document.addEventListener('alpine:init', () => {
             this._nachUebernahme = null;
         },
 
-        async laden_(q = '') {
+        async laden_(q = '', erwartet = '') {
             this.laden = true;
             this.fehler = null;
             try {
-                const pfad = '/commons-abgleich/' + this.ziel.typ + '/' + this.ziel.id + (q ? '?q=' + encodeURIComponent(q) : '');
+                const p = new URLSearchParams();
+                if (q) p.set('q', q);
+                if (erwartet) p.set('datei', erwartet);   // nach Browser-Upload: diesen Namen direkt prüfen
+                const pfad = '/commons-abgleich/' + this.ziel.typ + '/' + this.ziel.id + (p.toString() ? '?' + p : '');
                 this.daten = await api.get(pfad);
                 if (!this.titel) this.titel = this.daten.ziel.titel;
             } catch (e) {
@@ -166,7 +169,7 @@ document.addEventListener('alpine:init', () => {
             u.pruefen = true;
             u.fehler = null;
             try {
-                await this.laden_();
+                await this.laden_('', this.uploadName);
                 const treffer = this.daten?.exakt?.[0];
                 if (!treffer) {
                     if (this.upload) this.upload.fehler = 'Auf Commons gibt es noch keine Datei mit genau diesem Inhalt. '

@@ -70,6 +70,8 @@ class FotoService
             'iiprop'  => 'url|sha1|extmetadata|user',
             'iiextmetadatalanguage' => 'de',
             'format'  => 'json',
+            'maxage'  => 0,   // nicht aus dem Wikimedia-CDN-Cache (sonst bis zu 1 h veraltet)
+            'smaxage' => 0,
         ]);
 
         $json = HttpClient::get($url);

@@ -40,12 +40,15 @@ class CommonsHandler extends BaseHandler
         $this->fotoService = new FotoService();
     }
 
-    // GET /commons-abgleich/{ziel}/{id}?q=…
+    // GET /commons-abgleich/{ziel}/{id}?q=…&datei=…
+    // datei: erwarteter Dateiname (nach einem Upload im Browser) – wird direkt geprüft, falls die
+    // SHA-1-Suche die eben hochgeladene Datei noch nicht kennt
     public function abgleich(array $params): void
     {
         Auth::required();
         $ziel = $this->zielLaden($params);
         $q    = trim((string) $this->queryParam('q', ''));
+        $erwartet = $this->fotoService->parseCommonsDateiname((string) $this->queryParam('datei', ''));
 
         $sha1    = $this->fotoService->sha1Lokal($ziel['foto_pfad']);
         $eigene  = $ziel['wikimedia_commons'] ? CommonsService::vergleichsname($ziel['wikimedia_commons']) : null;
@@ -63,6 +66,16 @@ class CommonsHandler extends BaseHandler
 
             // 2. Exakt (SHA-1)
             $exakt = $sha1 !== null ? $this->commons->sha1Suche($sha1) : null;
+            if ($exakt === [] && $erwartet !== '') {
+                // Direkt unter dem erwarteten Namen nachsehen; zählt nur bei gleicher Prüfsumme
+                $direkt = $this->commons->dateien([$erwartet])[0] ?? null;
+                if ($direkt !== null && $direkt['sha1'] === $sha1) {
+                    $exakt = [$direkt];
+                    Logger::get()->info('Commons-Abgleich: Datei unter erwartetem Namen gefunden', ['ziel' => $ziel['typ'] . '/' . $ziel['id'], 'datei' => $direkt['datei']]);
+                } else {
+                    Logger::get()->debug('Commons-Abgleich: erwartete Datei nicht (identisch) vorhanden', ['datei' => $erwartet, 'gefunden' => $direkt !== null]);
+                }
+            }
             if ($exakt !== null && $verknuepft) {
                 // Die verknüpfte Datei steht schon oben (mit "identisch") – nicht doppelt zeigen
                 $vName = CommonsService::vergleichsname($verknuepft['datei']);

@@ -140,6 +140,10 @@ class CommonsService
             'iiurlwidth'            => self::VORSCHAU,
             'iiextmetadatafilter'   => 'Artist|LicenseShortName|LicenseUrl|DateTimeOriginal|ImageDescription',
             'iiextmetadatalanguage' => 'de',
+            // Ohne: das Wikimedia-CDN liefert die Antwort bis zu 1 h aus dem Cache – eine eben
+            // hochgeladene Datei wäre in der SHA-1-Suche dann unsichtbar
+            'maxage'                => 0,
+            'smaxage'               => 0,
         ]);
 
         $json = HttpClient::get($url, 15);
