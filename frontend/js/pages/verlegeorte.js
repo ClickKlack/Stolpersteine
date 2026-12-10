@@ -12,7 +12,7 @@ document.addEventListener('alpine:init', () => {
         error: null,
 
         // ----- Filter ------------------------------------------------------
-        filter: { adresse: '', stadtteil: '', status: '' },
+        filter: filterSpeicher.laden('verlegeorte', { adresse: '', stadtteil: '', status: '' }),
 
         // ----- Modal -------------------------------------------------------
         modalOpen: false,
@@ -90,11 +90,18 @@ document.addEventListener('alpine:init', () => {
 
         // ----- Initialisierung ---------------------------------------------
         async init() {
+            this.$watch('filter', f => filterSpeicher.speichern('verlegeorte', f));
             await this.load();
             const nf = Alpine.store('navFilter');
             if (nf.page === 'verlegeorte' && nf.openEditId) {
                 const { openEditId } = nf.consume();
-                const ort = this.orte.find(o => o.id === openEditId);
+                let ort = this.orte.find(o => o.id === openEditId);
+                if (!ort && filterSpeicher.aktiv(this.filter, { adresse: '', stadtteil: '', status: '' })) {
+                    // Gemerkter Filter blendet das Ziel aus → Filter aufheben
+                    this.filter = { adresse: '', stadtteil: '', status: '' };
+                    await this.load();
+                    ort = this.orte.find(o => o.id === openEditId);
+                }
                 if (ort) this.openEdit(ort);
             }
         },

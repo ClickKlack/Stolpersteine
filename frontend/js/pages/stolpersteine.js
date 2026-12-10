@@ -2,6 +2,9 @@
 let _steinMap    = null;
 let _steinMarker = null;
 
+// Standardfilter der Liste (alle Felder, die gemerkt werden)
+const STEIN_FILTER = { name: '', ort: '', stadtteil: '', status: '', zustand: '', foto_status: '', person_id: null, verlegeort_id: null, navHinweis: '' };
+
 document.addEventListener('alpine:init', () => {
     Alpine.data('stolpersteinePage', () => ({
 
@@ -11,10 +14,10 @@ document.addEventListener('alpine:init', () => {
         error: null,
 
         // ----- Filter ------------------------------------------------------
-        filter: { name: '', strasse: '', stadtteil: '', status: '', zustand: '', foto_status: '', person_id: null, verlegeort_id: null, navHinweis: '' },
+        filter: filterSpeicher.laden('stolpersteine', STEIN_FILTER),
 
-        // Filter-Lookups
-        strasseLookup:   { query: '', ergebnisse: [], offen: false, loading: false },
+        // Filter-Lookups (ort: Freitext, schlägt Straßen vor)
+        ortLookup:       { query: '', ergebnisse: [], offen: false, loading: false },
         stadtteilLookup: { query: '', ergebnisse: [], offen: false, loading: false },
 
         // ----- Modal -------------------------------------------------------
@@ -74,18 +77,29 @@ document.addEventListener('alpine:init', () => {
         // ----- Initialisierung ---------------------------------------------
         async init() {
             const nf = Alpine.store('navFilter');
-            if (nf.page === 'stolpersteine') {
-                const { filter, openEditId } = nf.consume();
-                if (filter.person_id)    this.filter.person_id    = filter.person_id;
-                if (filter.verlegeort_id) this.filter.verlegeort_id = filter.verlegeort_id;
-                if (filter.navHinweis)   this.filter.navHinweis   = filter.navHinweis;
-                await this.load();
-                if (openEditId) {
-                    const stein = this.steine.find(s => s.id === openEditId);
-                    if (stein) this.openEdit(stein);
+            const nav = nf.page === 'stolpersteine' ? nf.consume() : null;
+
+            // Sprung von Person/Verlegeort: nur dieser Filter, gemerkte Filter verwerfen
+            if (nav && (nav.filter.person_id || nav.filter.verlegeort_id)) {
+                this.filter = { ...STEIN_FILTER,
+                    person_id:     nav.filter.person_id     ?? null,
+                    verlegeort_id: nav.filter.verlegeort_id ?? null,
+                    navHinweis:    nav.filter.navHinweis    ?? '' };
+            }
+            this._lookupsAusFilter();
+            this.$watch('filter', f => filterSpeicher.speichern('stolpersteine', f));
+            await this.load();
+
+            if (nav?.openEditId) {
+                let stein = this.steine.find(s => s.id === nav.openEditId);
+                if (!stein && filterSpeicher.aktiv(this.filter, STEIN_FILTER)) {
+                    // Gemerkter Filter blendet das Ziel aus → Filter aufheben
+                    this.filter = { ...STEIN_FILTER };
+                    this._lookupsAusFilter();
+                    await this.load();
+                    stein = this.steine.find(s => s.id === nav.openEditId);
                 }
-            } else {
-                await this.load();
+                if (stein) this.openEdit(stein);
             }
         },
 
@@ -96,7 +110,7 @@ document.addEventListener('alpine:init', () => {
             try {
                 const params = new URLSearchParams();
                 if (this.filter.name)         params.set('name',          this.filter.name);
-                if (this.filter.strasse)      params.set('strasse',       this.filter.strasse);
+                if (this.filter.ort)          params.set('ort',           this.filter.ort);
                 if (this.filter.stadtteil)    params.set('stadtteil',     this.filter.stadtteil);
                 if (this.filter.status)       params.set('status',        this.filter.status);
                 if (this.filter.zustand)      params.set('zustand',       this.filter.zustand);
@@ -113,38 +127,53 @@ document.addEventListener('alpine:init', () => {
         },
 
         resetFilter() {
-            this.filter          = { name: '', strasse: '', stadtteil: '', status: '', zustand: '', foto_status: '', person_id: null, verlegeort_id: null, navHinweis: '' };
-            this.strasseLookup   = { query: '', ergebnisse: [], offen: false, loading: false };
-            this.stadtteilLookup = { query: '', ergebnisse: [], offen: false, loading: false };
+            this.filter = { ...STEIN_FILTER };
+            this._lookupsAusFilter();
+            this.load();
+        },
+
+        // Eingabefelder der Lookups aus dem (gemerkten) Filter befüllen
+        _lookupsAusFilter() {
+            this.ortLookup       = { query: this.filter.ort       || '', ergebnisse: [], offen: false, loading: false };
+            this.stadtteilLookup = { query: this.filter.stadtteil || '', ergebnisse: [], offen: false, loading: false };
+        },
+
+        // Verlegeort-Filter wieder lösen (nur der Sprung aus Person/Ort)
+        navFilterAufheben() {
+            this.filter.person_id     = null;
+            this.filter.verlegeort_id = null;
+            this.filter.navHinweis    = '';
             this.load();
         },
 
         // ----- Filter-Lookups ----------------------------------------------
-        async strasseFilterSuchen() {
-            const q = this.strasseLookup.query.trim();
-            this.filter.strasse = q;
-            if (q.length < 2) {
-                this.strasseLookup.ergebnisse = [];
-                this.strasseLookup.offen      = false;
-                this.load();
+        // Freitext über Straße, Hausnummer, Beschreibung, hist. Bemerkung – filtert sofort,
+        // schlägt zusätzlich Straßennamen vor (nur solange ein einzelnes Wort/Straßenteil getippt wird)
+        async ortFilterSuchen() {
+            const q = this.ortLookup.query.trim();
+            this.filter.ort = q;
+            this.load();
+            if (q.length < 2 || /\d/.test(q)) {
+                this.ortLookup.ergebnisse = [];
+                this.ortLookup.offen      = false;
                 return;
             }
-            this.strasseLookup.loading = true;
+            this.ortLookup.loading = true;
             try {
                 const result = await api.get('/adressen/strassen?q=' + encodeURIComponent(q));
-                this.strasseLookup.ergebnisse = result.map(s => s.name);
-                this.strasseLookup.offen = this.strasseLookup.ergebnisse.length > 0;
+                this.ortLookup.ergebnisse = result.map(s => s.name);
+                this.ortLookup.offen = this.ortLookup.ergebnisse.length > 0;
             } catch {
-                this.strasseLookup.ergebnisse = [];
+                this.ortLookup.ergebnisse = [];
             } finally {
-                this.strasseLookup.loading = false;
+                this.ortLookup.loading = false;
             }
         },
 
-        strasseFilterWaehlen(name) {
-            this.strasseLookup.query  = name;
-            this.filter.strasse       = name;
-            this.strasseLookup.offen  = false;
+        ortFilterWaehlen(name) {
+            this.ortLookup.query = name;
+            this.filter.ort      = name;
+            this.ortLookup.offen = false;
             this.load();
         },
 

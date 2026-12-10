@@ -611,6 +611,7 @@ a.stat-card:hover {
 }
 
 .filter-bar label.filter-field span,
+.filter-bar .filter-field > span,
 .filter-bar .filter-label-spacer {
     font-size: 0.8rem;
     font-weight: 500;
@@ -629,6 +630,46 @@ a.stat-card:hover {
 .filter-bar select,
 .filter-bar button {
     margin: 0;
+}
+
+/* Lösch-X in Filter-Textfeldern (wird von app.js um jedes Feld gelegt) */
+.filter-bar label.filter-field span.filter-eingabe,
+.filter-bar span.filter-eingabe {
+    position: relative;
+    display: block;
+    font-size: inherit;
+    font-weight: inherit;
+    color: inherit;
+    line-height: inherit;
+}
+.filter-bar span.filter-eingabe > input {
+    padding-right: 2rem;
+}
+.filter-bar button.filter-loeschen {
+    position: absolute;
+    top: 50%;
+    right: 0.4rem;
+    transform: translateY(-50%);
+    width: 1.4rem;
+    height: 1.4rem;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--pico-muted-color);
+    font-size: 1.1rem;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow: none;
+}
+.filter-bar button.filter-loeschen:hover,
+.filter-bar button.filter-loeschen:focus-visible {
+    background: var(--pico-muted-border-color);
+    color: var(--pico-color);
+}
+/* Nur zeigen, wenn etwas drinsteht */
+.filter-bar span.filter-eingabe > input:placeholder-shown + button.filter-loeschen {
+    display: none;
 }
 
 /* ----- Icon-Buttons in Tabellen --------------------------- */

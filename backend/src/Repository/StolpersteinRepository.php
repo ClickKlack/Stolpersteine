@@ -41,6 +41,15 @@ class StolpersteinRepository
             $params[] = '%' . $filter['strasse'] . '%';
         }
 
+        // ort: Freitext über die Verlegeort-Angaben; jedes Wort muss irgendwo vorkommen
+        // ("bremer 2b", "hinterhof"); Groß-/Kleinschreibung egal
+        if (!empty($filter['ort'])) {
+            foreach (preg_split('/\s+/u', trim((string) $filter['ort']), -1, PREG_SPLIT_NO_EMPTY) as $wort) {
+                $where[]  = "CONCAT_WS(' ', str.name, v.hausnummer_aktuell, v.beschreibung, v.bemerkung_historisch) LIKE ?";
+                $params[] = '%' . $wort . '%';
+            }
+        }
+
         if (!empty($filter['person_id'])) {
             $where[]  = 's.person_id = ?';
             $params[] = (int) $filter['person_id'];
@@ -152,7 +161,7 @@ class StolpersteinRepository
             (int) $data['person_id'],
             (int) $data['verlegeort_id'],
             $data['verlegedatum']        ?? null,
-            $data['inschrift']           ?? null,
+            self::inschriftNormalisieren($data['inschrift'] ?? null),
             isset($data['pos_x'])        ? (int) $data['pos_x'] : null,
             isset($data['pos_y'])        ? (int) $data['pos_y'] : null,
             $data['lat_override']        ?? null,
@@ -201,7 +210,7 @@ class StolpersteinRepository
             (int) $data['person_id'],
             (int) $data['verlegeort_id'],
             $data['verlegedatum']        ?? null,
-            $data['inschrift']           ?? null,
+            self::inschriftNormalisieren($data['inschrift'] ?? null),
             isset($data['pos_x'])        ? (int) $data['pos_x'] : null,
             isset($data['pos_y'])        ? (int) $data['pos_y'] : null,
             $data['lat_override']        ?? null,
@@ -224,7 +233,22 @@ class StolpersteinRepository
     public function updateInschrift(int $id, ?string $inschrift, string $benutzer): void
     {
         $this->pdo->prepare('UPDATE stolpersteine SET inschrift = ?, geaendert_von = ? WHERE id = ?')
-            ->execute([$inschrift, $benutzer, $id]);
+            ->execute([self::inschriftNormalisieren($inschrift), $benutzer, $id]);
+    }
+
+    /**
+     * Überflüssigen Leerraum entfernen (wie Migration 008): Ränder jeder Zeile,
+     * mehrfache/geschützte Leerzeichen, Tabs, \r und Leerzeilen am Ende.
+     * Zeilenumbrüche innerhalb der Inschrift bleiben erhalten; leer → null.
+     */
+    public static function inschriftNormalisieren(?string $inschrift): ?string
+    {
+        if ($inschrift === null) {
+            return null;
+        }
+        $text = preg_replace('/[ \t\x{00A0}]+/u', ' ', str_replace("\r", '', $inschrift)) ?? $inschrift;
+        $text = trim(implode("\n", array_map('trim', explode("\n", $text))), " \n");
+        return $text === '' ? null : $text;
     }
 
     /**

@@ -697,7 +697,10 @@ document.addEventListener('alpine:init', () => {
 
         // Für den Vergleich: Anführungszeichen-Varianten (´ ' ‘ ’ ` „ " “) und Leerraum gleichsetzen
         _vergleichsform(text) {
-            return (text || '').replace(/[´'‘’`]/g, '´').replace(/[„“”"]/g, '"').replace(/[ \t]+/g, ' ').trim();
+            // Leerraum am Zeilenrand und Leerzeilen am Ende zählen nicht als Abweichung
+            return (text || '').replace(/[´'‘’`]/g, '´').replace(/[„“”"]/g, '"')
+                .replace(/\r/g, '').replace(/[ \t ]+/g, ' ')
+                .split('\n').map(z => z.trim()).join('\n').trim();
         },
 
         // Zeilenweiser Vergleich der Inschriften (für die Anzeige)

@@ -7,7 +7,7 @@ document.addEventListener('alpine:init', () => {
         error: null,
 
         // ----- Filter ------------------------------------------------------
-        filter: { name: '', status: '' },
+        filter: filterSpeicher.laden('personen', { name: '', status: '' }),
 
         // ----- Modal -------------------------------------------------------
         modalOpen: false,
@@ -50,11 +50,18 @@ document.addEventListener('alpine:init', () => {
 
         // ----- Initialisierung ---------------------------------------------
         async init() {
+            this.$watch('filter', f => filterSpeicher.speichern('personen', f));
             await this.load();
             const nf = Alpine.store('navFilter');
             if (nf.page === 'personen' && nf.openEditId) {
                 const { openEditId } = nf.consume();
-                const person = this.personen.find(p => p.id === openEditId);
+                let person = this.personen.find(p => p.id === openEditId);
+                if (!person && filterSpeicher.aktiv(this.filter, { name: '', status: '' })) {
+                    // Gemerkter Filter blendet das Ziel aus → Filter aufheben
+                    this.filter = { name: '', status: '' };
+                    await this.load();
+                    person = this.personen.find(p => p.id === openEditId);
+                }
                 if (person) this.openEdit(person);
             }
         },

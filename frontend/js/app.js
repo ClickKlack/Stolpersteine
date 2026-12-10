@@ -27,6 +27,33 @@ document.addEventListener('alpine:init', () => {
         },
     });
 
+    // -----------------------------------------------------------------------
+    // Filterspeicher – Listenfilter überstehen Reload und Vor/Zurück
+    // (sessionStorage: gilt je Browser-Tab, ein neuer Tab startet ungefiltert)
+    // -----------------------------------------------------------------------
+    window.filterSpeicher = {
+        laden(seite, standard) {
+            try {
+                const gespeichert = JSON.parse(sessionStorage.getItem('filter:' + seite) || 'null');
+                if (gespeichert && typeof gespeichert === 'object') {
+                    // Nur bekannte Felder übernehmen – alte/fremde Schlüssel ignorieren
+                    const f = { ...standard };
+                    for (const k of Object.keys(standard)) {
+                        if (k in gespeichert) f[k] = gespeichert[k];
+                    }
+                    return f;
+                }
+            } catch { /* defekter Eintrag → Standard */ }
+            return { ...standard };
+        },
+        speichern(seite, filter) {
+            try { sessionStorage.setItem('filter:' + seite, JSON.stringify(filter)); } catch { /* voll/gesperrt */ }
+        },
+        aktiv(filter, standard) {
+            return Object.keys(standard).some(k => (filter[k] ?? '') !== (standard[k] ?? '') && filter[k] !== null && filter[k] !== '');
+        },
+    };
+
     Alpine.store('auth', {
         user: null,       // { benutzername, rolle } | null
         ready: false,     // true sobald /auth/me geprüft wurde
@@ -172,3 +199,74 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 });
+
+// ---------------------------------------------------------------------------
+// Filter-Textfelder: Inhalt beim Hineinklicken markieren, Lösch-X rechts
+// (gilt automatisch für jedes Textfeld in einer .filter-bar, auch später gerenderte)
+// ---------------------------------------------------------------------------
+(() => {
+    const SELEKTOR = '.filter-bar input:not([type]), .filter-bar input[type="text"], .filter-bar input[type="search"]';
+
+    // Beim (neuen) Fokussieren alles markieren. Das folgende mouseup würde die
+    // Markierung in manchen Browsern (Safari) wieder aufheben – einmal unterdrücken.
+    let mouseupSchlucken = null;
+    document.addEventListener('focusin', e => {
+        const el = e.target;
+        if (!(el instanceof HTMLInputElement) || !el.matches(SELEKTOR)) return;
+        el.select();
+        mouseupSchlucken = el;
+        setTimeout(() => { if (mouseupSchlucken === el) mouseupSchlucken = null; }, 500);
+    });
+    document.addEventListener('mouseup', e => {
+        if (mouseupSchlucken && e.target === mouseupSchlucken) {
+            e.preventDefault();
+            mouseupSchlucken = null;
+        }
+    }, true);
+
+    function ausstatten(input) {
+        if (input.dataset.loeschbar) return;
+        input.dataset.loeschbar = '1';
+        if (!input.hasAttribute('placeholder')) input.setAttribute('placeholder', ' '); // für :placeholder-shown
+
+        const huelle = document.createElement('span');
+        huelle.className = 'filter-eingabe';
+        input.parentNode.insertBefore(huelle, input);
+        huelle.appendChild(input);
+
+        const knopf = document.createElement('button');
+        knopf.type = 'button';
+        knopf.className = 'filter-loeschen';
+        knopf.textContent = '×';
+        knopf.title = 'Feld leeren';
+        knopf.setAttribute('aria-label', 'Feld leeren');
+        knopf.tabIndex = -1;
+        knopf.addEventListener('mousedown', e => e.preventDefault());   // Fokus bleibt, kein Label-Klick
+        knopf.addEventListener('click', e => {
+            e.preventDefault();
+            e.stopPropagation();
+            input.value = '';
+            // x-model und @input-Handler (Suche/Laden) wie bei einer Eingabe auslösen
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+            input.focus();
+        });
+        huelle.appendChild(knopf);
+    }
+
+    function alleAusstatten(wurzel) {
+        if (wurzel.matches?.(SELEKTOR)) ausstatten(wurzel);
+        wurzel.querySelectorAll?.(SELEKTOR).forEach(ausstatten);
+    }
+
+    const start = () => {
+        alleAusstatten(document);
+        new MutationObserver(mutationen => {
+            for (const m of mutationen) {
+                m.addedNodes.forEach(n => { if (n.nodeType === 1) alleAusstatten(n); });
+            }
+        }).observe(document.body, { childList: true, subtree: true });
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
+})();

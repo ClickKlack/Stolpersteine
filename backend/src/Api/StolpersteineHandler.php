@@ -23,7 +23,7 @@ class StolpersteineHandler extends BaseHandler
         $this->suchindex = new SuchindexService();
     }
 
-    // GET /stolpersteine?status=&zustand=&stadtteil=&strasse=&person_id=&ohne_wikidata=1&foto_status=
+    // GET /stolpersteine?status=&zustand=&stadtteil=&strasse=&ort=&person_id=&ohne_wikidata=1&foto_status=
     public function index(array $params): void
     {
         Auth::required();
@@ -34,13 +34,16 @@ class StolpersteineHandler extends BaseHandler
             'zustand'        => $this->queryParam('zustand'),
             'stadtteil'      => $this->queryParam('stadtteil'),
             'strasse'        => $this->queryParam('strasse'),
+            'ort'            => $this->queryParam('ort'),
             'person_id'      => $this->queryParam('person_id'),
             'verlegeort_id'  => $this->queryParam('verlegeort_id'),
             'ohne_wikidata'  => $this->queryParam('ohne_wikidata'),
             'foto_status'    => $this->queryParam('foto_status'),
         ]);
 
-        Response::success($this->repo->findAll($filter));
+        $liste = $this->repo->findAll($filter);
+        Logger::get()->debug('Stolpersteine-Liste geladen', ['filter' => $filter, 'anzahl' => count($liste)]);
+        Response::success($liste);
     }
 
     // GET /stolpersteine/{id}

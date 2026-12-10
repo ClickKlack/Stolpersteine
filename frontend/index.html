@@ -661,12 +661,18 @@
                                 <!-- Verknüpfte Stolpersteine (nur im Edit-Modus) -->
                                 <template x-if="modalMode === 'edit'">
                                     <div style="margin-top:1.5rem; border-top:1px solid var(--pico-table-border-color); padding-top:1rem;">
-                                        <h6 style="margin-bottom:0.5rem;">
-                                            Verknüpfte Stolpersteine
-                                            <span x-show="linkedSteine.length > 0"
-                                                  x-text="'(' + linkedSteine.length + ')'"
-                                                  style="color:var(--pico-muted-color); font-weight:normal;"></span>
-                                        </h6>
+                                        <div style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem; margin-bottom:0.5rem;">
+                                            <h6 style="margin:0;">
+                                                Verknüpfte Stolpersteine
+                                                <span x-show="linkedSteine.length > 0"
+                                                      x-text="'(' + linkedSteine.length + ')'"
+                                                      style="color:var(--pico-muted-color); font-weight:normal;"></span>
+                                            </h6>
+                                            <button type="button" class="outline" x-show="linkedSteine.length > 0"
+                                                    @click="const h = [form.nachname, form.vorname].filter(Boolean).join(', '); const id = editId; closeModal(); navigateTo('stolpersteine', { filter: { person_id: id, navHinweis: h } })"
+                                                    title="Stolpersteine-Liste gefiltert öffnen"
+                                                    style="margin:0; padding:0.2rem 0.6rem; font-size:0.8rem; width:auto;">In Stolpersteine-Liste ↗</button>
+                                        </div>
                                         <div x-show="linkedSteineLoading" aria-busy="true" style="height:2rem;"></div>
                                         <template x-if="!linkedSteineLoading && linkedSteine.length === 0">
                                             <p style="color:var(--pico-muted-color); font-size:0.875rem; margin:0;">Noch keine Stolpersteine verknüpft.</p>
@@ -735,22 +741,23 @@
                                        style="margin:0;">
                             </label>
 
-                            <!-- Straßen-Lookup -->
+                            <!-- Verlegeort: Freitext über Straße, Hausnummer, Beschreibung, hist. Bemerkung -->
                             <div class="filter-field">
-                                <span>Straße</span>
+                                <span>Verlegeort</span>
                                 <div class="lookup-wrapper">
                                     <input type="text"
-                                           x-model="strasseLookup.query"
-                                           @input.debounce.250ms="strasseFilterSuchen()"
-                                           @focus="if(strasseLookup.ergebnisse.length) strasseLookup.offen = true"
-                                           placeholder="Straße suchen …"
+                                           x-model="ortLookup.query"
+                                           @input.debounce.300ms="ortFilterSuchen()"
+                                           @focus="if(ortLookup.ergebnisse.length) ortLookup.offen = true"
+                                           placeholder="Straße, Nr., Beschreibung …"
+                                           title="Sucht in Straße, Hausnummer, Beschreibung und historischer Bemerkung; mehrere Wörter müssen alle vorkommen (z. B. „Bremer 2b“)"
                                            style="margin:0;">
-                                    <div class="lookup-dropdown" x-show="strasseLookup.offen" @click.outside="strasseLookup.offen = false">
-                                        <template x-if="strasseLookup.loading">
+                                    <div class="lookup-dropdown" x-show="ortLookup.offen" @click.outside="ortLookup.offen = false">
+                                        <template x-if="ortLookup.loading">
                                             <div class="lookup-item lookup-loading">Suche …</div>
                                         </template>
-                                        <template x-for="name in strasseLookup.ergebnisse" :key="name">
-                                            <div class="lookup-item" @click="strasseFilterWaehlen(name)" x-text="name"></div>
+                                        <template x-for="name in ortLookup.ergebnisse" :key="name">
+                                            <div class="lookup-item" @click="ortFilterWaehlen(name)" x-text="name"></div>
                                         </template>
                                     </div>
                                 </div>
@@ -818,7 +825,7 @@
                         <template x-if="filter.navHinweis">
                             <div style="display:flex; align-items:center; gap:0.75rem; margin-bottom:0.75rem; padding:0.5rem 0.75rem; background:var(--pico-primary-background); border-radius:var(--pico-border-radius); font-size:0.875rem;">
                                 <span>← Gefiltert: <strong x-text="filter.navHinweis"></strong></span>
-                                <button type="button" class="outline" @click="resetFilter()"
+                                <button type="button" class="outline" @click="navFilterAufheben()"
                                         style="margin:0; padding:0.2rem 0.6rem; font-size:0.8rem;">
                                     Filter aufheben ×
                                 </button>
@@ -1998,12 +2005,18 @@
                                 <!-- Verknüpfte Stolpersteine (nur im Edit-Modus) -->
                                 <template x-if="modalMode === 'edit'">
                                     <div style="margin-top:1.5rem; border-top:1px solid var(--pico-table-border-color); padding-top:1rem;">
-                                        <h6 style="margin-bottom:0.5rem;">
-                                            Verknüpfte Stolpersteine
-                                            <span x-show="linkedSteine.length > 0"
-                                                  x-text="'(' + linkedSteine.length + ')'"
-                                                  style="color:var(--pico-muted-color); font-weight:normal;"></span>
-                                        </h6>
+                                        <div style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem; margin-bottom:0.5rem;">
+                                            <h6 style="margin:0;">
+                                                Verknüpfte Stolpersteine
+                                                <span x-show="linkedSteine.length > 0"
+                                                      x-text="'(' + linkedSteine.length + ')'"
+                                                      style="color:var(--pico-muted-color); font-weight:normal;"></span>
+                                            </h6>
+                                            <button type="button" class="outline" x-show="linkedSteine.length > 0"
+                                                    @click="const o = orte.find(x => x.id === editId); const id = editId; closeModal(); navigateTo('stolpersteine', { filter: { verlegeort_id: id, navHinweis: o ? adresseAnzeige(o) : ('Verlegeort ' + id) } })"
+                                                    title="Stolpersteine-Liste gefiltert öffnen"
+                                                    style="margin:0; padding:0.2rem 0.6rem; font-size:0.8rem; width:auto;">In Stolpersteine-Liste ↗</button>
+                                        </div>
                                         <div x-show="linkedSteineLoading" aria-busy="true" style="height:2rem;"></div>
                                         <template x-if="!linkedSteineLoading && linkedSteine.length === 0">
                                             <p style="color:var(--pico-muted-color); font-size:0.875rem; margin:0;">Noch keine Stolpersteine verknüpft.</p>
