@@ -29,7 +29,7 @@ const api = (() => {
             if (res.status === 401 && !path.startsWith('/auth/login') && !path.startsWith('/auth/passwort')) {
                 window.dispatchEvent(new CustomEvent('auth:session-expired'));
             }
-            throw { status: res.status, message: json.error || res.statusText };
+            throw { status: res.status, message: json.error || res.statusText, details: json.details ?? null };
         }
 
         // Backend gibt immer { success: true, data: ... } zurück

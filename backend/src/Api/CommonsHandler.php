@@ -10,7 +10,9 @@ use Stolpersteine\Repository\AuditRepository;
 use Stolpersteine\Repository\StolpersteinRepository;
 use Stolpersteine\Repository\VerlegeortFotoRepository;
 use Stolpersteine\Repository\VerlegeortRepository;
+use Stolpersteine\Service\CommonsBeschreibungService;
 use Stolpersteine\Service\CommonsService;
+use Stolpersteine\Service\CommonsUploadService;
 use Stolpersteine\Service\FotoException;
 use Stolpersteine\Service\FotoService;
 use Stolpersteine\Service\SuchindexService;
@@ -165,7 +167,157 @@ class CommonsHandler extends BaseHandler
         ])));
     }
 
+    // GET /commons-upload/{ziel}/{id}  – Vorschlag für Dateiname, Beschreibung, Kategorien (nur Admins)
+    public function uploadVorschau(array $params): void
+    {
+        Auth::requireAdmin();
+        $ziel = $this->zielLaden($params);
+        $upload = new CommonsUploadService();
+        try {
+            $sperre = $this->uploadSperre($ziel);
+            $beschr = new CommonsBeschreibungService($upload, $this->commons->stadt());
+            $vorschlag = $ziel['typ'] === 'stein' ? $beschr->stein($ziel['id']) : $beschr->verlegeortFoto($ziel['id']);
+        } catch (FotoException $e) {
+            Response::error($e->getMessage(), $e->getCode() ?: 502);
+        }
+        Logger::get()->debug('Commons-Upload-Vorschau', ['ziel' => $ziel['typ'] . '/' . $ziel['id'], 'datei' => $vorschlag['dateiname'], 'sperre' => $sperre]);
+        Response::success($vorschlag + [
+            'sperre'      => $sperre,
+            'eingerichtet'=> CommonsUploadService::eingerichtet(),
+            'konto'       => CommonsUploadService::benutzer(),
+            'api'         => $upload->apiUrl(),
+            'endung'      => CommonsBeschreibungService::endung($ziel['foto_pfad']),
+        ]);
+    }
+
+    // POST /commons-upload/{ziel}/{id}  { dateiname, text, kommentar, warnungen_ignorieren: [] }
+    public function hochladen(array $params): void
+    {
+        $user = Auth::requireAdmin();
+        $ziel = $this->zielLaden($params);
+        $body = $this->jsonBody();
+
+        $upload = new CommonsUploadService();
+        try {
+            $sperre = $this->uploadSperre($ziel);
+        } catch (FotoException $e) {
+            Response::error($e->getMessage(), $e->getCode() ?: 502);
+        }
+        if ($sperre !== null) {
+            Response::error($sperre, 409);
+        }
+        if (!CommonsUploadService::eingerichtet()) {
+            Response::error('Commons-Upload ist nicht eingerichtet (config.php → commons).', 503);
+        }
+
+        $dateiname = CommonsBeschreibungService::dateinameBereinigen((string) ($body['dateiname'] ?? ''), CommonsBeschreibungService::endung($ziel['foto_pfad']));
+        $text      = trim((string) ($body['text'] ?? ''));
+        $kommentar = trim((string) ($body['kommentar'] ?? '')) ?: 'Stolperstein-Foto';
+        if ($dateiname === '' || mb_strlen($dateiname) > 240) {
+            Response::error('Bitte einen gültigen Dateinamen angeben.', 422);
+        }
+        if (!str_contains($text, '{{Information') || !preg_match('/\{\{(self|cc-|PD-|GFDL)/i', $text)) {
+            Response::error('Die Beschreibung braucht eine {{Information}}-Vorlage und eine Lizenz.', 422);
+        }
+
+        // Warnungen nur ignorieren, wenn sie unkritisch sind und der Nutzer sie ausdrücklich bestätigt hat
+        $ignorieren = array_values(array_intersect((array) ($body['warnungen_ignorieren'] ?? []), self::IGNORIERBAR));
+        $pfad = $this->uploadPfad($ziel['foto_pfad']);
+
+        try {
+            // ignorewarnings gilt bei Commons für ALLE Warnungen – also selbst sicherstellen,
+            // dass dabei keine vorhandene Datei überschrieben wird
+            if ($ignorieren !== [] && ($upload->seitenExistieren(['File:' . $dateiname])['File:' . $dateiname] ?? false)) {
+                Response::error('Commons hat den Upload nicht ausgeführt.', 409, ['warnungen' => $this->warnungenErklaeren(['exists' => $dateiname]), 'offen' => ['exists']]);
+            }
+            $erg = $upload->hochladen($pfad, $dateiname, $text, $kommentar . ' (Stolpersteine-App)', $ignorieren !== []);
+        } catch (FotoException $e) {
+            Response::error($e->getMessage(), $e->getCode() ?: 502);
+        }
+
+        if ($erg['ergebnis'] !== 'Success') {
+            $warnungen = $this->warnungenErklaeren($erg['warnungen']);
+            $nichtIgnoriert = array_diff(array_column($warnungen, 'code'), $ignorieren);
+            Logger::get()->warning('Commons-Upload mit Warnungen abgebrochen', ['ziel' => $ziel['typ'] . '/' . $ziel['id'], 'datei' => $dateiname, 'warnungen' => $erg['warnungen']]);
+            Response::error('Commons hat den Upload nicht ausgeführt.', 409, ['warnungen' => $warnungen, 'offen' => array_values($nichtIgnoriert)]);
+        }
+
+        $neuName = str_replace(' ', '_', $erg['dateiname'] ?? $dateiname);
+        $daten   = ['wikimedia_commons' => $neuName];
+        if ($ziel['typ'] === 'stein') {
+            $repo = new StolpersteinRepository();
+            $repo->updateFoto($ziel['id'], $daten, $user['benutzername']);
+            AuditRepository::log($user['benutzername'], 'UPDATE', 'stolpersteine', $ziel['id'], $ziel['roh'], $repo->findById($ziel['id']));
+            (new SuchindexService())->update($ziel['id']);
+        } else {
+            $repo = new VerlegeortFotoRepository();
+            $repo->update($ziel['id'], $daten, $user['benutzername']);
+            AuditRepository::log($user['benutzername'], 'UPDATE', 'verlegeort_fotos', $ziel['id'], $ziel['roh'], $repo->findById($ziel['id']));
+        }
+
+        Logger::get()->info('Commons-Upload', [
+            'ziel' => $ziel['typ'] . '/' . $ziel['id'], 'datei' => $neuName, 'api' => $upload->apiUrl(),
+            'warnungen_ignoriert' => $ignorieren, 'von' => $user['benutzername'],
+        ]);
+        $basis = preg_replace('#/w/api\.php$#', '', $upload->apiUrl());
+        Response::success(['wikimedia_commons' => $neuName, 'seite' => $basis . '/wiki/File:' . rawurlencode($neuName)]);
+    }
+
     // --- Hilfsmethoden ---
+
+    /** Unkritische Warnungen, die nach Rückfrage übergangen werden dürfen (exists/duplicate nie) */
+    private const IGNORIERBAR = ['was-deleted', 'duplicate-archive', 'badfilename', 'filetype-unwanted-type'];
+
+    /** Grund, warum (noch) nicht hochgeladen werden darf – oder null */
+    private function uploadSperre(array $ziel): ?string
+    {
+        if (!$ziel['foto_pfad'] || !is_file($this->uploadPfad($ziel['foto_pfad']))) {
+            return 'Es gibt kein lokales Foto zum Hochladen.';
+        }
+        if ($ziel['wikimedia_commons']) {
+            return 'Das Foto ist schon mit einer Commons-Datei verknüpft (' . $ziel['wikimedia_commons'] . ').';
+        }
+        if (!$ziel['foto_eigenes']) {
+            return 'Nur eigene Fotos können als eigenes Werk hochgeladen werden. Bitte „Eigenes Foto“ setzen, wenn du es selbst aufgenommen hast.';
+        }
+        $sha1 = $this->fotoService->sha1Lokal($ziel['foto_pfad']);
+        $gleich = $sha1 ? $this->commons->sha1Suche($sha1) : [];
+        if ($gleich !== []) {
+            return 'Genau dieses Foto liegt schon auf Commons („' . $gleich[0]['titel'] . '“) – bitte im Abgleich übernehmen statt erneut hochladen.';
+        }
+        return null;
+    }
+
+    private function uploadPfad(string $fotoPfad): string
+    {
+        return rtrim((string) (\Stolpersteine\Config\Config::get('app')['upload_dir'] ?? ''), '/') . '/' . $fotoPfad;
+    }
+
+    /** Commons-Warnungen in verständliche Texte übersetzen */
+    private function warnungenErklaeren(array $warnungen): array
+    {
+        $texte = [
+            'exists'                 => 'Eine Datei mit diesem Namen gibt es schon – bitte anderen Dateinamen wählen.',
+            'exists-normalized'      => 'Eine Datei mit fast gleichem Namen (andere Endung/Schreibweise) gibt es schon.',
+            'page-exists'            => 'Unter diesem Namen gibt es schon eine Seite.',
+            'duplicate'              => 'Genau dieses Foto ist schon auf Commons.',
+            'duplicate-archive'      => 'Genau dieses Foto war schon einmal auf Commons und wurde gelöscht.',
+            'was-deleted'            => 'Eine Datei mit diesem Namen wurde früher gelöscht.',
+            'badfilename'            => 'Der Dateiname wurde von Commons angepasst.',
+            'filetype-unwanted-type' => 'Dieser Dateityp ist auf Commons unerwünscht.',
+        ];
+        $liste = [];
+        foreach ($warnungen as $code => $wert) {
+            $detail = is_array($wert) ? implode(', ', array_map('strval', $wert)) : (is_string($wert) ? $wert : '');
+            $liste[] = [
+                'code'        => (string) $code,
+                'text'        => $texte[$code] ?? ('Commons-Warnung: ' . $code),
+                'detail'      => $detail,
+                'ignorierbar' => in_array($code, self::IGNORIERBAR, true),
+            ];
+        }
+        return $liste;
+    }
 
     /** Ziel laden und vereinheitlichen */
     private function zielLaden(array $params): array

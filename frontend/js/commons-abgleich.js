@@ -18,6 +18,7 @@ document.addEventListener('alpine:init', () => {
         daten: null,
         suche: '',
         uebernehmenLaeuft: null,   // Dateiname, der gerade übernommen wird
+        upload: null,              // { laden, v (Vorschau), dateiname, text, kommentar, laeuft, fehler, warnungen }
         _nachUebernahme: null,
 
         oeffnen(typ, id, { titel = '', nachUebernahme = null } = {}) {
@@ -26,13 +27,16 @@ document.addEventListener('alpine:init', () => {
             this.daten = null;
             this.fehler = null;
             this.suche = '';
+            this.upload = null;
             this._nachUebernahme = nachUebernahme;
             this.offen = true;
             this.laden_();
         },
 
         schliessen() {
+            if (this.upload?.laeuft) return;
             this.offen = false;
+            this.upload = null;
             this.daten = null;
             this._nachUebernahme = null;
         },
@@ -77,6 +81,67 @@ document.addEventListener('alpine:init', () => {
             } finally {
                 this.uebernehmenLaeuft = null;
             }
+        },
+
+        // ----- Upload ---------------------------------------------------
+        get uploadMoeglich() {
+            const d = this.daten;
+            return !!d && !!d.ziel.foto_pfad && !d.ziel.wikimedia_commons && !(d.exakt && d.exakt.length);
+        },
+
+        async uploadVorbereiten() {
+            this.upload = { laden: true, v: null, dateiname: '', text: '', kommentar: '', laeuft: false, fehler: null, warnungen: null };
+            try {
+                const v = await api.get('/commons-upload/' + this.ziel.typ + '/' + this.ziel.id);
+                Object.assign(this.upload, {
+                    v, dateiname: v.dateiname.replace(/\.[^.]+$/, ''), text: v.text, kommentar: v.kommentar,
+                });
+            } catch (e) {
+                this.upload.fehler = e.message || 'Vorschau fehlgeschlagen.';
+            } finally {
+                this.upload.laden = false;
+            }
+        },
+
+        get uploadAutorFehlt() {
+            return !!this.upload?.text && /\|author=\s*\n/.test(this.upload.text);
+        },
+
+        async hochladen(ignorieren = []) {
+            const u = this.upload;
+            if (!u?.v || u.laeuft) return;
+            const name = u.dateiname.trim() + '.' + u.v.endung;
+            if (!ignorieren.length && !window.confirm(
+                'Foto als „' + name + '“ auf Wikimedia Commons veröffentlichen?\n\n'
+                + 'Es ist danach öffentlich unter der angegebenen Lizenz und lässt sich nicht einfach zurücknehmen.')) return;
+            u.laeuft = true;
+            u.fehler = null;
+            u.warnungen = null;
+            try {
+                const erg = await api.post('/commons-upload/' + this.ziel.typ + '/' + this.ziel.id, {
+                    dateiname: name, text: u.text, kommentar: u.kommentar, warnungen_ignorieren: ignorieren,
+                });
+                Alpine.store('notify').success('Auf Commons hochgeladen: ' + erg.wikimedia_commons);
+                this.upload = null;
+                if (this._nachUebernahme) this._nachUebernahme({ wikimedia_commons: erg.wikimedia_commons });
+                await this.laden_();
+            } catch (e) {
+                u.fehler = e.message || 'Upload fehlgeschlagen.';
+                u.warnungen = e.details?.warnungen ?? null;
+            } finally {
+                if (this.upload) this.upload.laeuft = false;
+            }
+        },
+
+        get warnungenIgnorierbar() {
+            const w = this.upload?.warnungen;
+            return !!w && w.length > 0 && w.every(x => x.ignorierbar);
+        },
+
+        trotzdemHochladen() {
+            const codes = this.upload.warnungen.map(w => w.code);
+            if (!window.confirm('Trotz dieser Hinweise hochladen?\n\n' + this.upload.warnungen.map(w => '• ' + w.text).join('\n'))) return;
+            this.hochladen(codes);
         },
 
         // ----- Anzeige -------------------------------------------------

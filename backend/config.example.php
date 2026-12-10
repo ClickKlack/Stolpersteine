@@ -41,6 +41,21 @@ return [
     ],
 
     // E-Mail-Versand (PHPMailer via SMTP) – für Passwort-Reset
+    // Commons-Upload (optional). Bot-Passwort anlegen unter
+    // https://commons.wikimedia.org/wiki/Special:BotPasswords  (Rechte: „Neue Dateien hochladen“, „Vorhandene Seiten bearbeiten“, „Seiten erstellen, bearbeiten und verschieben“)
+    // Zum Testen api_url auf https://commons.wikimedia.beta.wmflabs.org/w/api.php setzen (eigenes Konto dort nötig).
+    'commons' => [
+        'api_url'         => 'https://commons.wikimedia.org/w/api.php',
+        'bot_user'        => '',                          // "Benutzername@BotName"
+        'bot_password'    => '',
+        'user_agent'      => 'Stolpersteine-App/1.0 (kontakt@example.com)', // Wikimedia verlangt Kontaktangabe
+        // Optional:
+        // 'autor'           => '[[User:Benutzername|Vorname Nachname]]',  // Standard: [[User:Benutzername|Benutzername]]
+        // 'lizenz'          => '{{self|cc-by-sa-4.0}}',
+        // 'dateiname_stein' => 'Stolperstein {stadt} {strasse} {hausnummer} {name}',
+        // 'dateiname_ort'   => 'Stolpersteine {stadt} {strasse} {hausnummer} {typ}',
+    ],
+
     'mail' => [
         'from'        => 'noreply@example.com',      // Absender-Adresse
         'from_name'   => 'Stolpersteine Verwaltung', // Absender-Name

@@ -4917,8 +4917,88 @@
                     </section>
                 </template>
 
+                <!-- Upload (nur Admins, nur wenn nichts Passendes verknüpft/identisch vorhanden ist) -->
+                <template x-if="$store.auth.isAdmin && !$store.commonsAbgleich.laden && $store.commonsAbgleich.uploadMoeglich">
+                    <section class="ca-upload">
+                        <template x-if="!$store.commonsAbgleich.upload">
+                            <div class="ca-upload-start">
+                                <span class="ca-hinweis" style="margin:0;">Nichts Passendes dabei? Dann das eigene Foto hochladen – vorher die Treffer oben prüfen.</span>
+                                <button type="button" @click="$store.commonsAbgleich.uploadVorbereiten()" style="margin:0; width:auto;">Auf Commons hochladen …</button>
+                            </div>
+                        </template>
+                        <template x-if="$store.commonsAbgleich.upload">
+                            <div>
+                                <h6 class="ca-abschnitt" style="margin-top:0;">Auf Commons hochladen</h6>
+                                <div x-show="$store.commonsAbgleich.upload.laden" aria-busy="true">Vorschlag wird erstellt …</div>
+                                <template x-if="$store.commonsAbgleich.upload.v">
+                                    <div class="ca-upload-form">
+                                        <template x-if="$store.commonsAbgleich.upload.v.sperre">
+                                            <p class="ca-status ca-status-fehler" x-text="$store.commonsAbgleich.upload.v.sperre"></p>
+                                        </template>
+                                        <template x-if="!$store.commonsAbgleich.upload.v.eingerichtet">
+                                            <p class="ca-status ca-status-warnung">Commons-Upload ist noch nicht eingerichtet: in <code>backend/config.php</code> den Abschnitt <code>commons</code> mit Bot-Passwort eintragen (siehe <code>config.example.php</code>). Die Vorschau funktioniert trotzdem.</p>
+                                        </template>
+                                        <template x-if="$store.commonsAbgleich.upload.v.eingerichtet">
+                                            <p class="ca-hinweis" style="margin:0 0 0.4rem;" x-text="'Konto: ' + $store.commonsAbgleich.upload.v.konto + ' · Ziel: ' + $store.commonsAbgleich.upload.v.api"></p>
+                                        </template>
+                                        <label>Dateiname
+                                            <div class="ca-dateiname">
+                                                <input type="text" x-model="$store.commonsAbgleich.upload.dateiname">
+                                                <span x-text="'.' + $store.commonsAbgleich.upload.v.endung"></span>
+                                            </div>
+                                        </label>
+                                        <div class="ca-kats">
+                                            <template x-for="k in $store.commonsAbgleich.upload.v.kategorien" :key="k.titel">
+                                                <span class="ca-badge" :class="k.existiert ? 'ca-badge-ok' : 'ca-badge-info'"
+                                                      :title="k.grund + (k.existiert ? '' : ' – gibt es auf Commons nicht, wird nicht gesetzt')"
+                                                      x-text="(k.existiert ? '✓ ' : '✗ ') + k.titel.replace(/^Category:/, '')"></span>
+                                            </template>
+                                        </div>
+                                        <template x-for="h in $store.commonsAbgleich.upload.v.hinweise" :key="h">
+                                            <p class="ca-hinweis" style="color:#a04000;" x-text="h"></p>
+                                        </template>
+                                        <p x-show="$store.commonsAbgleich.uploadAutorFehlt" class="ca-hinweis" style="color:#a04000;">
+                                            „author“ ist leer – in config.php <code>commons.autor</code> setzen oder hier eintragen.</p>
+                                        <label>Beschreibungsseite (Wikitext)
+                                            <textarea x-model="$store.commonsAbgleich.upload.text" rows="16" class="ca-wikitext"></textarea>
+                                        </label>
+                                        <label>Bearbeitungskommentar
+                                            <input type="text" x-model="$store.commonsAbgleich.upload.kommentar">
+                                        </label>
+                                        <template x-if="$store.commonsAbgleich.upload.fehler">
+                                            <div class="ca-status ca-status-fehler">
+                                                <span x-text="$store.commonsAbgleich.upload.fehler"></span>
+                                                <template x-if="$store.commonsAbgleich.upload.warnungen">
+                                                    <ul style="margin:0.3rem 0 0;">
+                                                        <template x-for="w in $store.commonsAbgleich.upload.warnungen" :key="w.code">
+                                                            <li><span x-text="w.text"></span> <small x-show="w.detail" x-text="'(' + w.detail + ')'"></small></li>
+                                                        </template>
+                                                    </ul>
+                                                </template>
+                                            </div>
+                                        </template>
+                                        <div class="ca-upload-start">
+                                            <button type="button" class="outline" @click="$store.commonsAbgleich.upload = null"
+                                                    :disabled="$store.commonsAbgleich.upload.laeuft" style="margin:0; width:auto;">Abbrechen</button>
+                                            <button type="button" class="outline" x-show="$store.commonsAbgleich.warnungenIgnorierbar"
+                                                    @click="$store.commonsAbgleich.trotzdemHochladen()" style="margin:0; width:auto;">Trotzdem hochladen</button>
+                                            <button type="button" @click="$store.commonsAbgleich.hochladen()"
+                                                    :aria-busy="$store.commonsAbgleich.upload.laeuft"
+                                                    :disabled="$store.commonsAbgleich.upload.laeuft || !!$store.commonsAbgleich.upload.v.sperre || !$store.commonsAbgleich.upload.v.eingerichtet || !$store.commonsAbgleich.upload.dateiname.trim()"
+                                                    style="margin:0; width:auto;">Hochladen</button>
+                                        </div>
+                                    </div>
+                                </template>
+                                <template x-if="$store.commonsAbgleich.upload.fehler && !$store.commonsAbgleich.upload.v">
+                                    <p class="ca-status ca-status-fehler" x-text="$store.commonsAbgleich.upload.fehler"></p>
+                                </template>
+                            </div>
+                        </template>
+                    </section>
+                </template>
+
                 <footer class="ca-fuss">
-                    <span class="ca-hinweis">Übernehmen verknüpft die Commons-Datei; das lokale Foto bleibt erhalten. Nichts wird auf Commons geändert.</span>
+                    <span class="ca-hinweis">Übernehmen verknüpft die Commons-Datei; das lokale Foto bleibt erhalten. Hochladen nur nach Bestätigung.</span>
                     <button type="button" class="outline" @click="$store.commonsAbgleich.schliessen()" style="margin:0;">Schließen</button>
                 </footer>
             </article>
