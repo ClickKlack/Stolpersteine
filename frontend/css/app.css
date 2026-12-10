@@ -1288,3 +1288,45 @@ tr.tr-clickable:hover td {
 
 .erf-bisher { display: flex; align-items: center; gap: 0.4rem; font-size: 0.75rem; color: var(--pico-muted-color); margin-bottom: 0.15rem; word-break: break-all; }
 .erf-bisher img { width: 56px; height: 56px; object-fit: cover; border-radius: 3px; flex-shrink: 0; }
+
+/* ----- Commons-Abgleich ----- */
+.ca-dialog { z-index: 1100; }
+.ca-artikel { width: min(1100px, 96vw); max-width: none; max-height: 92vh; overflow-y: auto; padding: 1rem 1.25rem; }
+.ca-kopf { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin: -1rem -1.25rem 0.75rem; padding: 0.75rem 1.25rem; }
+.ca-kopf button { margin: 0; padding: 0.2rem 0.6rem; }
+.ca-titel { font-size: 0.85rem; color: var(--pico-muted-color); }
+.ca-oben { display: flex; gap: 1rem; align-items: flex-start; margin-bottom: 0.5rem; }
+.ca-eigen { width: 150px; flex-shrink: 0; text-align: center; }
+.ca-eigen img { width: 150px; height: 150px; object-fit: contain; background: #222; border-radius: 4px; display: block; }
+.ca-eigen code { font-size: 0.65rem; }
+.ca-leer { width: 150px; height: 150px; display: flex; align-items: center; justify-content: center; border: 1px dashed var(--pico-muted-border-color); border-radius: 4px; font-size: 0.8rem; color: var(--pico-muted-color); }
+.ca-rechts { flex: 1; min-width: 0; }
+.ca-status { padding: 0.45rem 0.7rem; border-radius: 4px; font-size: 0.85rem; margin: 0 0 0.5rem; }
+.ca-status-ok      { background: #d5f5e3; color: #1e8449; }
+.ca-status-warnung { background: #fdebd0; color: #a04000; }
+.ca-status-fehler  { background: #fadbd8; color: #922b21; }
+.ca-status-info    { background: color-mix(in srgb, var(--pico-muted-color) 12%, transparent); }
+.ca-suche { display: flex; gap: 0.4rem; margin: 0; }
+.ca-suche input { margin: 0; font-size: 0.85rem; }
+.ca-suche button { margin: 0; width: auto; font-size: 0.85rem; padding: 0.3rem 0.8rem; }
+.ca-hinweis { font-size: 0.75rem; color: var(--pico-muted-color); margin: 0.3rem 0 0; }
+.ca-laden { padding: 2rem; text-align: center; }
+.ca-abschnitt { margin: 0.9rem 0 0.4rem; }
+.ca-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 0.5rem; }
+.ca-karte { display: flex; gap: 0.5rem; padding: 0.4rem; border: 1px solid var(--pico-table-border-color); border-radius: 6px; }
+.ca-karte.ca-aktuell   { border-color: #2980b9; box-shadow: inset 3px 0 0 #2980b9; }
+.ca-karte.ca-identisch { border-color: #27ae60; box-shadow: inset 3px 0 0 #27ae60; }
+.ca-bild img { width: 110px; height: 110px; object-fit: cover; border-radius: 4px; display: block; background: #222; }
+.ca-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; font-size: 0.78rem; }
+.ca-name { font-weight: 600; word-break: break-word; }
+.ca-meta { display: flex; flex-wrap: wrap; gap: 0 0.5rem; color: var(--pico-muted-color); font-size: 0.72rem; }
+.ca-meta span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ca-badges { display: flex; flex-wrap: wrap; gap: 0.2rem; }
+.ca-badge { font-size: 0.68rem; padding: 0.05rem 0.4rem; border-radius: 999px; }
+.ca-badge-aktuell { background: #d6eaf8; color: #1f618d; }
+.ca-badge-ok      { background: #d5f5e3; color: #1e8449; }
+.ca-badge-warn    { background: #fdebd0; color: #a04000; }
+.ca-badge-info    { background: #eee; color: #555; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ca-uebernehmen { margin: auto 0 0; align-self: flex-start; font-size: 0.75rem; padding: 0.2rem 0.6rem; width: auto; }
+.ca-fuss { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin: 1rem -1.25rem -1rem; padding: 0.6rem 1.25rem; }
+.vfoto-commons-suche { margin: 0 0 0.3rem; font-size: 0.72rem; padding: 0.15rem 0.5rem; width: 100%; }

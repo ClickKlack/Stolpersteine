@@ -601,6 +601,12 @@ document.addEventListener('alpine:init', () => {
             return null;
         },
 
+        commonsAbgleichOeffnen(foto) {
+            Alpine.store('commonsAbgleich').oeffnen('verlegeort-foto', foto.id, {
+                nachUebernahme: () => this.ladeFotos(),
+            });
+        },
+
         commonsSeite(datei) {
             return 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(this._commonsDekodiert(datei));
         },

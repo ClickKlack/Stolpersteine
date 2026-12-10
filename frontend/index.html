@@ -18,6 +18,7 @@
 <script src="js/config.js"></script>
 <script src="js/icons.js"></script>
 <script src="js/api.js"></script>
+<script src="js/commons-abgleich.js"></script>
 <script src="js/pages/login.js"></script>
 <script src="js/pages/dashboard.js"></script>
 <script src="js/pages/personen.js"></script>
@@ -1240,6 +1241,14 @@
                                                         <path d="M12 4a8 8 0 100 16A8 8 0 0012 4zm0 2.5l2.5 4.5H9.5L12 6.5zm-4.5 5.5h9l-4.5 5-4.5-5z" fill="white"/>
                                                     </svg>
                                                 </button>
+                                                <!-- Commons-Abgleich: Prüfsumme + Suche nach vorhandenen Dateien -->
+                                                <button type="button" class="outline"
+                                                        :disabled="editId === null || fotoLaden"
+                                                        @click="commonsAbgleichOeffnen()"
+                                                        :title="editId === null ? 'Erst speichern' : 'Auf Commons nach diesem Foto bzw. dem Stein suchen'"
+                                                        style="margin:0; font-size:0.8rem; padding:0.3rem 0.6rem; width:auto;">
+                                                    🔍 Abgleich
+                                                </button>
                                                 <!-- Commons importieren (nur Admins) -->
                                                 <template x-if="$store.auth.isAdmin">
                                                     <button type="button"
@@ -1364,6 +1373,26 @@
                                                     </template>
                                                 </div>
                                             </div>
+                                        </div>
+                                    </template>
+
+                                    <!-- Foto-Vorschau: nur lokal (noch nicht auf Commons) -->
+                                    <template x-if="!form.wikimedia_commons && form.foto_pfad">
+                                        <div style="margin-top:0.75rem; border:1px solid var(--pico-table-border-color); border-radius:var(--pico-border-radius); padding:0.5rem;">
+                                            <p style="font-size:0.75rem; color:var(--pico-muted-color); margin:0 0 0.35rem; display:flex; align-items:center; gap:0.3rem;">
+                                                <span x-html="ICONS.foto"></span> Lokal · noch nicht auf Commons
+                                            </p>
+                                            <img :src="fotoUrl(form.foto_pfad)" alt="Lokales Foto"
+                                                 style="width:100%; max-height:260px; object-fit:contain; display:block; background:var(--pico-card-background-color);">
+                                            <template x-if="form.foto_lizenz_autor && !form.foto_eigenes">
+                                                <p style="font-size:0.7rem; color:var(--pico-muted-color); margin:0.3rem 0 0;">
+                                                    © <span x-text="form.foto_lizenz_autor"></span>
+                                                    <span x-show="form.foto_lizenz_name" x-text="'(' + form.foto_lizenz_name + ')'"></span>
+                                                </p>
+                                            </template>
+                                            <template x-if="form.foto_eigenes">
+                                                <p style="font-size:0.7rem; color:var(--pico-muted-color); margin:0.3rem 0 0;">Eigenes Foto</p>
+                                            </template>
                                         </div>
                                     </template>
 
@@ -1917,9 +1946,11 @@
                                                             </template>
                                                             <button type="button" class="outline" @click="fotoVergleichen(foto)"
                                                                     :disabled="!!fotoVergleich[foto.id]?.laden"
-                                                                    style="margin:0 0 0 auto; font-size:0.7rem; padding:0.1rem 0.4rem;">Abgleich</button>
+                                                                    style="margin:0 0 0 auto; font-size:0.7rem; padding:0.1rem 0.4rem;">Prüfen</button>
                                                         </div>
                                                     </template>
+                                                    <button type="button" class="outline vfoto-commons-suche" @click="commonsAbgleichOeffnen(foto)"
+                                                            title="Auf Commons nach diesem Foto und dem Verlegeort suchen">🔍 Commons-Abgleich</button>
 
                                                     <!-- Aktionen -->
                                                     <div class="vfoto-aktionen">
@@ -4795,6 +4826,103 @@
 
             </main>
         </div>
+    </template>
+
+    <!-- ----------------------------------------------------------------
+         COMMONS-ABGLEICH (Stein- und Verlegeort-Fotos)
+         ---------------------------------------------------------------- -->
+    <template x-if="$store.commonsAbgleich.offen">
+        <dialog open class="ca-dialog" @keydown.escape.stop.prevent="$store.commonsAbgleich.schliessen()">
+            <article class="ca-artikel" x-data x-init="$nextTick(() => $el.querySelector('.ca-zu')?.focus())">
+                <header class="ca-kopf">
+                    <div>
+                        <strong>Commons-Abgleich</strong>
+                        <div class="ca-titel" x-text="$store.commonsAbgleich.titel"></div>
+                    </div>
+                    <button type="button" class="outline ca-zu" @click="$store.commonsAbgleich.schliessen()" aria-label="Schließen">✕</button>
+                </header>
+
+                <template x-if="$store.commonsAbgleich.fehler">
+                    <p style="color:var(--pico-del-color);" x-text="$store.commonsAbgleich.fehler"></p>
+                </template>
+
+                <div class="ca-oben">
+                    <!-- Eigenes Foto -->
+                    <div class="ca-eigen">
+                        <template x-if="$store.commonsAbgleich.lokalUrl">
+                            <img :src="$store.commonsAbgleich.lokalUrl" alt="Lokales Foto">
+                        </template>
+                        <template x-if="!$store.commonsAbgleich.lokalUrl">
+                            <div class="ca-leer">kein lokales Foto</div>
+                        </template>
+                        <template x-if="$store.commonsAbgleich.daten?.ziel?.sha1">
+                            <code x-text="'SHA-1 ' + $store.commonsAbgleich.daten.ziel.sha1.slice(0, 12) + '…'"></code>
+                        </template>
+                    </div>
+                    <div class="ca-rechts">
+                        <template x-if="$store.commonsAbgleich.status">
+                            <p class="ca-status" :class="'ca-status-' + $store.commonsAbgleich.status.art" x-text="$store.commonsAbgleich.status.text"></p>
+                        </template>
+                        <form class="ca-suche" @submit.prevent="$store.commonsAbgleich.suchen()">
+                            <input type="search" x-model="$store.commonsAbgleich.suche"
+                                   :placeholder="'Eigene Suche, z. B. Name oder Straße (Kategorie: ' + ($store.commonsAbgleich.daten?.kategorie || '…') + ')'">
+                            <button type="submit" :disabled="$store.commonsAbgleich.laden || !$store.commonsAbgleich.suche.trim()">Suchen</button>
+                            <button type="button" class="outline" x-show="$store.commonsAbgleich.daten && $store.commonsAbgleich.daten.suchbegriffe.length === 1 && $store.commonsAbgleich.suche"
+                                    @click="$store.commonsAbgleich.standardsuche()">Standard</button>
+                        </form>
+                        <template x-if="$store.commonsAbgleich.daten">
+                            <p class="ca-hinweis" x-text="'Gesucht: ' + $store.commonsAbgleich.daten.suchbegriffe.join('  ·  ')"></p>
+                        </template>
+                    </div>
+                </div>
+
+                <div x-show="$store.commonsAbgleich.laden" aria-busy="true" class="ca-laden">Commons wird durchsucht …</div>
+
+                <template x-for="ab in $store.commonsAbgleich.abschnitte" :key="ab.key">
+                    <section x-show="!$store.commonsAbgleich.laden">
+                        <h6 class="ca-abschnitt" x-text="ab.titel + (ab.key === 'k' ? ' (' + ab.liste.length + ')' : '')"></h6>
+                        <template x-if="ab.liste.length === 0">
+                            <p class="ca-hinweis" x-text="ab.leer"></p>
+                        </template>
+                        <div class="ca-raster">
+                            <template x-for="k in ab.liste" :key="ab.key + k.datei">
+                                <div class="ca-karte" :class="{ 'ca-aktuell': k.aktuell, 'ca-identisch': k.identisch === true }">
+                                    <a :href="k.seite" target="_blank" rel="noopener" class="ca-bild">
+                                        <img :src="k.vorschau" :alt="k.titel" loading="lazy">
+                                    </a>
+                                    <div class="ca-info">
+                                        <a :href="k.seite" target="_blank" rel="noopener" class="ca-name" x-text="k.titel"></a>
+                                        <div class="ca-meta">
+                                            <span x-show="k.autor" x-text="'© ' + k.autor"></span>
+                                            <span x-show="k.lizenz_name" x-text="k.lizenz_name"></span>
+                                            <span x-show="$store.commonsAbgleich.datum(k)" x-text="$store.commonsAbgleich.datum(k)"></span>
+                                            <span x-show="k.breite" x-text="k.breite + '×' + k.hoehe"></span>
+                                        </div>
+                                        <div class="ca-badges">
+                                            <span x-show="k.aktuell" class="ca-badge ca-badge-aktuell">verknüpft</span>
+                                            <span x-show="k.identisch === true" class="ca-badge ca-badge-ok">identisch</span>
+                                            <span x-show="k.identisch === false && k.aktuell" class="ca-badge ca-badge-warn">weicht ab</span>
+                                            <span x-show="k.verwendet.length" class="ca-badge ca-badge-info" :title="$store.commonsAbgleich.verwendetText(k)"
+                                                  x-text="'schon verwendet: ' + $store.commonsAbgleich.verwendetText(k)"></span>
+                                        </div>
+                                        <button type="button" x-show="!k.aktuell" class="ca-uebernehmen"
+                                                :class="{ outline: k.identisch !== true }"
+                                                :aria-busy="$store.commonsAbgleich.uebernehmenLaeuft === k.datei"
+                                                :disabled="!!$store.commonsAbgleich.uebernehmenLaeuft"
+                                                @click="$store.commonsAbgleich.uebernehmen(k)">Übernehmen</button>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </section>
+                </template>
+
+                <footer class="ca-fuss">
+                    <span class="ca-hinweis">Übernehmen verknüpft die Commons-Datei; das lokale Foto bleibt erhalten. Nichts wird auf Commons geändert.</span>
+                    <button type="button" class="outline" @click="$store.commonsAbgleich.schliessen()" style="margin:0;">Schließen</button>
+                </footer>
+            </article>
+        </dialog>
     </template>
 
     <!-- ----------------------------------------------------------------

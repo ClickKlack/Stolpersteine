@@ -176,6 +176,16 @@ class FotoService
      * Vergleicht die lokale Datei per SHA1 mit der Commons-Datei.
      * identisch = null, wenn keine lokale Datei vorhanden ist.
      */
+    /** SHA-1 der lokalen Datei (wie Commons sie berechnet), null wenn keine Datei da ist */
+    public function sha1Lokal(?string $fotoPfad): ?string
+    {
+        if (empty($fotoPfad)) {
+            return null;
+        }
+        $pfad = $this->uploadDir . '/' . $fotoPfad;
+        return is_file($pfad) ? (sha1_file($pfad) ?: null) : null;
+    }
+
     public function vergleich(?string $fotoPfad, string $commonsDatei): array
     {
         $hashLokal = null;

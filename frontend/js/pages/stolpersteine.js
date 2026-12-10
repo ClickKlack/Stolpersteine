@@ -533,6 +533,25 @@ document.addEventListener('alpine:init', () => {
         },
 
         // ----- Commons-Import ----------------------------------------------
+        // Commons-Abgleich (Prüfsumme, Namenssuche) – setzt bei Übernahme Datei und Lizenz direkt am Stein
+        commonsAbgleichOeffnen() {
+            if (this.editId === null) return;
+            const name = [this.form.vorname, this.form.nachname].filter(Boolean).join(' ');
+            Alpine.store('commonsAbgleich').oeffnen('stein', this.editId, {
+                titel: name || null,
+                nachUebernahme: (neu) => {
+                    this.form.wikimedia_commons         = neu.wikimedia_commons ?? '';
+                    this.form.wikimedia_commons_eingabe = neu.wikimedia_commons ?? '';
+                    this.form.foto_lizenz_autor = neu.foto_lizenz_autor ?? '';
+                    this.form.foto_lizenz_name  = neu.foto_lizenz_name  ?? '';
+                    this.form.foto_lizenz_url   = neu.foto_lizenz_url   ?? '';
+                    const s = this.steine.find(x => x.id === this.editId);
+                    if (s) Object.assign(s, { wikimedia_commons: neu.wikimedia_commons });
+                    if (this.form.wikimedia_commons) this.fotoVergleichen();
+                },
+            });
+        },
+
         commonsEingabeNormalisieren() {
             let v = this.form.wikimedia_commons_eingabe.trim();
             if (!v) {

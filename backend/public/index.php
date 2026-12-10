@@ -104,6 +104,10 @@ $router->add('PUT',    '/stolpersteine/{id}',                     'Stolpersteine
 $router->add('DELETE', '/stolpersteine/{id}',                     'Stolpersteine\Api\StolpersteineHandler', 'delete');
 
 // Fotos
+// Commons-Abgleich (Stolperstein- und Verlegeort-Fotos), nur lesend bei Commons
+$router->add('GET',    '/commons-abgleich/{ziel}/{id}',          'Stolpersteine\Api\CommonsHandler', 'abgleich');
+$router->add('POST',   '/commons-abgleich/{ziel}/{id}',          'Stolpersteine\Api\CommonsHandler', 'uebernehmen');
+
 $router->add('GET',    '/stolpersteine/{id}/foto/vergleich',      'Stolpersteine\Api\FotoHandler', 'vergleich');
 $router->add('POST',   '/stolpersteine/{id}/foto/upload',         'Stolpersteine\Api\FotoHandler', 'upload');
 $router->add('POST',   '/stolpersteine/{id}/foto/commons-import', 'Stolpersteine\Api\FotoHandler', 'commonsImport');
