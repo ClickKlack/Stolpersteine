@@ -52,7 +52,8 @@ class FotoService
         // "File:" / "Datei:" Prefix entfernen
         $eingabe = preg_replace('/^(File|Datei):/i', '', $eingabe);
 
-        return trim($eingabe);
+        // Aus der Adresszeile kopierte Namen sind URL-kodiert (Stra%C3%9Fe) – als echten Dateinamen speichern
+        return trim(rawurldecode($eingabe));
     }
 
     /**
@@ -207,6 +208,29 @@ class FotoService
         ]);
 
         return $ergebnis;
+    }
+
+    /**
+     * Kopiert eine lokale Datei unter neuem Namen (gleicher Ordner wie neue Uploads).
+     * Gibt den relativen Pfad der Kopie zurück.
+     */
+    public function dateiKopieren(string $quellPfad, string $basisname): string
+    {
+        $quelle = $this->uploadDir . '/' . $quellPfad;
+        if (!is_file($quelle)) {
+            throw new FotoException('Quelldatei nicht gefunden: ' . $quellPfad, 404);
+        }
+        $hash      = hash_file('sha256', $quelle);
+        $unterverz = date('Y') . '/' . date('m');
+        if (!is_dir($this->uploadDir . '/' . $unterverz)) {
+            mkdir($this->uploadDir . '/' . $unterverz, 0755, true);
+        }
+        $name  = substr(preg_replace('/[^a-zA-Z0-9_\-]/', '_', $basisname) ?? 'foto', 0, 50);
+        $ziel  = $unterverz . '/' . substr($hash, 0, 8) . '_' . $name . '.' . (pathinfo($quellPfad, PATHINFO_EXTENSION) ?: 'jpg');
+        if (!copy($quelle, $this->uploadDir . '/' . $ziel)) {
+            throw new FotoException('Datei konnte nicht kopiert werden.', 500);
+        }
+        return $ziel;
     }
 
     /**

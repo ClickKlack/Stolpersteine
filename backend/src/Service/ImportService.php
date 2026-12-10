@@ -108,7 +108,8 @@ class ImportService
             $wert = preg_replace('/^(?:File|Datei):/i', '', $wert);
         }
 
-        return trim($wert) ?: null;
+        // URL-kodierte Namen (Stra%C3%9Fe) als echten Dateinamen speichern
+        return trim(rawurldecode($wert)) ?: null;
     }
 
     // Löst Adressfelder zu einer adress_lokation_id auf (find-or-create)

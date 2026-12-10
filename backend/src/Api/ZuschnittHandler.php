@@ -6,13 +6,19 @@ namespace Stolpersteine\Api;
 
 use Stolpersteine\Auth\Auth;
 use Stolpersteine\Config\Logger;
+use Stolpersteine\Config\Database;
 use Stolpersteine\Repository\AuditRepository;
+use Stolpersteine\Repository\PersonRepository;
+use Stolpersteine\Repository\StolpersteinRepository;
 use Stolpersteine\Repository\VerlegeortFotoRepository;
 use Stolpersteine\Repository\VerlegeortRepository;
 use Stolpersteine\Repository\ZuschnittRepository;
 use Stolpersteine\Service\DateiService;
 use Stolpersteine\Service\FotoException;
 use Stolpersteine\Service\FotoService;
+use Stolpersteine\Service\InstanzService;
+use Stolpersteine\Service\SuchindexService;
+use Stolpersteine\Service\ZuordnungService;
 
 /**
  * Stein-Extraktion aus einem Verlegeort-Foto: Zuschnitte speichern und als ZIP
@@ -256,6 +262,7 @@ class ZuschnittHandler extends BaseHandler
         $manifest = [
             'format'             => 'stolpersteine-zuschnitte/1',
             'erstellt_am'        => date('c'),
+            'instanz'            => InstanzService::kennung(),
             'verlegeort_foto_id' => (int) $foto['id'],
             'verlegeort'         => [
                 'id'         => (int) $ort['id'],
@@ -282,7 +289,300 @@ class ZuschnittHandler extends BaseHandler
         exit;
     }
 
+    // POST /verlegeort-fotos/{id}/inschriften  (JSON = Inhalt von inschriften.json aus dem Skill)
+    public function inschriftenImport(array $params): void
+    {
+        $user   = Auth::required();
+        $fotoId = $this->intParam($params, 'id');
+        $this->fotoOder404($fotoId);
+        $body = $this->jsonBody();
+
+        if (($body['format'] ?? '') !== 'stolpersteine-inschriften/1') {
+            Response::error('Unbekanntes Dateiformat – erwartet wird inschriften.json aus dem Skill stolperstein-inschrift.', 422);
+        }
+        // Stammt die Datei aus diesem System? (IDs können in lokal und Produktion zufällig gleich sein)
+        $hinweise = [];
+        $herkunft = $body['instanz'] ?? null;
+        if (is_array($herkunft) && !empty($herkunft['id'])) {
+            if ((string) $herkunft['id'] !== InstanzService::id()) {
+                Logger::get()->warning('Inschriften-Import aus fremder Instanz abgelehnt', ['foto_id' => $fotoId, 'herkunft' => $herkunft, 'von' => $user['benutzername']]);
+                Response::error('Die Datei stammt aus einem anderen System („' . ($herkunft['name'] ?? '?') . '“), nicht aus diesem („'
+                    . InstanzService::name() . '“). Bitte das ZIP hier herunterladen und den Skill erneut ausführen.', 422);
+            }
+        } else {
+            $hinweise[] = 'Die Datei enthält keine Systemkennung (ältere Skill-Version) – Herkunft nicht geprüft.';
+        }
+        if ((int) ($body['verlegeort_foto_id'] ?? 0) !== $fotoId) {
+            Response::error('Die Datei gehört zu Foto ' . (int) ($body['verlegeort_foto_id'] ?? 0) . ', nicht zu diesem Foto (' . $fotoId . ').', 422);
+        }
+        if (!is_array($body['zuschnitte'] ?? null)) {
+            Response::error('zuschnitte fehlt.', 422);
+        }
+
+        $vorhanden = [];
+        foreach ($this->repo->findByFoto($fotoId) as $z) {
+            $vorhanden[(int) $z['id']] = $z;
+        }
+
+        $importiert = 0;
+        foreach ($body['zuschnitte'] as $e) {
+            $zid = (int) ($e['zuschnitt_id'] ?? 0);
+            if (!isset($vorhanden[$zid])) {
+                $hinweise[] = "Zuschnitt $zid gibt es (nicht mehr) – übersprungen.";
+                continue;
+            }
+            $this->repo->setErkennung($zid, $this->erkennungBereinigen($e), $user['benutzername']);
+            $importiert++;
+        }
+        $fehlend = count($vorhanden) - $importiert;
+        if ($fehlend > 0) {
+            $hinweise[] = "$fehlend Zuschnitt(e) ohne Eintrag in der Datei.";
+        }
+
+        Logger::get()->info('Inschriften importiert', ['foto_id' => $fotoId, 'importiert' => $importiert, 'hinweise' => count($hinweise), 'von' => $user['benutzername']]);
+        Response::success(['importiert' => $importiert, 'hinweise' => $hinweise] + $this->zuordnungsDaten($fotoId));
+    }
+
+    // GET /verlegeort-fotos/{id}/zuordnung
+    public function zuordnung(array $params): void
+    {
+        Auth::required();
+        $fotoId = $this->intParam($params, 'id');
+        $this->fotoOder404($fotoId);
+        Response::success($this->zuordnungsDaten($fotoId));
+    }
+
+    // POST /verlegeort-fotos/{id}/zuordnen
+    // { eintraege: [{ zuschnitt_id, aktion: bestand|person|neu|ueberspringen, stein_id, person_id,
+    //                 foto: bool, inschrift: bool, inschrift_text, person: {titel, vorname, nachname, geburtsname, jahrgang},
+    //                 pos_x, pos_y }] }
+    public function zuordnen(array $params): void
+    {
+        $user   = Auth::required();
+        $fotoId = $this->intParam($params, 'id');
+        $foto   = $this->fotoOder404($fotoId);
+        $ortId  = (int) $foto['verlegeort_id'];
+        $eintraege = $this->jsonBody()['eintraege'] ?? null;
+        if (!is_array($eintraege)) {
+            Response::error('eintraege fehlt.', 422);
+        }
+
+        $zuschnitte = [];
+        foreach ($this->repo->findByFoto($fotoId) as $z) {
+            $zuschnitte[(int) $z['id']] = $z;
+        }
+        $bestand = [];
+        foreach ($this->repo->bestandFuerVerlegeort($ortId) as $b) {
+            $bestand[(int) $b['stein_id']] = $b;
+        }
+        $personRepo = new PersonRepository();
+        $steinRepo  = new StolpersteinRepository();
+
+        // --- Prüfen, bevor irgendetwas geschrieben wird ---
+        $plan = [];
+        $steineVergeben = [];
+        foreach ($eintraege as $i => $e) {
+            $nr     = 'Eintrag ' . ($i + 1);
+            $zid    = (int) ($e['zuschnitt_id'] ?? 0);
+            $aktion = (string) ($e['aktion'] ?? '');
+            if (!isset($zuschnitte[$zid])) {
+                Response::error("$nr: Zuschnitt $zid gehört nicht zu diesem Foto.", 422);
+            }
+            if ($aktion === 'ueberspringen') {
+                continue;
+            }
+            if ($zuschnitte[$zid]['stolperstein_id'] !== null) {
+                Response::error("$nr: Zuschnitt $zid ist bereits einem Stein zugeordnet.", 422);
+            }
+            switch ($aktion) {
+                case 'bestand':
+                    $steinId = (int) ($e['stein_id'] ?? 0);
+                    if (!isset($bestand[$steinId])) {
+                        Response::error("$nr: Stein $steinId liegt nicht an diesem Verlegeort.", 422);
+                    }
+                    if (isset($steineVergeben[$steinId])) {
+                        Response::error("$nr: Stein $steinId ist mehreren Zuschnitten zugeordnet.", 422);
+                    }
+                    $steineVergeben[$steinId] = true;
+                    break;
+                case 'person':
+                    $personId = (int) ($e['person_id'] ?? 0);
+                    if ($personRepo->findById($personId) === null) {
+                        Response::error("$nr: Person $personId nicht gefunden.", 422);
+                    }
+                    if (in_array($personId, array_map(fn($b) => (int) $b['person_id'], $bestand), true)) {
+                        Response::error("$nr: Person $personId hat an diesem Verlegeort schon einen Stein – bitte „Bestand“ wählen.", 422);
+                    }
+                    break;
+                case 'neu':
+                    if (trim((string) ($e['person']['nachname'] ?? '')) === '') {
+                        Response::error("$nr: Für eine neue Person ist der Nachname nötig.", 422);
+                    }
+                    break;
+                default:
+                    Response::error("$nr: Unbekannte Aktion „{$aktion}“.", 422);
+            }
+            $plan[] = $e + ['_zuschnitt' => $zuschnitte[$zid]];
+        }
+
+        // Lizenz der Zuschnitte = Lizenz des Ausgangsfotos
+        $lizenz = !empty($foto['foto_eigenes'])
+            ? ['foto_eigenes' => 1, 'foto_lizenz_autor' => null, 'foto_lizenz_name' => null, 'foto_lizenz_url' => null]
+            : ['foto_eigenes' => 0, 'foto_lizenz_autor' => $foto['foto_lizenz_autor'], 'foto_lizenz_name' => $foto['foto_lizenz_name'], 'foto_lizenz_url' => $foto['foto_lizenz_url']];
+
+        $pdo          = Database::connection();
+        $kopien       = [];   // bei Fehler wieder löschen
+        $altDateien   = [];   // nach Erfolg löschen (ersetzte Stein-Fotos)
+        $indexUpdate  = [];
+        $zaehler      = ['bestand' => 0, 'foto' => 0, 'inschrift' => 0, 'person' => 0, 'neu' => 0];
+        $log          = [];
+
+        $pdo->beginTransaction();
+        try {
+            foreach ($plan as $e) {
+                $z        = $e['_zuschnitt'];
+                $aktion   = $e['aktion'];
+                $text     = trim((string) ($e['inschrift_text'] ?? ''));
+                $text     = $text !== '' ? $text : null;
+                $fotoNeu  = null;
+                $name     = 'stein';
+
+                if ($aktion === 'bestand') {
+                    $steinId = (int) $e['stein_id'];
+                    $alt     = $steinRepo->findById($steinId);
+                    $name    = trim(($alt['vorname'] ?? '') . '_' . ($alt['nachname'] ?? '')) ?: 'stein';
+                    if (!empty($e['foto'])) {
+                        $fotoNeu  = $this->fotoService->dateiKopieren($z['dateipfad'], 'Stolperstein_' . $name);
+                        $kopien[] = $fotoNeu;
+                        // Ein Stein hat genau ein Foto: ersetzt der Zuschnitt ein Commons-Foto (z. B. ein Gruppenbild),
+                        // wird die Commons-Verknüpfung gelöst (der alte Dateiname steht im Audit-Log)
+                        $steinRepo->updateFoto($steinId, ['foto_pfad' => $fotoNeu, 'wikimedia_commons' => null] + $lizenz, $user['benutzername']);
+                        if (!empty($alt['wikimedia_commons'])) {
+                            Logger::get()->info('Commons-Foto durch Zuschnitt ersetzt', ['stein_id' => $steinId, 'commons_alt' => $alt['wikimedia_commons']]);
+                        }
+                        if (!empty($alt['foto_pfad'])) {
+                            $altDateien[] = $alt['foto_pfad'];
+                        }
+                        $zaehler['foto']++;
+                    }
+                    if (!empty($e['inschrift']) && $text !== null) {
+                        $steinRepo->updateInschrift($steinId, $text, $user['benutzername']);
+                        $indexUpdate[$steinId] = true;
+                        $zaehler['inschrift']++;
+                    }
+                    $this->repo->setStein((int) $z['id'], $steinId, $user['benutzername']);
+                    AuditRepository::log($user['benutzername'], 'UPDATE', 'stolpersteine', $steinId, $alt, $steinRepo->findById($steinId));
+                    $zaehler['bestand']++;
+                    $log[] = ['zuschnitt' => $z['id'], 'bestand' => $steinId];
+                    continue;
+                }
+
+                // Person: vorhandene oder neue
+                if ($aktion === 'person') {
+                    $personId = (int) $e['person_id'];
+                    $person   = $personRepo->findById($personId);
+                    $zaehler['person']++;
+                } else {
+                    $p   = $e['person'] ?? [];
+                    $jg  = isset($p['jahrgang']) && preg_match('/^\d{4}$/', (string) $p['jahrgang']) ? (int) $p['jahrgang'] : null;
+                    $personId = $personRepo->create([
+                        'titel'                    => $this->leerAlsNull($p['titel'] ?? null),
+                        'vorname'                  => $this->leerAlsNull($p['vorname'] ?? null),
+                        'nachname'                 => trim((string) $p['nachname']),
+                        'geburtsname'              => $this->leerAlsNull($p['geburtsname'] ?? null),
+                        'geburtsdatum'             => $jg !== null ? sprintf('%04d-01-01', $jg) : null,
+                        'geburtsdatum_genauigkeit' => $jg !== null ? 'jahr' : null,
+                        'status'                   => 'validierung',
+                    ], $user['benutzername']);
+                    $person = $personRepo->findById($personId);
+                    AuditRepository::log($user['benutzername'], 'INSERT', 'personen', $personId, null, $person);
+                    $zaehler['neu']++;
+                }
+                $name = trim(($person['vorname'] ?? '') . '_' . ($person['nachname'] ?? '')) ?: 'stein';
+
+                if (!empty($e['foto'])) {
+                    $fotoNeu  = $this->fotoService->dateiKopieren($z['dateipfad'], 'Stolperstein_' . $name);
+                    $kopien[] = $fotoNeu;
+                }
+                $steinId = $steinRepo->create([
+                    'person_id'     => $personId,
+                    'verlegeort_id' => $ortId,
+                    'inschrift'     => !empty($e['inschrift']) ? $text : null,
+                    'pos_x'         => isset($e['pos_x']) ? (int) $e['pos_x'] : null,
+                    'pos_y'         => isset($e['pos_y']) ? (int) $e['pos_y'] : null,
+                    'foto_pfad'     => $fotoNeu,
+                    'status'        => 'neu',
+                ] + ($fotoNeu !== null ? $lizenz : []), $user['benutzername']);
+                $this->repo->setStein((int) $z['id'], $steinId, $user['benutzername']);
+                AuditRepository::log($user['benutzername'], 'INSERT', 'stolpersteine', $steinId, null, $steinRepo->findById($steinId));
+                $indexUpdate[$steinId] = true;
+                $log[] = ['zuschnitt' => $z['id'], 'stein_neu' => $steinId, 'person' => $personId, 'person_neu' => $aktion === 'neu'];
+            }
+            $pdo->commit();
+        } catch (\Throwable $e) {
+            $pdo->rollBack();
+            foreach ($kopien as $pfad) {
+                $this->dateiService->delete($pfad);
+            }
+            Logger::get()->error('Zuordnung fehlgeschlagen', ['foto_id' => $fotoId, 'fehler' => $e->getMessage()]);
+            Response::error('Zuordnung fehlgeschlagen: ' . $e->getMessage(), $e instanceof FotoException ? ($e->getCode() ?: 500) : 500);
+        }
+
+        foreach ($altDateien as $pfad) {
+            $this->dateiService->delete($pfad);
+        }
+        $suchindex = new SuchindexService();
+        foreach (array_keys($indexUpdate) as $steinId) {
+            $suchindex->update($steinId);
+        }
+
+        Logger::get()->info('Zuschnitte zugeordnet', ['foto_id' => $fotoId, 'zaehler' => $zaehler, 'details' => $log, 'von' => $user['benutzername']]);
+        Response::success(['zaehler' => $zaehler] + $this->zuordnungsDaten($fotoId));
+    }
+
     // --- Hilfsmethoden ---
+
+    /** Zuschnitte mit Erkennung, Bestand und Vorschläge für die Zuordnungsansicht */
+    private function zuordnungsDaten(int $fotoId): array
+    {
+        $foto       = $this->fotoRepo->findById($fotoId);
+        $zuschnitte = $this->repo->findByFoto($fotoId);
+        $bestand    = $this->repo->bestandFuerVerlegeort((int) $foto['verlegeort_id']);
+        $vorschlaege = (new ZuordnungService())->vorschlaege($zuschnitte, $bestand, (int) $foto['verlegeort_id']);
+        return ['zuschnitte' => $zuschnitte, 'bestand' => $bestand, 'vorschlaege' => $vorschlaege];
+    }
+
+    /** Nur bekannte Felder aus dem Skill-Ergebnis übernehmen */
+    private function erkennungBereinigen(array $e): array
+    {
+        // Anführungszeichen wie in der Datenbank üblich als Akut (´Polenaktion´)
+        $text = fn($v) => is_string($v) && trim($v) !== '' ? str_replace(["'", '‘', '’', '`'], '´', trim($v)) : null;
+        $f    = is_array($e['felder'] ?? null) ? $e['felder'] : [];
+        $jg   = $f['jahrgang'] ?? null;
+        return [
+            'lesbar'           => ($e['lesbar'] ?? true) !== false,
+            // inschrift = natürliche Schreibweise; inschrift_normal nur noch aus älteren Skill-Ausgaben
+            'inschrift'        => $text($e['inschrift_normal'] ?? null) ?? $text($e['inschrift'] ?? null),
+            'felder'           => [
+                'einleitung'  => $text($f['einleitung'] ?? null),
+                'titel'       => $text($f['titel'] ?? null),
+                'vorname'     => $text($f['vorname'] ?? null),
+                'nachname'    => $text($f['nachname'] ?? null),
+                'geburtsname' => $text($f['geburtsname'] ?? null),
+                'jahrgang'    => is_numeric($jg) ? (int) $jg : null,
+                'schicksal'   => array_values(array_filter(array_map($text, is_array($f['schicksal'] ?? null) ? $f['schicksal'] : []))),
+            ],
+            'unsicher'         => array_values(array_filter(array_map($text, is_array($e['unsicher'] ?? null) ? $e['unsicher'] : []))),
+            'bestand_stein_id' => isset($e['bestand_stein_id']) && is_numeric($e['bestand_stein_id']) ? (int) $e['bestand_stein_id'] : null,
+            'importiert_am'    => date('c'),
+        ];
+    }
+
+    private function leerAlsNull(mixed $wert): ?string
+    {
+        $wert = trim((string) $wert);
+        return $wert !== '' ? $wert : null;
+    }
 
     /** @return list<array{0: float, 1: float}> */
     private function eckenPruefen(mixed $ecken, int $index): array

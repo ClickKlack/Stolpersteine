@@ -67,6 +67,18 @@ class ZuschnittRepository
             ->execute($params);
     }
 
+    public function setErkennung(int $id, array $erkennung, string $benutzer): void
+    {
+        $this->pdo->prepare('UPDATE verlegeort_foto_zuschnitte SET erkennung = ?, geaendert_von = ? WHERE id = ?')
+            ->execute([json_encode($erkennung, JSON_UNESCAPED_UNICODE), $benutzer, $id]);
+    }
+
+    public function setStein(int $id, int $steinId, string $benutzer): void
+    {
+        $this->pdo->prepare('UPDATE verlegeort_foto_zuschnitte SET stolperstein_id = ?, geaendert_von = ? WHERE id = ?')
+            ->execute([$steinId, $benutzer, $id]);
+    }
+
     public function delete(int $id): void
     {
         $this->pdo->prepare('DELETE FROM verlegeort_foto_zuschnitte WHERE id = ?')->execute([$id]);
@@ -79,7 +91,8 @@ class ZuschnittRepository
     {
         $stmt = $this->pdo->prepare(
             'SELECT s.id AS stein_id, s.person_id, s.inschrift, s.pos_x, s.pos_y,
-                    (s.foto_pfad IS NOT NULL) AS hat_foto,
+                    (s.foto_pfad IS NOT NULL OR s.wikimedia_commons IS NOT NULL) AS hat_foto,
+                    s.foto_pfad, s.wikimedia_commons, s.status,
                     p.titel, p.vorname, p.nachname, p.geburtsname,
                     YEAR(p.geburtsdatum) AS jahrgang
              FROM stolpersteine s

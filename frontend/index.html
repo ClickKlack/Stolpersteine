@@ -2514,9 +2514,152 @@
                                                 style="width:100%; margin:0;">ZIP für den Skill herunterladen</button>
                                         <p x-show="bestand.length > 0" style="font-size:0.75rem; margin:0.4rem 0 0; color:var(--pico-muted-color);"
                                            x-text="bestand.length + ' vorhandene Steine am Verlegeort werden für den Abgleich mitgeliefert.'"></p>
+                                        <label class="erf-import" :aria-busy="importLaeuft"
+                                               :class="{ 'erf-import-aus': importLaeuft || ungespeichert || rahmen.length === 0 }">
+                                            inschriften.json importieren
+                                            <input type="file" accept=".json,application/json" hidden
+                                                   :disabled="importLaeuft || ungespeichert || rahmen.length === 0"
+                                                   @change="inschriftenImportieren($event)">
+                                        </label>
+                                        <template x-for="h in importHinweise" :key="h">
+                                            <p style="font-size:0.75rem; margin:0.3rem 0 0; color:#b9770e;" x-text="h"></p>
+                                        </template>
                                     </div>
                                 </aside>
                             </div>
+                        </template>
+
+                        <!-- Zuordnung: Ergebnis des Skills prüfen und übernehmen -->
+                        <template x-if="!laden && foto && zuordnung.some(e => e.erk || e.zugeordnet)">
+                            <section class="erf-zuordnung">
+                                <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
+                                    <div>
+                                        <h3 style="margin:0;">Zuordnen</h3>
+                                        <p style="margin:0; font-size:0.85rem; color:var(--pico-muted-color);" x-text="zuordnungUebersicht"></p>
+                                    </div>
+                                    <button type="button" @click="uebernehmen()" :aria-busy="uebernehmenLaeuft"
+                                            :disabled="uebernehmenLaeuft || !kannUebernehmen || ungespeichert" style="margin:0;">
+                                        Übernehmen
+                                    </button>
+                                </div>
+
+                                <div class="erf-karten">
+                                    <template x-for="(e, i) in zuordnung" :key="e.id">
+                                        <article class="erf-karte" :class="'erf-art-' + e.art">
+                                            <div class="erf-karte-kopf">
+                                                <span class="erf-nr" x-text="i + 1"></span>
+                                                <span class="erf-badge" :class="'erf-badge-' + e.art" x-text="artText(e.art)"></span>
+                                                <span x-show="e.konflikt" class="erf-badge erf-badge-konflikt" title="Mehrere Zuschnitte passen zum selben Stein">Konflikt</span>
+                                                <span x-show="e.erk && e.erk.lesbar === false" class="erf-badge erf-badge-konflikt">schlecht lesbar</span>
+                                            </div>
+                                            <div class="erf-karte-inhalt">
+                                                <img :src="e.bild" alt="Zuschnitt" class="erf-karte-bild">
+                                                <div class="erf-karte-felder">
+
+                                                    <!-- Bereits zugeordnet -->
+                                                    <template x-if="e.zugeordnet">
+                                                        <p style="margin:0;">→ <a :href="'#stolpersteine'" @click.prevent="navigateTo('stolpersteine', { openEditId: Number(e.zugeordnet.stein_id) })"
+                                                              x-text="e.zugeordnet.name || ('Stein ' + e.zugeordnet.stein_id)"></a></p>
+                                                    </template>
+
+                                                    <template x-if="!e.zugeordnet">
+                                                        <div>
+                                                            <select :value="e.aktion" @change="aktionWaehlen(e, $event.target.value)" class="erf-klein">
+                                                                <option value="" disabled>— bitte entscheiden —</option>
+                                                                <option value="bestand" :disabled="bestand.length === 0">Vorhandener Stein an diesem Ort</option>
+                                                                <option value="person" :disabled="e.personen.length === 0">Neuer Stein für vorhandene Person</option>
+                                                                <option value="neu">Person und Stein neu anlegen</option>
+                                                                <option value="ueberspringen">Überspringen</option>
+                                                            </select>
+
+                                                            <!-- Bestand -->
+                                                            <template x-if="e.aktion === 'bestand'">
+                                                                <div>
+                                                                    <select :value="e.stein_id ?? ''" @change="bestandWaehlen(e, $event.target.value)" class="erf-klein">
+                                                                        <option value="">— Stein wählen —</option>
+                                                                        <template x-for="b in bestand" :key="b.stein_id">
+                                                                            <option :value="b.stein_id" :selected="Number(b.stein_id) === Number(e.stein_id)"
+                                                                                    x-text="personName(b) + (kandidatStufe(e, b.stein_id) === 'sicher' ? '  ✓' : kandidatStufe(e, b.stein_id) ? '  ?' : '')"></option>
+                                                                        </template>
+                                                                    </select>
+                                                                    <template x-if="bestandStein(e.stein_id)">
+                                                                        <div class="erf-optionen">
+                                                                            <template x-if="bestandFotoUrl(bestandStein(e.stein_id))">
+                                                                                <div class="erf-bisher">
+                                                                                    <img :src="bestandFotoUrl(bestandStein(e.stein_id))" alt="Bisheriges Foto" loading="lazy">
+                                                                                    <span x-text="bestandStein(e.stein_id).wikimedia_commons ? 'Bisher: Commons – ' + commonsName(bestandStein(e.stein_id).wikimedia_commons) : 'Bisher: lokales Foto'"></span>
+                                                                                </div>
+                                                                            </template>
+                                                                            <label><input type="checkbox" x-model="e.foto">
+                                                                                <span x-text="!bestandStein(e.stein_id).hat_foto ? 'Foto setzen (Stein hat noch keins)'
+                                                                                    : (bestandStein(e.stein_id).wikimedia_commons ? 'Foto ersetzen – Commons-Verknüpfung wird gelöst' : 'Foto ersetzen')"></span></label>
+                                                                            <label x-show="!!e.inschrift_text"><input type="checkbox" x-model="e.inschrift">
+                                                                                <span x-text="!(bestandStein(e.stein_id).inschrift || '').trim() ? 'Inschrift setzen (bisher leer)' : (inschriftWeichtAb(e) ? 'Inschrift ersetzen (weicht ab)' : 'Inschrift gleich')"></span></label>
+                                                                        </div>
+                                                                    </template>
+                                                                    <template x-if="inschriftWeichtAb(e)">
+                                                                        <table class="erf-diff">
+                                                                            <thead><tr><th>Bisher</th><th>Erkannt</th></tr></thead>
+                                                                            <tbody>
+                                                                                <template x-for="(z, zi) in inschriftZeilen(bestandStein(e.stein_id).inschrift, e.inschrift_text)" :key="zi">
+                                                                                    <tr :class="{ 'erf-diff-anders': !z.gleich }"><td x-text="z.alt"></td><td x-text="z.neu"></td></tr>
+                                                                                </template>
+                                                                            </tbody>
+                                                                        </table>
+                                                                    </template>
+                                                                </div>
+                                                            </template>
+
+                                                            <!-- Vorhandene Person -->
+                                                            <template x-if="e.aktion === 'person'">
+                                                                <div>
+                                                                    <select :value="e.person_id ?? ''" @change="e.person_id = $event.target.value ? parseInt($event.target.value, 10) : null" class="erf-klein">
+                                                                        <template x-for="p in e.personen" :key="p.id">
+                                                                            <option :value="p.id" :selected="Number(p.id) === Number(e.person_id)"
+                                                                                    x-text="personName(p) + (p.orte ? ' – ' + p.orte : '') + (p.stufe === 'sicher' ? '  ✓' : '  ?')"></option>
+                                                                        </template>
+                                                                    </select>
+                                                                </div>
+                                                            </template>
+
+                                                            <!-- Neue Person -->
+                                                            <template x-if="e.aktion === 'neu'">
+                                                                <div class="erf-person">
+                                                                    <input type="text" x-model="e.person.titel" placeholder="Titel" class="erf-klein" style="max-width:5rem;">
+                                                                    <input type="text" x-model="e.person.vorname" placeholder="Vorname" class="erf-klein">
+                                                                    <input type="text" x-model="e.person.nachname" placeholder="Nachname *" class="erf-klein">
+                                                                    <input type="text" x-model="e.person.geburtsname" placeholder="geb." class="erf-klein">
+                                                                    <input type="text" x-model="e.person.jahrgang" placeholder="Jg." class="erf-klein" style="max-width:5rem;" inputmode="numeric">
+                                                                </div>
+                                                            </template>
+
+                                                            <!-- Neuer Stein: Foto/Inschrift/Position -->
+                                                            <template x-if="e.aktion === 'person' || e.aktion === 'neu'">
+                                                                <div class="erf-optionen">
+                                                                    <label><input type="checkbox" x-model="e.foto"> Foto übernehmen</label>
+                                                                    <label x-show="!!e.inschrift_text"><input type="checkbox" x-model="e.inschrift"> Inschrift übernehmen</label>
+                                                                    <span x-show="e.pos" x-text="e.pos ? 'Position Sp. ' + e.pos.x + ' / Z. ' + e.pos.y : ''" style="color:var(--pico-muted-color);"></span>
+                                                                </div>
+                                                            </template>
+
+                                                            <!-- Inschrift (editierbar) -->
+                                                            <template x-if="e.aktion && e.aktion !== 'ueberspringen' && e.inschrift">
+                                                                <textarea x-model="e.inschrift_text" class="erf-inschrift" :rows="Math.max(4, e.inschrift_text.split('\n').length)"></textarea>
+                                                            </template>
+                                                            <template x-if="e.erk && e.erk.unsicher && e.erk.unsicher.length">
+                                                                <ul class="erf-unsicher">
+                                                                    <template x-for="u in e.erk.unsicher" :key="u"><li x-text="u"></li></template>
+                                                                </ul>
+                                                            </template>
+                                                            <p x-show="!!eintragFehler(e)" x-text="eintragFehler(e)" class="erf-fehler"></p>
+                                                        </div>
+                                                    </template>
+                                                </div>
+                                            </div>
+                                        </article>
+                                    </template>
+                                </div>
+                            </section>
                         </template>
                     </div>
                 </template>

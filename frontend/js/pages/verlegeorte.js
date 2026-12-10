@@ -596,13 +596,18 @@ document.addEventListener('alpine:init', () => {
                 return CONFIG.apiBase.replace(/\/api$/, '') + '/uploads/' + foto.foto_pfad;
             }
             if (foto.wikimedia_commons) {
-                return 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(foto.wikimedia_commons) + '?width=400';
+                return 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(this._commonsDekodiert(foto.wikimedia_commons)) + '?width=400';
             }
             return null;
         },
 
         commonsSeite(datei) {
-            return 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(datei);
+            return 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(this._commonsDekodiert(datei));
+        },
+
+        // Manche Dateinamen sind URL-kodiert gespeichert (Stra%C3%9Fe) – vor dem Kodieren dekodieren
+        _commonsDekodiert(datei) {
+            try { return decodeURIComponent(datei || ''); } catch { return datei || ''; }
         },
 
         // Abstand der EXIF-Position zum Verlegeort in Metern (null, wenn unbekannt)

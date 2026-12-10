@@ -220,6 +220,13 @@ class StolpersteinRepository
         return $stmt->rowCount() > 0;
     }
 
+    /** Setzt nur die Inschrift (Übernahme aus der Foto-Erfassung). */
+    public function updateInschrift(int $id, ?string $inschrift, string $benutzer): void
+    {
+        $this->pdo->prepare('UPDATE stolpersteine SET inschrift = ?, geaendert_von = ? WHERE id = ?')
+            ->execute([$inschrift, $benutzer, $id]);
+    }
+
     /**
      * Aktualisiert nur die Foto-bezogenen Felder eines Stolpersteins.
      * Felder die nicht im $data-Array enthalten sind, bleiben unverändert.

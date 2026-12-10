@@ -42,6 +42,12 @@ document.addEventListener('alpine:init', () => {
         erkennungInfo: null,
         zipLaden: false,
 
+        // Zuordnung (nach Import von inschriften.json)
+        zuordnung: [],         // je Zuschnitt: Erkennung, Vorschlag und gewählte Aktion
+        importLaeuft: false,
+        importHinweise: [],
+        uebernehmenLaeuft: false,
+
         async init() {
             this.fotoId = parseInt(Alpine.store('router').sub, 10);
             if (!this.fotoId) {
@@ -86,6 +92,7 @@ document.addEventListener('alpine:init', () => {
             } finally {
                 this.laden = false;
             }
+            if (!this.fehler) await this.ladeZuordnung();
             // Erst nach "laden = false" existiert die Leinwand im DOM
             if (erstesMal && this.foto?.foto_pfad) await this.ladeBild();
         },
@@ -389,7 +396,12 @@ document.addEventListener('alpine:init', () => {
 
         // Zeilenweise Reihenfolge wie auf dem Foto: oben nach unten, links nach rechts
         _reihenfolge(liste) {
-            if (liste.length < 2) return [...liste];
+            return this._zeilen(liste).flat();
+        },
+
+        // Zeilen (oben nach unten), je Zeile links nach rechts; Einträge brauchen .r
+        _zeilen(liste) {
+            if (liste.length < 2) return liste.length ? [[...liste]] : [];
             const mitten = liste.map(rah => ({ rah, mx: (rah.r.x0 + rah.r.x1) / 2, my: (rah.r.y0 + rah.r.y1) / 2, h: rah.r.y1 - rah.r.y0 }));
             const hoehen = mitten.map(x => x.h).sort((a, b) => a - b);
             const toleranz = hoehen[Math.floor(hoehen.length / 2)] * 0.5;
@@ -401,7 +413,7 @@ document.addEventListener('alpine:init', () => {
                 else zeilen.push({ y: x.my, eintraege: [x] });
             }
             zeilen.sort((a, b) => a.y - b.y);
-            return zeilen.flatMap(z => z.eintraege.sort((a, b) => a.mx - b.mx).map(e => e.rah));
+            return zeilen.map(z => z.eintraege.sort((a, b) => a.mx - b.mx).map(e => e.rah));
         },
 
         // ----- Ausschnitt --------------------------------------------------
@@ -558,6 +570,240 @@ document.addEventListener('alpine:init', () => {
                     : { x0, y0: y0 + (y1 - y0) * i / n, x1, y1: y0 + (y1 - y0) * (i + 1) / n });
             }
             return teile;
+        },
+
+        // ----- Zuordnung: inschriften.json importieren und übernehmen ---------
+        async ladeZuordnung() {
+            try {
+                this._zuordnungAufbauen(await api.get('/verlegeort-fotos/' + this.fotoId + '/zuordnung'));
+            } catch (e) {
+                this.fehler = e.message || 'Zuordnung konnte nicht geladen werden.';
+            }
+        },
+
+        async inschriftenImportieren(ev) {
+            const datei = ev.target.files?.[0];
+            ev.target.value = '';
+            if (!datei) return;
+            this.importLaeuft = true;
+            this.fehler = null;
+            this.importHinweise = [];
+            try {
+                let inhalt;
+                try { inhalt = JSON.parse(await datei.text()); }
+                catch { throw new Error('Die Datei ist kein gültiges JSON.'); }
+                const d = await api.post('/verlegeort-fotos/' + this.fotoId + '/inschriften', inhalt);
+                this.importHinweise = d.hinweise || [];
+                this._zuordnungAufbauen(d);
+                Alpine.store('notify').success(d.importiert + ' Inschrift' + (d.importiert === 1 ? '' : 'en') + ' importiert.');
+            } catch (e) {
+                this.fehler = e.message || 'Import fehlgeschlagen.';
+            } finally {
+                this.importLaeuft = false;
+            }
+        },
+
+        _zuordnungAufbauen(d) {
+            this.bestand = d.bestand || [];
+            const positionen = this._rasterPositionen(d.zuschnitte || []);
+            const belegt = new Set(this.bestand.filter(b => b.pos_x != null && b.pos_y != null).map(b => b.pos_x + '/' + b.pos_y));
+            const startAktion = { bestand_sicher: 'bestand', bestand_unsicher: '', person: 'person', neu: 'neu', ohne_erkennung: 'ueberspringen' };
+
+            this.zuordnung = (d.zuschnitte || []).map(z => {
+                const v   = d.vorschlaege?.[z.id] || { art: 'ohne_erkennung' };
+                const erk = z.erkennung || null;
+                const f   = erk?.felder || {};
+                const pos = positionen[z.id];
+                const e = {
+                    id: z.id,
+                    bild: this.dateiUrl(z.dateipfad),
+                    erk,
+                    art: v.art,
+                    konflikt: !!v.konflikt,
+                    kandidaten: v.kandidaten || [],
+                    personen: v.personen || [],
+                    zugeordnet: z.stolperstein_id ? { stein_id: z.stolperstein_id, name: [z.vorname, z.nachname].filter(Boolean).join(' ') } : null,
+                    aktion: z.stolperstein_id ? null : (startAktion[v.art] ?? 'ueberspringen'),
+                    stein_id: v.stein_id ?? null,
+                    person_id: v.person_id ?? null,
+                    foto: true,
+                    inschrift: !!erk?.inschrift,
+                    inschrift_text: erk?.inschrift || '',
+                    person: {
+                        titel: f.titel || '', vorname: f.vorname || '', nachname: f.nachname || '',
+                        geburtsname: f.geburtsname || '', jahrgang: f.jahrgang ?? '',
+                    },
+                    pos: pos && !belegt.has(pos.x + '/' + pos.y) ? pos : null,
+                };
+                if (e.stein_id) this._bestandVorgaben(e);
+                return e;
+            });
+        },
+
+        // Rasterposition (Spalte/Zeile, ab 1) aus der Lage der Zuschnitte auf dem Foto
+        _rasterPositionen(zuschnitte) {
+            const liste = zuschnitte.map(z => ({ id: z.id, r: this._ausEcken(z.ecken) }));
+            const pos = {};
+            this._zeilen(liste).forEach((zeile, y) => zeile.forEach((x, i) => { pos[x.id] = { x: i + 1, y: y + 1 }; }));
+            return pos;
+        },
+
+        // Bestandssteine nicht stillschweigend ändern: Foto/Inschrift nur, wenn dort noch nichts ist
+        _bestandVorgaben(e) {
+            const b = this.bestandStein(e.stein_id);
+            if (!b) return;
+            e.foto      = !Number(b.hat_foto);
+            e.inschrift = !!e.inschrift_text && !(b.inschrift || '').trim();
+        },
+
+        bestandWaehlen(e, wert) {
+            e.stein_id = wert ? parseInt(wert, 10) : null;
+            this._bestandVorgaben(e);
+        },
+
+        aktionWaehlen(e, aktion) {
+            e.aktion = aktion;
+            if (aktion === 'bestand') {
+                if (!e.stein_id) e.stein_id = e.kandidaten[0]?.stein_id ?? null;
+                this._bestandVorgaben(e);
+            } else if (aktion === 'person' || aktion === 'neu') {
+                e.foto = true;
+                e.inschrift = !!e.inschrift_text;
+                if (aktion === 'person' && !e.person_id) e.person_id = e.personen[0]?.id ?? null;
+            }
+        },
+
+        bestandStein(id) {
+            return this.bestand.find(b => Number(b.stein_id) === Number(id)) || null;
+        },
+
+        personName(p) {
+            if (!p) return '';
+            return [p.titel, p.vorname, p.nachname].filter(Boolean).join(' ')
+                + (p.geburtsname ? ' geb. ' + p.geburtsname : '')
+                + (p.jahrgang ? ' (Jg. ' + p.jahrgang + ')' : '');
+        },
+
+        kandidatStufe(e, steinId) {
+            return e.kandidaten.find(k => k.stein_id === Number(steinId))?.stufe || null;
+        },
+
+        artText(art) {
+            return {
+                bestand_sicher: 'Bestand', bestand_unsicher: 'Bestand?', person: 'Person bekannt',
+                neu: 'Neu', zugeordnet: 'Zugeordnet', ohne_erkennung: 'Ohne Erkennung',
+            }[art] || art;
+        },
+
+        // Für den Vergleich: Anführungszeichen-Varianten (´ ' ‘ ’ ` „ " “) und Leerraum gleichsetzen
+        _vergleichsform(text) {
+            return (text || '').replace(/[´'‘’`]/g, '´').replace(/[„“”"]/g, '"').replace(/[ \t]+/g, ' ').trim();
+        },
+
+        // Zeilenweiser Vergleich der Inschriften (für die Anzeige)
+        inschriftZeilen(alt, neu) {
+            const a = (alt || '').split('\n'), n = (neu || '').split('\n');
+            return Array.from({ length: Math.max(a.length, n.length) }, (_, i) => ({
+                alt: a[i] ?? '', neu: n[i] ?? '', gleich: this._vergleichsform(a[i]) === this._vergleichsform(n[i]),
+            }));
+        },
+
+        inschriftWeichtAb(e) {
+            const b = this.bestandStein(e.stein_id);
+            return !!b && !!(b.inschrift || '').trim() && this._vergleichsform(b.inschrift) !== this._vergleichsform(e.inschrift_text);
+        },
+
+        // Vorhandenes Foto eines Bestandssteins (lokal oder Commons) für die Anzeige
+        bestandFotoUrl(b) {
+            if (!b) return null;
+            if (b.foto_pfad) return this.dateiUrl(b.foto_pfad);
+            if (b.wikimedia_commons) return 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(this.commonsName(b.wikimedia_commons)) + '?width=300';
+            return null;
+        },
+
+        // Manche Dateinamen sind URL-kodiert gespeichert (Stra%C3%9Fe) – für Anzeige und Links dekodieren
+        commonsName(datei) {
+            try { return decodeURIComponent(datei || ''); } catch { return datei || ''; }
+        },
+
+        eintragFehler(e) {
+            if (e.zugeordnet || e.aktion === 'ueberspringen') return null;
+            if (!e.aktion) return 'Bitte entscheiden.';
+            if (e.aktion === 'bestand') {
+                if (!e.stein_id) return 'Bitte einen Stein wählen.';
+                if (this.zuordnung.some(x => x !== e && !x.zugeordnet && x.aktion === 'bestand' && Number(x.stein_id) === Number(e.stein_id))) {
+                    return 'Dieser Stein ist mehrfach gewählt.';
+                }
+            }
+            if (e.aktion === 'person' && !e.person_id) return 'Bitte eine Person wählen.';
+            if (e.aktion === 'neu' && !e.person.nachname.trim()) return 'Nachname fehlt.';
+            if (e.aktion === 'neu' && e.person.jahrgang !== '' && !/^\d{4}$/.test(String(e.person.jahrgang))) return 'Jahrgang bitte vierstellig.';
+            return null;
+        },
+
+        get zuordnungOffen() {
+            return this.zuordnung.filter(e => !e.zugeordnet);
+        },
+
+        get zuordnungUebersicht() {
+            const offen = this.zuordnungOffen;
+            const z = (a) => offen.filter(e => e.aktion === a);
+            const bestand = z('bestand');
+            const teile = [];
+            if (bestand.length) {
+                const extra = [];
+                const fotos = bestand.filter(e => e.foto).length;
+                const inschr = bestand.filter(e => e.inschrift && e.inschrift_text).length;
+                if (fotos) extra.push(fotos + ' Foto');
+                if (inschr) extra.push(inschr + ' Inschrift');
+                teile.push(bestand.length + ' Bestand' + (extra.length ? ' (' + extra.join(', ') + ' ergänzt)' : ''));
+            }
+            if (z('person').length) teile.push(z('person').length + ' neuer Stein für vorhandene Person');
+            if (z('neu').length) teile.push(z('neu').length + ' neu');
+            if (z('ueberspringen').length) teile.push(z('ueberspringen').length + ' übersprungen');
+            const fehler = offen.filter(e => this.eintragFehler(e)).length;
+            if (fehler) teile.push(fehler + ' noch zu klären');
+            const fertig = this.zuordnung.length - offen.length;
+            if (fertig) teile.push(fertig + ' bereits zugeordnet');
+            return teile.join(' · ');
+        },
+
+        get kannUebernehmen() {
+            const offen = this.zuordnungOffen;
+            return offen.some(e => e.aktion && e.aktion !== 'ueberspringen') && !offen.some(e => this.eintragFehler(e));
+        },
+
+        async uebernehmen() {
+            if (!this.kannUebernehmen) return;
+            const eintraege = this.zuordnungOffen
+                .filter(e => e.aktion && e.aktion !== 'ueberspringen')
+                .map(e => ({
+                    zuschnitt_id: e.id,
+                    aktion: e.aktion,
+                    stein_id: e.aktion === 'bestand' ? e.stein_id : null,
+                    person_id: e.aktion === 'person' ? e.person_id : null,
+                    foto: !!e.foto,
+                    inschrift: !!e.inschrift,
+                    inschrift_text: e.inschrift_text,
+                    person: e.aktion === 'neu' ? { ...e.person, jahrgang: e.person.jahrgang === '' ? null : parseInt(e.person.jahrgang, 10) } : null,
+                    pos_x: e.aktion !== 'bestand' ? e.pos?.x ?? null : null,
+                    pos_y: e.aktion !== 'bestand' ? e.pos?.y ?? null : null,
+                }));
+            this.uebernehmenLaeuft = true;
+            this.fehler = null;
+            try {
+                const d = await api.post('/verlegeort-fotos/' + this.fotoId + '/zuordnen', { eintraege });
+                const n = d.zaehler || {};
+                Alpine.store('notify').success(
+                    'Übernommen: ' + (n.bestand || 0) + ' Bestand, ' + ((n.neu || 0) + (n.person || 0)) + ' neue Steine'
+                    + ((n.neu || 0) ? ' (' + n.neu + ' neue Personen)' : '') + '.');
+                await this.ladeDaten(false);
+                this.zeichnen();
+            } catch (e) {
+                this.fehler = e.message || 'Übernehmen fehlgeschlagen.';
+            } finally {
+                this.uebernehmenLaeuft = false;
+            }
         },
 
         // ----- Speichern / ZIP ---------------------------------------------
