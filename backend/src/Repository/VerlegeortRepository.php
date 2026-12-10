@@ -112,21 +112,44 @@ class VerlegeortRepository
         return $woerter;
     }
 
-    public function findByAddress(string $strasse, string $hausnummer): ?array
-    {
+    /**
+     * Sucht einen Verlegeort, der in Straße, Hausnummer, Beschreibung und
+     * historischer Adresse exakt übereinstimmt. Leere Werte zählen als NULL
+     * und passen nur auf Orte, bei denen das Feld ebenfalls leer ist – sonst
+     * würden alle Steine einer Straße ohne Hausnummer zusammenfallen.
+     */
+    public function findByAddress(
+        string $strasse,
+        ?string $hausnummer,
+        ?string $beschreibung = null,
+        ?string $bemerkungHistorisch = null
+    ): ?array {
+        $leerAlsNull = static function (?string $wert): ?string {
+            $wert = $wert !== null ? trim($wert) : null;
+            return ($wert === null || $wert === '') ? null : $wert;
+        };
+
         $stmt = $this->pdo->prepare(
-            'SELECT v.id, s.name AS strasse_aktuell, v.hausnummer_aktuell,
+            "SELECT v.id, s.name AS strasse_aktuell, v.hausnummer_aktuell,
                     st.name AS stadtteil, p.plz AS plz_aktuell, v.lat, v.lon
              FROM verlegeorte v
              LEFT JOIN adress_lokationen al ON al.id  = v.adress_lokation_id
              LEFT JOIN strassen s            ON s.id  = al.strasse_id
              LEFT JOIN stadtteile st         ON st.id = al.stadtteil_id
              LEFT JOIN plz p                 ON p.id  = al.plz_id
-             WHERE LOWER(s.name) = LOWER(?)
-               AND LOWER(v.hausnummer_aktuell) = LOWER(?)
-             LIMIT 1'
+             WHERE LOWER(s.name) = LOWER(:strasse)
+               AND LOWER(NULLIF(TRIM(v.hausnummer_aktuell), ''))   <=> LOWER(:hausnummer)
+               AND LOWER(NULLIF(TRIM(v.beschreibung), ''))         <=> LOWER(:beschreibung)
+               AND LOWER(NULLIF(TRIM(v.bemerkung_historisch), '')) <=> LOWER(:bemerkung_historisch)
+             ORDER BY v.id
+             LIMIT 1"
         );
-        $stmt->execute([$strasse, $hausnummer]);
+        $stmt->execute([
+            'strasse'              => trim($strasse),
+            'hausnummer'           => $leerAlsNull($hausnummer),
+            'beschreibung'         => $leerAlsNull($beschreibung),
+            'bemerkung_historisch' => $leerAlsNull($bemerkungHistorisch),
+        ]);
         $row = $stmt->fetch();
         return $row ?: null;
     }

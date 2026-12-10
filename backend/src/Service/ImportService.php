@@ -31,6 +31,11 @@ class ImportService
         'lat', 'lon', 'beschreibung', 'bemerkung_historisch', 'grid_n', 'grid_m',
     ];
 
+    // Felder, die einen Verlegeort eindeutig machen (siehe locationKey)
+    private const LOCATION_KEY_FIELDS = [
+        'strasse_aktuell', 'hausnummer_aktuell', 'beschreibung', 'bemerkung_historisch',
+    ];
+
     // Freitext-Felder, aus denen HTML-Tags entfernt werden
     private const HTML_STRIP_FIELDS = ['biografie_kurz', 'bemerkung_historisch', 'beschreibung'];
 
@@ -326,10 +331,7 @@ class ImportService
             if (array_key_exists($locationKey, $knownLocations)) {
                 $ortStatus = 'neu_in_import';
             } else {
-                $existing = $this->ortRepo->findByAddress(
-                    $data['strasse_aktuell'],
-                    $data['hausnummer_aktuell'] ?? ''
-                );
+                $existing = $this->findVorhandenenVerlegeort($data);
                 if ($existing) {
                     $ortStatus                    = 'vorhanden';
                     $knownLocations[$locationKey] = $existing['id'];
@@ -426,12 +428,12 @@ class ImportService
             // Verlegeort anlegen oder wiederverwenden
             $locationKey = $this->locationKey($data);
             if (!isset($locationCache[$locationKey])) {
-                $existing = $this->ortRepo->findByAddress(
-                    $data['strasse_aktuell'],
-                    $data['hausnummer_aktuell'] ?? ''
-                );
+                $existing = $this->findVorhandenenVerlegeort($data);
                 if ($existing) {
                     $locationCache[$locationKey] = $existing['id'];
+                    Logger::get()->debug('Import: vorhandener Verlegeort wiederverwendet', [
+                        'zeile' => $rowNum, 'verlegeort_id' => $existing['id'], 'schluessel' => $locationKey,
+                    ]);
                 } else {
                     // Adresse normalisieren → adress_lokation_id ermitteln
                     $adressLokationId = $this->resolveAdressLokation($data);
@@ -449,6 +451,9 @@ class ImportService
                     $ortId = $this->ortRepo->create($ortDaten, $benutzer);
                     $locationCache[$locationKey] = $ortId;
                     $summary['neue_verlegeorte']++;
+                    Logger::get()->info('Import: Verlegeort angelegt', [
+                        'zeile' => $rowNum, 'verlegeort_id' => $ortId, 'schluessel' => $locationKey, 'benutzer' => $benutzer,
+                    ]);
                     AuditRepository::log($benutzer, 'INSERT', 'verlegeorte', $ortId, null,
                         $this->ortRepo->findById($ortId));
                 }
@@ -627,11 +632,31 @@ class ImportService
         return $value;
     }
 
+    /**
+     * Schlüssel, unter dem Zeilen desselben Verlegeorts zusammengefasst werden.
+     * Neben Straße und Hausnummer gehören Beschreibung und historische Adresse
+     * dazu: Ohne Hausnummer würden sonst alle Steine einer Straße an einem Ort
+     * landen, und unterschiedliche historische Adressen sind immer verschiedene Orte.
+     */
     private function locationKey(array $data): string
     {
-        return strtolower(trim($data['strasse_aktuell'] ?? ''))
-            . '|'
-            . strtolower(trim($data['hausnummer_aktuell'] ?? ''));
+        return implode('|', array_map(
+            static fn(string $feld): string => mb_strtolower(
+                preg_replace('/\s+/u', ' ', trim((string) ($data[$feld] ?? '')))
+            ),
+            self::LOCATION_KEY_FIELDS
+        ));
+    }
+
+    /** Sucht einen bereits gespeicherten Verlegeort mit denselben Schlüsselfeldern. */
+    private function findVorhandenenVerlegeort(array $data): ?array
+    {
+        return $this->ortRepo->findByAddress(
+            (string) ($data['strasse_aktuell'] ?? ''),
+            $data['hausnummer_aktuell'] ?? null,
+            $data['beschreibung'] ?? null,
+            $data['bemerkung_historisch'] ?? null
+        );
     }
 
     /**
