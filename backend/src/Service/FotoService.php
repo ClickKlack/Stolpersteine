@@ -1,0 +1,402 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Stolpersteine\Service;
+
+use Stolpersteine\Config\Config;
+use Stolpersteine\Config\Logger;
+
+/**
+ * Tabellenneutrale Foto-Logik für Stolpersteine und Verlegeort-Fotos:
+ * Commons-Infos, Download von Commons, SHA1-Vergleich, EXIF.
+ *
+ * Fehler werden als FotoException geworfen; der Code ist der passende HTTP-Status.
+ */
+class FotoService
+{
+    private const COMMONS_API = 'https://commons.wikimedia.org/w/api.php';
+
+    private const BILD_TYPEN = [
+        'image/jpeg' => 'jpg',
+        'image/png'  => 'png',
+        'image/webp' => 'webp',
+        'image/tiff' => 'tif',
+    ];
+
+    private string $uploadDir;
+
+    public function __construct()
+    {
+        $this->uploadDir = Config::get('app')['upload_dir'];
+    }
+
+    /**
+     * Normalisiert Commons-Eingaben auf reinen Dateinamen:
+     *   "Stolperstein_Berlin.jpg"
+     *   "File:Stolperstein_Berlin.jpg"
+     *   "https://commons.wikimedia.org/wiki/File:Stolperstein_Berlin.jpg"
+     */
+    public function parseCommonsDateiname(string $eingabe): string
+    {
+        $eingabe = trim($eingabe);
+        if ($eingabe === '') {
+            return '';
+        }
+
+        // URL-Pfad: letztes Segment nach dem letzten /
+        if (str_contains($eingabe, '/')) {
+            $eingabe = basename(parse_url($eingabe, PHP_URL_PATH) ?? $eingabe);
+        }
+
+        // "File:" / "Datei:" Prefix entfernen
+        $eingabe = preg_replace('/^(File|Datei):/i', '', $eingabe);
+
+        return trim($eingabe);
+    }
+
+    /**
+     * Fragt die Commons-API ab: Download-URL, SHA1 und Lizenzdaten.
+     *
+     * @return array{url: ?string, sha1: ?string, autor: string, lizenz_name: ?string, lizenz_url: ?string}
+     */
+    public function fetchCommonsInfo(string $dateiname): array
+    {
+        $url = self::COMMONS_API . '?' . http_build_query([
+            'action'  => 'query',
+            'titles'  => 'File:' . $dateiname,
+            'prop'    => 'imageinfo',
+            'iiprop'  => 'url|sha1|extmetadata',
+            'iiextmetadatalanguage' => 'de',
+            'format'  => 'json',
+        ]);
+
+        $json = HttpClient::get($url);
+        if ($json === false) {
+            Logger::get()->error('Commons-API nicht erreichbar', ['datei' => $dateiname]);
+            throw new FotoException('Wikimedia Commons API nicht erreichbar.', 502);
+        }
+
+        $data  = json_decode($json, true);
+        $pages = $data['query']['pages'] ?? [];
+        $page  = reset($pages);
+
+        if ($page === false || isset($page['missing'])) {
+            Logger::get()->warning('Commons-Datei nicht gefunden', ['datei' => $dateiname]);
+            throw new FotoException("Commons-Datei nicht gefunden: $dateiname", 404);
+        }
+
+        $info = $page['imageinfo'][0] ?? [];
+        $meta = $info['extmetadata'] ?? [];
+
+        return [
+            'url'         => $info['url']  ?? null,
+            'sha1'        => $info['sha1'] ?? null,
+            'autor'       => trim(strip_tags($meta['Artist']['value'] ?? '')),
+            'lizenz_name' => $meta['LicenseShortName']['value'] ?? null,
+            'lizenz_url'  => $meta['LicenseUrl']['value']       ?? null,
+        ];
+    }
+
+    /**
+     * Lädt ein Bild von einer URL herunter und speichert es in uploads/YYYY/MM/.
+     *
+     * @return array{dateipfad: string, hash: string}
+     */
+    public function downloadBild(string $sourceUrl, string $dateiname): array
+    {
+        $bildDaten = HttpClient::get($sourceUrl, 30);
+        if ($bildDaten === false) {
+            Logger::get()->error('Bild-Download von Commons fehlgeschlagen', ['url' => $sourceUrl]);
+            throw new FotoException('Bild konnte nicht von Commons heruntergeladen werden.', 502);
+        }
+
+        // Temporäre Datei für MIME-Erkennung
+        $tmpFile = tempnam(sys_get_temp_dir(), 'commons_');
+        file_put_contents($tmpFile, $bildDaten);
+
+        $mime = mime_content_type($tmpFile);
+        if (!isset(self::BILD_TYPEN[$mime])) {
+            unlink($tmpFile);
+            throw new FotoException("Nicht erlaubter Bildtyp: $mime", 422);
+        }
+
+        $erweiterung = self::BILD_TYPEN[$mime];
+        $hash        = hash_file('sha256', $tmpFile);
+
+        $unterverz = date('Y') . '/' . date('m');
+        $zielDir   = $this->uploadDir . '/' . $unterverz;
+        if (!is_dir($zielDir)) {
+            mkdir($zielDir, 0755, true);
+        }
+
+        $basisname   = preg_replace('/[^a-zA-Z0-9_\-]/', '_', pathinfo($dateiname, PATHINFO_FILENAME));
+        $basisname   = substr($basisname, 0, 50);
+        $zieldatei   = substr($hash, 0, 8) . '_' . $basisname . '.' . $erweiterung;
+        $relativPfad = $unterverz . '/' . $zieldatei;
+
+        if (!copy($tmpFile, $zielDir . '/' . $zieldatei)) {
+            unlink($tmpFile);
+            Logger::get()->error('Heruntergeladenes Bild konnte nicht gespeichert werden', ['ziel' => $relativPfad]);
+            throw new FotoException('Bild konnte nicht gespeichert werden.', 500);
+        }
+        unlink($tmpFile);
+
+        return ['dateipfad' => $relativPfad, 'hash' => $hash];
+    }
+
+    /**
+     * Holt Lizenzdaten und Bild von Commons und speichert das Bild lokal.
+     *
+     * @return array{foto_pfad: string, hash: string, wikimedia_commons: string,
+     *               foto_lizenz_autor: string, foto_lizenz_name: ?string, foto_lizenz_url: ?string}
+     */
+    public function commonsImport(string $dateiname): array
+    {
+        $info = $this->fetchCommonsInfo($dateiname);
+        if (empty($info['url'])) {
+            throw new FotoException('Download-URL der Commons-Datei fehlt.', 502);
+        }
+        $datei = $this->downloadBild($info['url'], $dateiname);
+
+        Logger::get()->info('Bild von Commons importiert', ['datei' => $dateiname, 'pfad' => $datei['dateipfad']]);
+
+        return [
+            'foto_pfad'         => $datei['dateipfad'],
+            'hash'              => $datei['hash'],
+            'wikimedia_commons' => $dateiname,
+            'foto_lizenz_autor' => $info['autor'],
+            'foto_lizenz_name'  => $info['lizenz_name'],
+            'foto_lizenz_url'   => $info['lizenz_url'],
+        ];
+    }
+
+    /**
+     * Vergleicht die lokale Datei per SHA1 mit der Commons-Datei.
+     * identisch = null, wenn keine lokale Datei vorhanden ist.
+     */
+    public function vergleich(?string $fotoPfad, string $commonsDatei): array
+    {
+        $hashLokal = null;
+        if (!empty($fotoPfad)) {
+            $lokalPfad = $this->uploadDir . '/' . $fotoPfad;
+            if (is_file($lokalPfad)) {
+                $hashLokal = sha1_file($lokalPfad);
+            }
+        }
+
+        $info        = $this->fetchCommonsInfo($commonsDatei);
+        $hashCommons = $info['sha1'];
+
+        if ($hashCommons === null) {
+            throw new FotoException('Hash der Commons-Datei konnte nicht ermittelt werden.', 502);
+        }
+
+        $ergebnis = [
+            'identisch'          => $hashLokal !== null ? ($hashLokal === $hashCommons) : null,
+            'hash_lokal'         => $hashLokal,
+            'hash_commons'       => $hashCommons,
+            'commons_autor'      => $info['autor'],
+            'commons_lizenz'     => $info['lizenz_name'],
+            'commons_lizenz_url' => $info['lizenz_url'],
+        ];
+
+        Logger::get()->debug('Foto-Vergleich mit Commons', [
+            'datei'     => $commonsDatei,
+            'identisch' => $ergebnis['identisch'],
+        ]);
+
+        return $ergebnis;
+    }
+
+    /**
+     * Dreht eine lokale Bilddatei im Uhrzeigersinn um 90, 180 oder 270 Grad.
+     *
+     * Eine EXIF-Orientierung wird vorher angewendet, damit sich die Drehung auf das bezieht,
+     * was der Browser anzeigt. Die gedrehte Datei bekommt einen neuen Namen (Hash-Präfix);
+     * die alte wird gelöscht. EXIF-Daten gehen dabei verloren (Datum/GPS stehen in der DB).
+     *
+     * @return array{dateipfad: string, hash: string, breite: int, hoehe: int,
+     *               alt_breite: int, alt_hoehe: int}  Maße vor/nach der Drehung (angezeigte Ausrichtung)
+     */
+    public function drehen(string $fotoPfad, int $grad): array
+    {
+        if (!in_array($grad, [90, 180, 270], true)) {
+            throw new FotoException('Ungültiger Drehwinkel.', 422);
+        }
+
+        $datei = $this->uploadDir . '/' . $fotoPfad;
+        if (!is_file($datei)) {
+            throw new FotoException('Lokale Datei nicht gefunden.', 404);
+        }
+
+        $mime = mime_content_type($datei);
+        $laden = [
+            'image/jpeg' => 'imagecreatefromjpeg',
+            'image/png'  => 'imagecreatefrompng',
+            'image/webp' => 'imagecreatefromwebp',
+        ];
+        if (!isset($laden[$mime])) {
+            throw new FotoException('Dieses Bildformat kann nicht gedreht werden (nur JPEG, PNG, WebP).', 422);
+        }
+
+        // Große Handyfotos brauchen als GD-Bild mehrere hundert MB
+        ini_set('memory_limit', '1024M');
+
+        $bild = @$laden[$mime]($datei);
+        if ($bild === false) {
+            Logger::get()->error('Bild zum Drehen nicht lesbar', ['pfad' => $fotoPfad]);
+            throw new FotoException('Bild konnte nicht gelesen werden.', 422);
+        }
+
+        // EXIF-Orientierung einbacken, damit "rechts" auch rechts ist
+        if ($mime === 'image/jpeg' && function_exists('exif_read_data')) {
+            $orientierung = (int) ((@exif_read_data($datei))['Orientation'] ?? 1);
+            $bild = $this->exifOrientierungAnwenden($bild, $orientierung);
+        }
+        $altBreite = imagesx($bild);
+        $altHoehe  = imagesy($bild);
+
+        // imagerotate dreht gegen den Uhrzeigersinn
+        $gedreht = imagerotate($bild, 360 - $grad, 0);
+        imagedestroy($bild);
+        if ($gedreht === false) {
+            throw new FotoException('Drehen fehlgeschlagen.', 500);
+        }
+
+        $tmp = tempnam(sys_get_temp_dir(), 'dreh_');
+        $ok  = match ($mime) {
+            'image/jpeg' => imagejpeg($gedreht, $tmp, 92),
+            'image/png'  => imagepng($gedreht, $tmp, 6),
+            'image/webp' => imagewebp($gedreht, $tmp, 90),
+        };
+        $breite = imagesx($gedreht);
+        $hoehe  = imagesy($gedreht);
+        imagedestroy($gedreht);
+
+        if (!$ok) {
+            @unlink($tmp);
+            throw new FotoException('Gedrehtes Bild konnte nicht gespeichert werden.', 500);
+        }
+
+        // Neuer Dateiname: Hash-Präfix austauschen, damit Browser-Caches nicht das alte Bild zeigen
+        $hash      = hash_file('sha256', $tmp);
+        $verz      = dirname($fotoPfad);
+        $name      = preg_replace('/^[0-9a-f]{8}_/', '', basename($fotoPfad));
+        $neuerPfad = ($verz !== '.' ? $verz . '/' : '') . substr($hash, 0, 8) . '_' . $name;
+
+        if (!rename($tmp, $this->uploadDir . '/' . $neuerPfad)) {
+            @unlink($tmp);
+            throw new FotoException('Gedrehtes Bild konnte nicht gespeichert werden.', 500);
+        }
+        chmod($this->uploadDir . '/' . $neuerPfad, 0644);
+        if ($neuerPfad !== $fotoPfad) {
+            @unlink($datei);
+        }
+
+        Logger::get()->info('Bild gedreht', ['alt' => $fotoPfad, 'neu' => $neuerPfad, 'grad' => $grad]);
+
+        return [
+            'dateipfad'  => $neuerPfad,
+            'hash'       => $hash,
+            'breite'     => $breite,
+            'hoehe'      => $hoehe,
+            'alt_breite' => $altBreite,
+            'alt_hoehe'  => $altHoehe,
+        ];
+    }
+
+    /** Wendet einen EXIF-Orientation-Wert (1–8) auf ein GD-Bild an */
+    private function exifOrientierungAnwenden(\GdImage $bild, int $orientierung): \GdImage
+    {
+        if (in_array($orientierung, [2, 4, 5, 7], true)) {
+            imageflip($bild, IMG_FLIP_HORIZONTAL);
+        }
+        $winkel = match ($orientierung) {
+            3, 4 => 180,
+            6, 7 => 270,   // imagerotate dreht gegen den Uhrzeigersinn: 270 = 90° im Uhrzeigersinn
+            5, 8 => 90,    // 90° gegen den Uhrzeigersinn
+            default => 0,
+        };
+        if ($winkel === 0) {
+            return $bild;
+        }
+        $gedreht = imagerotate($bild, $winkel, 0);
+        imagedestroy($bild);
+        return $gedreht;
+    }
+
+    /**
+     * Rechnet einen Bildpunkt in die Koordinaten nach einer Drehung im Uhrzeigersinn um.
+     * $breite/$hoehe sind die Maße VOR der Drehung.
+     *
+     * @return array{0: float, 1: float}
+     */
+    public static function punktDrehen(float $x, float $y, int $grad, int $breite, int $hoehe): array
+    {
+        return match ($grad) {
+            90      => [$hoehe - $y, $x],
+            180     => [$breite - $x, $hoehe - $y],
+            270     => [$y, $breite - $x],
+            default => [$x, $y],
+        };
+    }
+
+    /**
+     * Liest Aufnahmedatum und GPS-Position aus den EXIF-Daten einer lokalen Datei.
+     *
+     * @return array{aufnahme_datum: ?string, lat: ?float, lon: ?float}
+     */
+    public function exifLesen(string $fotoPfad): array
+    {
+        $leer  = ['aufnahme_datum' => null, 'lat' => null, 'lon' => null];
+        $datei = $this->uploadDir . '/' . $fotoPfad;
+
+        if (!function_exists('exif_read_data') || !is_file($datei)) {
+            return $leer;
+        }
+        if (!in_array(mime_content_type($datei), ['image/jpeg', 'image/tiff'], true)) {
+            return $leer;
+        }
+
+        $exif = @exif_read_data($datei);
+        if (!is_array($exif)) {
+            Logger::get()->debug('Keine EXIF-Daten lesbar', ['pfad' => $fotoPfad]);
+            return $leer;
+        }
+
+        $datum = null;
+        $roh   = $exif['DateTimeOriginal'] ?? $exif['DateTime'] ?? null;
+        if (is_string($roh)) {
+            $dt = \DateTime::createFromFormat('Y:m:d H:i:s', trim($roh));
+            if ($dt !== false) {
+                $datum = $dt->format('Y-m-d H:i:s');
+            }
+        }
+
+        $lat = $this->gpsKoordinate($exif['GPSLatitude'] ?? null, $exif['GPSLatitudeRef'] ?? 'N');
+        $lon = $this->gpsKoordinate($exif['GPSLongitude'] ?? null, $exif['GPSLongitudeRef'] ?? 'E');
+
+        return ['aufnahme_datum' => $datum, 'lat' => $lat, 'lon' => $lon];
+    }
+
+    /** EXIF-GPS ([Grad, Minuten, Sekunden] als Brüche) in Dezimalgrad umrechnen. */
+    private function gpsKoordinate(mixed $teile, mixed $ref): ?float
+    {
+        if (!is_array($teile) || count($teile) < 3) {
+            return null;
+        }
+        $wert = function (mixed $bruch): float {
+            if (is_string($bruch) && str_contains($bruch, '/')) {
+                [$z, $n] = explode('/', $bruch, 2);
+                return (float) $n !== 0.0 ? (float) $z / (float) $n : 0.0;
+            }
+            return (float) $bruch;
+        };
+        $dezimal = $wert($teile[0]) + $wert($teile[1]) / 60 + $wert($teile[2]) / 3600;
+        if (in_array(strtoupper((string) $ref), ['S', 'W'], true)) {
+            $dezimal = -$dezimal;
+        }
+        return $dezimal === 0.0 ? null : round($dezimal, 8);
+    }
+}

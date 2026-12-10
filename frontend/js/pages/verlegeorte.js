@@ -66,6 +66,22 @@ document.addEventListener('alpine:init', () => {
         linkedSteine: [],
         linkedSteineLoading: false,
 
+        // ----- Fotos am Verlegeort -----------------------------------------
+        fotos: [],
+        fotosLaden: false,
+        fotoFehler: null,
+        fotoNeu: { typ: 'steine', beschreibung: '', foto_eigenes: true, laufend: false },
+        commonsNeu: { eingabe: '', herunterladen: false, laufend: false },
+        fotoBusy: {},          // { [fotoId]: true } während einer Aktion
+        fotoVergleich: {},     // { [fotoId]: { laden, ergebnis, fehler } }
+        fotoLoeschenId: null,  // Inline-Bestätigung
+        fotoTypen: [
+            { wert: 'steine',   label: 'Gesamtbild Steine' },
+            { wert: 'lage',     label: 'Lage vor Ort' },
+            { wert: 'umgebung', label: 'Umgebung' },
+            { wert: 'sonstig',  label: 'Sonstiges' },
+        ],
+
         // ----- Löschen -----------------------------------------------------
         deleteId: null,
         deleteConfirmOpen: false,
@@ -185,6 +201,13 @@ document.addEventListener('alpine:init', () => {
             };
             this.modalOpen = true;
             this.$nextTick(() => this.initEditMap());
+
+            // Fotos laden
+            this.fotos = [];
+            this.fotoVergleich = {};
+            this.fotoLoeschenId = null;
+            this.fotoFehler = null;
+            this.ladeFotos();
 
             // Verknüpfte Stolpersteine laden
             this.linkedSteineLoading = true;
@@ -417,6 +440,179 @@ document.addEventListener('alpine:init', () => {
         closeMapPreview() {
             this.mapPreview.open = false;
             if (_listMap) { _listMap.remove(); _listMap = null; }
+        },
+
+        // ----- Fotos am Verlegeort -----------------------------------------
+        async ladeFotos() {
+            if (!this.editId) return;
+            this.fotosLaden = true;
+            try {
+                this.fotos = await api.get('/verlegeorte/' + this.editId + '/fotos');
+            } catch (e) {
+                this.fotoFehler = e.message || 'Fotos konnten nicht geladen werden.';
+            } finally {
+                this.fotosLaden = false;
+            }
+        },
+
+        // Mehrere Dateien auf einmal möglich
+        async fotosHochladen(event) {
+            const dateien = Array.from(event.target.files || []);
+            if (!dateien.length) return;
+            this.fotoNeu.laufend = true;
+            this.fotoFehler = null;
+            let ok = 0;
+            for (const datei of dateien) {
+                try {
+                    const fd = new FormData();
+                    fd.append('foto', datei);
+                    fd.append('typ', this.fotoNeu.typ);
+                    fd.append('beschreibung', this.fotoNeu.beschreibung);
+                    fd.append('foto_eigenes', this.fotoNeu.foto_eigenes ? '1' : '0');
+                    await api.upload('/verlegeorte/' + this.editId + '/fotos', fd);
+                    ok++;
+                } catch (e) {
+                    this.fotoFehler = datei.name + ': ' + (e.message || 'Upload fehlgeschlagen.');
+                }
+            }
+            event.target.value = '';
+            this.fotoNeu.laufend = false;
+            this.fotoNeu.beschreibung = '';
+            if (ok) Alpine.store('notify').success(ok === 1 ? 'Foto hochgeladen.' : ok + ' Fotos hochgeladen.');
+            await this.ladeFotos();
+        },
+
+        async fotoAusCommons() {
+            const eingabe = this.commonsNeu.eingabe.trim();
+            if (!eingabe) return;
+            this.commonsNeu.laufend = true;
+            this.fotoFehler = null;
+            try {
+                await api.post('/verlegeorte/' + this.editId + '/fotos/commons', {
+                    commons_datei: eingabe,
+                    typ:           this.fotoNeu.typ,
+                    beschreibung:  this.fotoNeu.beschreibung,
+                    herunterladen: this.commonsNeu.herunterladen,
+                });
+                this.commonsNeu.eingabe = '';
+                this.fotoNeu.beschreibung = '';
+                Alpine.store('notify').success('Commons-Foto hinzugefügt.');
+                await this.ladeFotos();
+            } catch (e) {
+                this.fotoFehler = e.message || 'Commons-Foto konnte nicht hinzugefügt werden.';
+            } finally {
+                this.commonsNeu.laufend = false;
+            }
+        },
+
+        // Führt eine Aktion für ein Foto aus und ersetzt es in der Liste durch die Antwort
+        async _fotoAktion(foto, aufruf, meldung) {
+            this.fotoBusy = { ...this.fotoBusy, [foto.id]: true };
+            this.fotoFehler = null;
+            try {
+                const neu = await aufruf();
+                if (neu && neu.id) {
+                    this.fotos = this.fotos.map(f => f.id === neu.id ? { ...f, ...neu } : f);
+                }
+                if (meldung) Alpine.store('notify').success(meldung);
+                return neu;
+            } catch (e) {
+                this.fotoFehler = e.message || 'Aktion fehlgeschlagen.';
+                return null;
+            } finally {
+                const busy = { ...this.fotoBusy };
+                delete busy[foto.id];
+                this.fotoBusy = busy;
+            }
+        },
+
+        fotoFeldSpeichern(foto, feld, wert) {
+            return this._fotoAktion(foto, () => api.put('/verlegeort-fotos/' + foto.id, { [feld]: wert }));
+        },
+
+        async fotoCommonsSpeichern(foto, eingabe) {
+            const neu = await this.fotoFeldSpeichern(foto, 'wikimedia_commons', eingabe);
+            const v = { ...this.fotoVergleich };
+            delete v[foto.id];
+            this.fotoVergleich = v;
+            if (!neu) await this.ladeFotos();   // Eingabe auf gespeicherten Stand zurücksetzen
+        },
+
+        async fotoHauptbild(foto) {
+            await this._fotoAktion(foto, () => api.put('/verlegeort-fotos/' + foto.id, { hauptbild: true }), 'Hauptbild gesetzt.');
+            await this.ladeFotos();
+        },
+
+        async fotoDateiHochladen(foto, event) {
+            const datei = event.target.files?.[0];
+            if (!datei) return;
+            const fd = new FormData();
+            fd.append('foto', datei);
+            await this._fotoAktion(foto, () => api.upload('/verlegeort-fotos/' + foto.id + '/upload', fd), 'Datei hochgeladen.');
+            event.target.value = '';
+            if (foto.wikimedia_commons) this.fotoVergleichen(foto);
+        },
+
+        async fotoDrehen(foto, grad) {
+            const neu = await this._fotoAktion(foto, () => api.post('/verlegeort-fotos/' + foto.id + '/drehen', { grad }));
+            if (neu && foto.wikimedia_commons && this.fotoVergleich[foto.id]) this.fotoVergleichen(neu);
+        },
+
+        async fotoCommonsImport(foto) {
+            const neu = await this._fotoAktion(foto, () => api.post('/verlegeort-fotos/' + foto.id + '/commons-import', {}), 'Bild von Commons heruntergeladen.');
+            if (neu) this.fotoVergleichen(neu);
+        },
+
+        fotoDateiLoeschen(foto) {
+            return this._fotoAktion(foto, () => api.delete('/verlegeort-fotos/' + foto.id + '/datei'), 'Lokale Datei entfernt.');
+        },
+
+        async fotoLoeschen(foto) {
+            const ok = await this._fotoAktion(foto, async () => { await api.delete('/verlegeort-fotos/' + foto.id); return true; }, 'Foto gelöscht.');
+            this.fotoLoeschenId = null;
+            if (ok) await this.ladeFotos();
+        },
+
+        async fotoVergleichen(foto) {
+            this.fotoVergleich = { ...this.fotoVergleich, [foto.id]: { laden: true, ergebnis: null, fehler: null } };
+            let eintrag;
+            try {
+                eintrag = { laden: false, ergebnis: await api.get('/verlegeort-fotos/' + foto.id + '/vergleich'), fehler: null };
+            } catch (e) {
+                eintrag = { laden: false, ergebnis: null, fehler: e.message || 'Vergleich fehlgeschlagen.' };
+            }
+            this.fotoVergleich = { ...this.fotoVergleich, [foto.id]: eintrag };
+        },
+
+        fotoBildUrl(foto) {
+            if (foto.foto_pfad) {
+                return CONFIG.apiBase.replace(/\/api$/, '') + '/uploads/' + foto.foto_pfad;
+            }
+            if (foto.wikimedia_commons) {
+                return 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(foto.wikimedia_commons) + '?width=400';
+            }
+            return null;
+        },
+
+        commonsSeite(datei) {
+            return 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(datei);
+        },
+
+        // Abstand der EXIF-Position zum Verlegeort in Metern (null, wenn unbekannt)
+        fotoGpsAbstand(foto) {
+            const lat1 = parseFloat(foto.lat), lon1 = parseFloat(foto.lon);
+            const lat2 = parseFloat(this.form.lat), lon2 = parseFloat(this.form.lon);
+            if ([lat1, lon1, lat2, lon2].some(isNaN)) return null;
+            const r = 6371000, rad = Math.PI / 180;
+            const dLat = (lat2 - lat1) * rad, dLon = (lon2 - lon1) * rad;
+            const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
+            return Math.round(2 * r * Math.asin(Math.sqrt(a)));
+        },
+
+        fotoDatum(foto) {
+            if (!foto.aufnahme_datum) return null;
+            const d = new Date(foto.aufnahme_datum.replace(' ', 'T'));
+            return isNaN(d) ? foto.aufnahme_datum : d.toLocaleDateString('de-DE');
         },
 
         initEditMap() {

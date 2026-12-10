@@ -9,6 +9,8 @@ use Stolpersteine\Config\Logger;
 use Stolpersteine\Repository\VerlegeortRepository;
 use Stolpersteine\Repository\StolpersteinRepository;
 use Stolpersteine\Repository\AuditRepository;
+use Stolpersteine\Repository\VerlegeortFotoRepository;
+use Stolpersteine\Service\DateiService;
 use Stolpersteine\Service\SuchindexService;
 
 class VerlegeorteHandler extends BaseHandler
@@ -111,11 +113,22 @@ class VerlegeorteHandler extends BaseHandler
             Response::error('Verlegeort nicht gefunden.', 404);
         }
 
+        // Lokale Dateien der Verlegeort-Fotos merken – die DB-Zeilen fallen per CASCADE weg
+        $fotoPfade = (new VerlegeortFotoRepository())->allePfadeFuerVerlegeort($id);
+
         try {
             $this->repo->delete($id);
         } catch (\RuntimeException $e) {
             Logger::get()->warning('Verlegeort konnte nicht gelöscht werden', ['id' => $id, 'grund' => $e->getMessage(), 'von' => $user['benutzername']]);
             Response::error($e->getMessage(), 409);
+        }
+
+        $dateiService = new DateiService();
+        foreach ($fotoPfade as $pfad) {
+            $dateiService->delete($pfad);
+        }
+        if ($fotoPfade !== []) {
+            Logger::get()->info('Fotodateien des Verlegeorts entfernt', ['id' => $id, 'anzahl' => count($fotoPfade)]);
         }
 
         AuditRepository::log($user['benutzername'], 'DELETE', 'verlegeorte', $id, $alt, null);

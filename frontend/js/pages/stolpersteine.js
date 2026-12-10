@@ -517,6 +517,21 @@ document.addEventListener('alpine:init', () => {
             }
         },
 
+        async fotoDrehen(grad) {
+            if (this.editId === null || !this.form.foto_pfad) return;
+            this.fotoLaden  = true;
+            this.fotoFehler = null;
+            try {
+                const result = await api.post('/stolpersteine/' + this.editId + '/foto/drehen', { grad });
+                this.form.foto_pfad = result.foto_pfad ?? '';
+                if (this.form.wikimedia_commons) this.fotoVergleichen();
+            } catch (e) {
+                this.fotoFehler = e.message || 'Drehen fehlgeschlagen.';
+            } finally {
+                this.fotoLaden = false;
+            }
+        },
+
         // ----- Commons-Import ----------------------------------------------
         commonsEingabeNormalisieren() {
             let v = this.form.wikimedia_commons_eingabe.trim();

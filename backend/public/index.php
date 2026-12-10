@@ -74,6 +74,18 @@ $router->add('GET',    '/verlegeorte/{id}', 'Stolpersteine\Api\VerlegeorteHandle
 $router->add('PUT',    '/verlegeorte/{id}', 'Stolpersteine\Api\VerlegeorteHandler', 'update');
 $router->add('DELETE', '/verlegeorte/{id}', 'Stolpersteine\Api\VerlegeorteHandler', 'delete');
 
+// Fotos am Verlegeort
+$router->add('GET',    '/verlegeorte/{id}/fotos',              'Stolpersteine\Api\VerlegeortFotoHandler', 'index');
+$router->add('POST',   '/verlegeorte/{id}/fotos',              'Stolpersteine\Api\VerlegeortFotoHandler', 'upload');
+$router->add('POST',   '/verlegeorte/{id}/fotos/commons',      'Stolpersteine\Api\VerlegeortFotoHandler', 'createCommons');
+$router->add('PUT',    '/verlegeort-fotos/{id}',               'Stolpersteine\Api\VerlegeortFotoHandler', 'update');
+$router->add('DELETE', '/verlegeort-fotos/{id}',               'Stolpersteine\Api\VerlegeortFotoHandler', 'delete');
+$router->add('POST',   '/verlegeort-fotos/{id}/upload',        'Stolpersteine\Api\VerlegeortFotoHandler', 'dateiHochladen');
+$router->add('DELETE', '/verlegeort-fotos/{id}/datei',         'Stolpersteine\Api\VerlegeortFotoHandler', 'dateiLoeschen');
+$router->add('POST',   '/verlegeort-fotos/{id}/commons-import','Stolpersteine\Api\VerlegeortFotoHandler', 'commonsImport');
+$router->add('GET',    '/verlegeort-fotos/{id}/vergleich',     'Stolpersteine\Api\VerlegeortFotoHandler', 'vergleich');
+$router->add('POST',   '/verlegeort-fotos/{id}/drehen',        'Stolpersteine\Api\VerlegeortFotoHandler', 'drehen');
+
 // Stolpersteine
 $router->add('GET',    '/stolpersteine',                          'Stolpersteine\Api\StolpersteineHandler', 'index');
 $router->add('POST',   '/stolpersteine',                          'Stolpersteine\Api\StolpersteineHandler', 'create');
@@ -86,6 +98,7 @@ $router->add('GET',    '/stolpersteine/{id}/foto/vergleich',      'Stolpersteine
 $router->add('POST',   '/stolpersteine/{id}/foto/upload',         'Stolpersteine\Api\FotoHandler', 'upload');
 $router->add('POST',   '/stolpersteine/{id}/foto/commons-import', 'Stolpersteine\Api\FotoHandler', 'commonsImport');
 $router->add('DELETE', '/stolpersteine/{id}/foto',                'Stolpersteine\Api\FotoHandler', 'delete');
+$router->add('POST',   '/stolpersteine/{id}/foto/drehen',         'Stolpersteine\Api\FotoHandler', 'drehen');
 
 // Dokumente (Literal-Pfade vor {id} registrieren)
 $router->add('GET',    '/dokumente',              'Stolpersteine\Api\DokumenteHandler', 'index');

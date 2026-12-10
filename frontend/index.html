@@ -1191,6 +1191,16 @@
                                                        @change="fotoHochladen($event)"
                                                        style="margin:0; flex:1; font-size:0.85rem;">
                                                 <template x-if="editId !== null && form.foto_pfad">
+                                                    <span style="display:flex; gap:0.25rem;">
+                                                        <button type="button" class="btn-icon btn-outlined"
+                                                                :disabled="fotoLaden" @click="fotoDrehen(270)"
+                                                                title="90° nach links drehen" aria-label="Nach links drehen">⟲</button>
+                                                        <button type="button" class="btn-icon btn-outlined"
+                                                                :disabled="fotoLaden" @click="fotoDrehen(90)"
+                                                                title="90° nach rechts drehen" aria-label="Nach rechts drehen">⟳</button>
+                                                    </span>
+                                                </template>
+                                                <template x-if="editId !== null && form.foto_pfad">
                                                     <button type="button" class="btn-icon btn-outlined btn-delete"
                                                             :disabled="fotoLaden"
                                                             @click="fotoLoeschen()"
@@ -1770,6 +1780,186 @@
                                         <button type="submit" :aria-busy="saving" :disabled="saving">Speichern</button>
                                     </footer>
                                 </form>
+
+                                <!-- Fotos am Verlegeort (nur im Edit-Modus) -->
+                                <template x-if="modalMode === 'edit'">
+                                    <div style="margin-top:1.5rem; border-top:1px solid var(--pico-table-border-color); padding-top:1rem;">
+                                        <h6 style="margin-bottom:0.5rem;">
+                                            Fotos
+                                            <span x-show="fotos.length > 0" x-text="'(' + fotos.length + ')'"
+                                                  style="color:var(--pico-muted-color); font-weight:normal;"></span>
+                                        </h6>
+
+                                        <!-- Neues Foto: Upload oder Commons -->
+                                        <div class="vfoto-neu">
+                                            <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                                                <label style="flex:0 0 auto; margin:0;">
+                                                    <span class="vfoto-label">Typ</span>
+                                                    <select x-model="fotoNeu.typ" style="margin:0; font-size:0.85rem;">
+                                                        <template x-for="t in fotoTypen" :key="t.wert">
+                                                            <option :value="t.wert" x-text="t.label"></option>
+                                                        </template>
+                                                    </select>
+                                                </label>
+                                                <label style="flex:1 1 12rem; margin:0;">
+                                                    <span class="vfoto-label">Beschreibung (optional)</span>
+                                                    <input type="text" x-model="fotoNeu.beschreibung" placeholder="z. B. Blick von der Straße"
+                                                           style="margin:0; font-size:0.85rem;">
+                                                </label>
+                                            </div>
+                                            <div style="display:flex; gap:0.75rem; flex-wrap:wrap; margin-top:0.5rem; align-items:flex-end;">
+                                                <label style="flex:1 1 14rem; margin:0;">
+                                                    <span class="vfoto-label">Datei(en) hochladen</span>
+                                                    <input type="file" multiple accept="image/jpeg,image/png,image/webp,image/tiff"
+                                                           :disabled="fotoNeu.laufend" :aria-busy="fotoNeu.laufend"
+                                                           @change="fotosHochladen($event)" style="margin:0; font-size:0.85rem;">
+                                                </label>
+                                                <label style="display:flex; align-items:center; gap:0.4rem; margin:0 0 0.4rem; cursor:pointer;">
+                                                    <input type="checkbox" x-model="fotoNeu.foto_eigenes" style="margin:0; flex-shrink:0;">
+                                                    <span style="font-size:0.8rem;">Eigenes Foto</span>
+                                                </label>
+                                            </div>
+                                            <div style="display:flex; gap:0.4rem; flex-wrap:wrap; margin-top:0.5rem; align-items:center;">
+                                                <input type="text" x-model="commonsNeu.eingabe" placeholder="… oder Commons-Dateiname / -URL"
+                                                       @keydown.enter.prevent="fotoAusCommons()"
+                                                       style="margin:0; flex:1 1 14rem; font-size:0.85rem;">
+                                                <template x-if="$store.auth.isAdmin">
+                                                    <label style="display:flex; align-items:center; gap:0.3rem; margin:0; cursor:pointer;" title="Bild zusätzlich lokal speichern">
+                                                        <input type="checkbox" x-model="commonsNeu.herunterladen" style="margin:0; flex-shrink:0;">
+                                                        <span style="font-size:0.8rem;">lokal speichern</span>
+                                                    </label>
+                                                </template>
+                                                <button type="button" class="outline" :disabled="!commonsNeu.eingabe.trim() || commonsNeu.laufend"
+                                                        :aria-busy="commonsNeu.laufend" @click="fotoAusCommons()"
+                                                        style="margin:0; font-size:0.8rem; padding:0.3rem 0.6rem;">+ Aus Commons</button>
+                                            </div>
+                                        </div>
+
+                                        <template x-if="fotoFehler">
+                                            <p style="color:var(--pico-del-color); font-size:0.8rem; margin:0.5rem 0 0;" x-text="fotoFehler"></p>
+                                        </template>
+                                        <div x-show="fotosLaden" aria-busy="true" style="height:2rem;"></div>
+                                        <template x-if="!fotosLaden && fotos.length === 0">
+                                            <p style="color:var(--pico-muted-color); font-size:0.875rem; margin:0.5rem 0 0;">Noch keine Fotos.</p>
+                                        </template>
+
+                                        <!-- Galerie -->
+                                        <div class="vfoto-galerie" x-show="fotos.length > 0">
+                                            <template x-for="foto in fotos" :key="foto.id">
+                                                <div class="vfoto-karte" :class="{ 'vfoto-haupt': foto.hauptbild == 1 }" :aria-busy="!!fotoBusy[foto.id]">
+                                                    <a :href="fotoBildUrl(foto)" target="_blank" rel="noopener" class="vfoto-bild">
+                                                        <img :src="fotoBildUrl(foto)" :alt="foto.beschreibung || 'Foto am Verlegeort'" loading="lazy">
+                                                    </a>
+                                                    <div class="vfoto-badges">
+                                                        <span class="badge" :class="foto.hauptbild == 1 ? 'badge-status-ok' : 'badge-status-archiviert'"
+                                                              x-show="foto.hauptbild == 1">★ Hauptbild</span>
+                                                        <span class="badge badge-status-archiviert" x-show="foto.foto_pfad" title="Lokale Datei vorhanden">
+                                                            <span x-html="ICONS.foto"></span> Lokal</span>
+                                                        <span class="badge badge-status-neu" x-show="foto.wikimedia_commons" title="Auf Wikimedia Commons">
+                                                            <span x-html="ICONS.commons"></span> Commons</span>
+                                                        <span class="badge badge-status-archiviert" x-show="foto.zuschnitte_anzahl > 0"
+                                                              x-text="foto.zuschnitte_anzahl + ' Zuschnitte'"></span>
+                                                    </div>
+
+                                                    <select :value="foto.typ" @change="fotoFeldSpeichern(foto, 'typ', $event.target.value)"
+                                                            style="margin:0 0 0.3rem; font-size:0.8rem; padding:0.2rem 0.4rem;">
+                                                        <template x-for="t in fotoTypen" :key="t.wert">
+                                                            <option :value="t.wert" x-text="t.label" :selected="t.wert === foto.typ"></option>
+                                                        </template>
+                                                    </select>
+                                                    <input type="text" :value="foto.beschreibung || ''" placeholder="Beschreibung"
+                                                           @change="fotoFeldSpeichern(foto, 'beschreibung', $event.target.value)"
+                                                           style="margin:0 0 0.3rem; font-size:0.8rem; padding:0.2rem 0.4rem;">
+                                                    <div style="display:flex; gap:0.3rem; align-items:center; margin-bottom:0.3rem;">
+                                                        <input type="text" :value="foto.wikimedia_commons || ''" placeholder="Commons-Dateiname"
+                                                               @change="fotoCommonsSpeichern(foto, $event.target.value)"
+                                                               style="margin:0; flex:1; font-size:0.8rem; padding:0.2rem 0.4rem;">
+                                                        <a class="btn-icon btn-wikidata" x-show="foto.wikimedia_commons"
+                                                           :href="commonsSeite(foto.wikimedia_commons)" target="_blank" rel="noopener"
+                                                           title="Commons-Seite öffnen" x-html="ICONS.commons"></a>
+                                                    </div>
+                                                    <label style="display:flex; align-items:center; gap:0.3rem; margin:0 0 0.3rem; cursor:pointer;">
+                                                        <input type="checkbox" :checked="foto.foto_eigenes == 1"
+                                                               @change="fotoFeldSpeichern(foto, 'foto_eigenes', $event.target.checked)"
+                                                               style="margin:0; flex-shrink:0;">
+                                                        <span style="font-size:0.75rem;">Eigenes Foto</span>
+                                                    </label>
+
+                                                    <!-- Metadaten -->
+                                                    <p class="vfoto-meta">
+                                                        <template x-if="fotoDatum(foto)"><span x-text="'Aufnahme: ' + fotoDatum(foto)"></span></template>
+                                                        <template x-if="fotoGpsAbstand(foto) !== null">
+                                                            <span :style="fotoGpsAbstand(foto) > 150 ? 'color:#c0392b;' : ''"
+                                                                  :title="fotoGpsAbstand(foto) > 150 ? 'Aufnahmeort liegt weit vom Verlegeort entfernt – richtiger Ort?' : 'GPS aus EXIF'"
+                                                                  x-text="(fotoGpsAbstand(foto) > 150 ? '⚠ ' : '') + 'GPS ' + fotoGpsAbstand(foto) + ' m entfernt'"></span>
+                                                        </template>
+                                                        <template x-if="foto.foto_lizenz_autor && foto.foto_eigenes != 1">
+                                                            <span>© <span x-text="foto.foto_lizenz_autor"></span>
+                                                                <span x-show="foto.foto_lizenz_name" x-text="'(' + foto.foto_lizenz_name + ')'"></span></span>
+                                                        </template>
+                                                    </p>
+
+                                                    <!-- Commons-Abgleich -->
+                                                    <template x-if="foto.wikimedia_commons">
+                                                        <div class="vfoto-abgleich">
+                                                            <template x-if="fotoVergleich[foto.id]?.laden">
+                                                                <span aria-busy="true">Vergleiche …</span>
+                                                            </template>
+                                                            <template x-if="fotoVergleich[foto.id]?.fehler">
+                                                                <span style="color:#c0392b;" x-text="'⚠ ' + fotoVergleich[foto.id].fehler"></span>
+                                                            </template>
+                                                            <template x-if="fotoVergleich[foto.id]?.ergebnis">
+                                                                <span x-text="fotoVergleich[foto.id].ergebnis.identisch === true ? '✓ Identisch mit Commons'
+                                                                            : fotoVergleich[foto.id].ergebnis.identisch === false ? '⚠ Weicht von Commons ab'
+                                                                            : '✓ Auf Commons vorhanden (keine lokale Datei)'"
+                                                                      :style="'color:' + (fotoVergleich[foto.id].ergebnis.identisch === false ? '#c0392b' : '#2d9648')"></span>
+                                                            </template>
+                                                            <button type="button" class="outline" @click="fotoVergleichen(foto)"
+                                                                    :disabled="!!fotoVergleich[foto.id]?.laden"
+                                                                    style="margin:0 0 0 auto; font-size:0.7rem; padding:0.1rem 0.4rem;">Abgleich</button>
+                                                        </div>
+                                                    </template>
+
+                                                    <!-- Aktionen -->
+                                                    <div class="vfoto-aktionen">
+                                                        <button type="button" class="outline" x-show="foto.hauptbild != 1"
+                                                                :disabled="!!fotoBusy[foto.id]" @click="fotoHauptbild(foto)" title="Als Hauptbild verwenden">★</button>
+                                                        <template x-if="foto.foto_pfad">
+                                                            <span style="display:contents;">
+                                                                <button type="button" class="outline vfoto-dreh" :disabled="!!fotoBusy[foto.id]"
+                                                                        @click="fotoDrehen(foto, 270)" title="90° nach links drehen" aria-label="Nach links drehen">⟲</button>
+                                                                <button type="button" class="outline vfoto-dreh" :disabled="!!fotoBusy[foto.id]"
+                                                                        @click="fotoDrehen(foto, 90)" title="90° nach rechts drehen" aria-label="Nach rechts drehen">⟳</button>
+                                                            </span>
+                                                        </template>
+                                                        <label role="button" class="outline" :title="foto.foto_pfad ? 'Lokale Datei ersetzen' : 'Lokale Datei hinzufügen'">
+                                                            <span x-text="foto.foto_pfad ? '↻ Datei' : '+ Datei'"></span>
+                                                            <input type="file" accept="image/jpeg,image/png,image/webp,image/tiff" hidden
+                                                                   @change="fotoDateiHochladen(foto, $event)">
+                                                        </label>
+                                                        <template x-if="$store.auth.isAdmin && foto.wikimedia_commons">
+                                                            <button type="button" class="outline" :disabled="!!fotoBusy[foto.id]"
+                                                                    @click="fotoCommonsImport(foto)" title="Bild und Lizenz von Commons übernehmen">↓ Commons</button>
+                                                        </template>
+                                                        <template x-if="foto.foto_pfad && foto.wikimedia_commons">
+                                                            <button type="button" class="outline" :disabled="!!fotoBusy[foto.id]"
+                                                                    @click="fotoDateiLoeschen(foto)" title="Nur lokale Datei entfernen, Commons-Verweis bleibt">✕ Datei</button>
+                                                        </template>
+                                                        <button type="button" class="outline" x-show="fotoLoeschenId !== foto.id"
+                                                                :disabled="!!fotoBusy[foto.id]" @click="fotoLoeschenId = foto.id" title="Foto löschen">🗑</button>
+                                                    </div>
+                                                    <template x-if="fotoLoeschenId === foto.id">
+                                                        <div class="vfoto-loeschen">
+                                                            <span>Foto<span x-show="foto.zuschnitte_anzahl > 0"> samt Zuschnitten</span> löschen?</span>
+                                                            <button type="button" @click="fotoLoeschen(foto)" :disabled="!!fotoBusy[foto.id]">Löschen</button>
+                                                            <button type="button" class="outline" @click="fotoLoeschenId = null">Abbrechen</button>
+                                                        </div>
+                                                    </template>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </div>
+                                </template>
 
                                 <!-- Verknüpfte Stolpersteine (nur im Edit-Modus) -->
                                 <template x-if="modalMode === 'edit'">

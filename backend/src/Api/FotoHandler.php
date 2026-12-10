@@ -5,20 +5,24 @@ declare(strict_types=1);
 namespace Stolpersteine\Api;
 
 use Stolpersteine\Auth\Auth;
+use Stolpersteine\Config\Logger;
 use Stolpersteine\Repository\StolpersteinRepository;
 use Stolpersteine\Repository\AuditRepository;
 use Stolpersteine\Service\DateiService;
-use Stolpersteine\Config\Config;
+use Stolpersteine\Service\FotoException;
+use Stolpersteine\Service\FotoService;
 
 class FotoHandler extends BaseHandler
 {
     private StolpersteinRepository $repo;
     private DateiService $dateiService;
+    private FotoService $fotoService;
 
     public function __construct()
     {
         $this->repo         = new StolpersteinRepository();
         $this->dateiService = new DateiService();
+        $this->fotoService  = new FotoService();
     }
 
     // POST /stolpersteine/{id}/foto/upload
@@ -36,8 +40,10 @@ class FotoHandler extends BaseHandler
         try {
             $dateiInfo = $this->dateiService->save($_FILES['foto']);
         } catch (\InvalidArgumentException $e) {
+            Logger::get()->warning('Foto-Upload abgelehnt', ['stein_id' => $id, 'grund' => $e->getMessage()]);
             Response::error($e->getMessage(), 422);
         } catch (\RuntimeException $e) {
+            Logger::get()->error('Foto-Upload fehlgeschlagen', ['stein_id' => $id, 'fehler' => $e->getMessage()]);
             Response::error($e->getMessage(), 500);
         }
 
@@ -56,6 +62,7 @@ class FotoHandler extends BaseHandler
 
         $neu = $this->repo->findById($id);
         AuditRepository::log($user['benutzername'], 'UPDATE', 'stolpersteine', $id, $stein, $neu);
+        Logger::get()->info('Foto für Stolperstein hochgeladen', ['stein_id' => $id, 'pfad' => $dateiInfo['dateipfad'], 'von' => $user['benutzername']]);
 
         Response::success($neu);
     }
@@ -68,18 +75,18 @@ class FotoHandler extends BaseHandler
         $id    = $this->intParam($params, 'id');
         $stein = $this->steinOder404($id);
 
-        $body     = $this->jsonBody();
-        $dateiname = $this->parseCommonsDateiname($body['commons_datei'] ?? '');
+        $body      = $this->jsonBody();
+        $dateiname = $this->fotoService->parseCommonsDateiname($body['commons_datei'] ?? '');
 
         if ($dateiname === '') {
             Response::error('commons_datei ist erforderlich.', 422);
         }
 
-        // Lizenz- und Download-URL von Commons-API holen
-        $commonsInfo = $this->fetchCommonsInfo($dateiname);
-
-        // Bild lokal herunterladen
-        $localPfad = $this->downloadCommonsImage($commonsInfo['url'], $dateiname);
+        try {
+            $import = $this->fotoService->commonsImport($dateiname);
+        } catch (FotoException $e) {
+            Response::error($e->getMessage(), $e->getCode() ?: 500);
+        }
 
         // Altes lokales Foto löschen
         if (!empty($stein['foto_pfad'])) {
@@ -87,16 +94,17 @@ class FotoHandler extends BaseHandler
         }
 
         $this->repo->updateFoto($id, [
-            'foto_pfad'         => $localPfad,
-            'wikimedia_commons' => $dateiname,
-            'foto_lizenz_autor' => $commonsInfo['autor'],
-            'foto_lizenz_name'  => $commonsInfo['lizenz_name'],
-            'foto_lizenz_url'   => $commonsInfo['lizenz_url'],
+            'foto_pfad'         => $import['foto_pfad'],
+            'wikimedia_commons' => $import['wikimedia_commons'],
+            'foto_lizenz_autor' => $import['foto_lizenz_autor'],
+            'foto_lizenz_name'  => $import['foto_lizenz_name'],
+            'foto_lizenz_url'   => $import['foto_lizenz_url'],
             'foto_eigenes'      => 0,
         ], $user['benutzername']);
 
         $neu = $this->repo->findById($id);
         AuditRepository::log($user['benutzername'], 'UPDATE', 'stolpersteine', $id, $stein, $neu);
+        Logger::get()->info('Commons-Foto für Stolperstein importiert', ['stein_id' => $id, 'datei' => $dateiname, 'von' => $user['benutzername']]);
 
         Response::success($neu);
     }
@@ -123,6 +131,35 @@ class FotoHandler extends BaseHandler
 
         $neu = $this->repo->findById($id);
         AuditRepository::log($user['benutzername'], 'UPDATE', 'stolpersteine', $id, $stein, $neu);
+        Logger::get()->warning('Foto von Stolperstein entfernt', ['stein_id' => $id, 'pfad' => $stein['foto_pfad'] ?? null, 'von' => $user['benutzername']]);
+
+        Response::success($neu);
+    }
+
+    // POST /stolpersteine/{id}/foto/drehen  (JSON: grad = 90 | 180 | 270, im Uhrzeigersinn)
+    public function drehen(array $params): void
+    {
+        $user  = Auth::required();
+        $id    = $this->intParam($params, 'id');
+        $stein = $this->steinOder404($id);
+        $grad  = (int) ($this->jsonBody()['grad'] ?? 0);
+
+        if (empty($stein['foto_pfad'])) {
+            Response::error('Kein lokales Foto vorhanden.', 422);
+        }
+
+        try {
+            $ergebnis = $this->fotoService->drehen($stein['foto_pfad'], $grad);
+        } catch (FotoException $e) {
+            Logger::get()->warning('Stein-Foto nicht gedreht', ['stein_id' => $id, 'grund' => $e->getMessage()]);
+            Response::error($e->getMessage(), $e->getCode() ?: 500);
+        }
+
+        $this->repo->updateFoto($id, ['foto_pfad' => $ergebnis['dateipfad']], $user['benutzername']);
+
+        $neu = $this->repo->findById($id);
+        AuditRepository::log($user['benutzername'], 'UPDATE', 'stolpersteine', $id, $stein, $neu);
+        Logger::get()->info('Stein-Foto gedreht', ['stein_id' => $id, 'grad' => $grad, 'von' => $user['benutzername']]);
 
         Response::success($neu);
     }
@@ -138,86 +175,14 @@ class FotoHandler extends BaseHandler
             Response::error('Kein Commons-Link vorhanden.', 422);
         }
 
-        // Lokalen Hash nur berechnen wenn Datei vorhanden
-        $hashLokal = null;
-        if (!empty($stein['foto_pfad'])) {
-            $lokalPfad = Config::get('app')['upload_dir'] . '/' . $stein['foto_pfad'];
-            if (is_file($lokalPfad)) {
-                $hashLokal = sha1_file($lokalPfad);
-            }
+        try {
+            Response::success($this->fotoService->vergleich($stein['foto_pfad'] ?? null, $stein['wikimedia_commons']));
+        } catch (FotoException $e) {
+            Response::error($e->getMessage(), $e->getCode() ?: 500);
         }
-
-        // SHA1-Hash + Lizenzdaten der Commons-Datei per API abrufen
-        $url = 'https://commons.wikimedia.org/w/api.php?' . http_build_query([
-            'action'  => 'query',
-            'titles'  => 'File:' . $stein['wikimedia_commons'],
-            'prop'    => 'imageinfo',
-            'iiprop'  => 'sha1|extmetadata',
-            'iiextmetadatalanguage' => 'de',
-            'format'  => 'json',
-        ]);
-
-        $json = $this->httpGet($url);
-        if ($json === false) {
-            Response::error('Wikimedia Commons API nicht erreichbar.', 502);
-        }
-
-        $data  = json_decode($json, true);
-        $pages = $data['query']['pages'] ?? [];
-        $page  = reset($pages);
-
-        if (isset($page['missing'])) {
-            Response::error('Commons-Datei nicht gefunden: ' . $stein['wikimedia_commons'], 404);
-        }
-
-        $info        = $page['imageinfo'][0] ?? [];
-        $meta        = $info['extmetadata'] ?? [];
-        $hashCommons = $info['sha1'] ?? null;
-
-        if ($hashCommons === null) {
-            Response::error('Hash der Commons-Datei konnte nicht ermittelt werden.', 502);
-        }
-
-        Response::success([
-            'identisch'         => $hashLokal !== null ? ($hashLokal === $hashCommons) : null,
-            'hash_lokal'        => $hashLokal,
-            'hash_commons'      => $hashCommons,
-            'commons_autor'     => strip_tags($meta['Artist']['value']         ?? ''),
-            'commons_lizenz'    => $meta['LicenseShortName']['value']          ?? null,
-            'commons_lizenz_url'=> $meta['LicenseUrl']['value']                ?? null,
-        ]);
     }
 
     // --- Hilfsmethoden ---
-
-    /**
-     * Führt einen HTTP-GET-Request aus (cURL, Fallback auf file_get_contents).
-     * Gibt den Body als String zurück oder false bei Fehler.
-     */
-    private function httpGet(string $url, int $timeout = 10): string|false
-    {
-        if (function_exists('curl_init')) {
-            $ch = curl_init($url);
-            curl_setopt_array($ch, [
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_TIMEOUT        => $timeout,
-                CURLOPT_USERAGENT      => 'Stolpersteine-App/1.0',
-                CURLOPT_FOLLOWLOCATION => true,
-            ]);
-            $body = curl_exec($ch);
-            $err  = curl_errno($ch);
-            curl_close($ch);
-            return $err === 0 ? $body : false;
-        }
-
-        $context = stream_context_create(['http' => [
-            'timeout'       => $timeout,
-            'user_agent'    => 'Stolpersteine-App/1.0',
-            'ignore_errors' => true,
-        ]]);
-        return @file_get_contents($url, false, $context);
-    }
-
 
     private function steinOder404(int $id): array
     {
@@ -226,122 +191,5 @@ class FotoHandler extends BaseHandler
             Response::error('Stolperstein nicht gefunden.', 404);
         }
         return $stein;
-    }
-
-    /**
-     * Normalisiert Commons-Eingaben auf reinen Dateinamen:
-     *   "Stolperstein_Berlin.jpg"
-     *   "File:Stolperstein_Berlin.jpg"
-     *   "https://commons.wikimedia.org/wiki/File:Stolperstein_Berlin.jpg"
-     */
-    private function parseCommonsDateiname(string $eingabe): string
-    {
-        $eingabe = trim($eingabe);
-        if ($eingabe === '') {
-            return '';
-        }
-
-        // URL-Pfad: letztes Segment nach dem letzten /
-        if (str_contains($eingabe, '/')) {
-            $eingabe = basename(parse_url($eingabe, PHP_URL_PATH) ?? $eingabe);
-        }
-
-        // "File:" / "Datei:" Prefix entfernen
-        $eingabe = preg_replace('/^(File|Datei):/i', '', $eingabe);
-
-        return trim($eingabe);
-    }
-
-    /**
-     * Fragt die Wikimedia Commons API ab und gibt URL + Lizenzdaten zurück.
-     */
-    private function fetchCommonsInfo(string $dateiname): array
-    {
-        $url = 'https://commons.wikimedia.org/w/api.php?' . http_build_query([
-            'action'  => 'query',
-            'titles'  => 'File:' . $dateiname,
-            'prop'    => 'imageinfo',
-            'iiprop'  => 'url|extmetadata',
-            'iiextmetadatalanguage' => 'de',
-            'format'  => 'json',
-        ]);
-
-        $json = $this->httpGet($url);
-        if ($json === false) {
-            Response::error('Wikimedia Commons API nicht erreichbar.', 502);
-        }
-
-        $data  = json_decode($json, true);
-        $pages = $data['query']['pages'] ?? [];
-        $page  = reset($pages);
-
-        if (isset($page['missing'])) {
-            Response::error("Datei nicht gefunden: $dateiname", 404);
-        }
-
-        $info = $page['imageinfo'][0] ?? [];
-        $meta = $info['extmetadata'] ?? [];
-
-        return [
-            'url'         => $info['url'] ?? null,
-            'autor'       => strip_tags($meta['Artist']['value']          ?? ''),
-            'lizenz_name' => $meta['LicenseShortName']['value']           ?? null,
-            'lizenz_url'  => $meta['LicenseUrl']['value']                 ?? null,
-        ];
-    }
-
-    /**
-     * Lädt ein Bild von einer URL herunter und speichert es in uploads/.
-     * Gibt den relativen Pfad zurück.
-     */
-    private function downloadCommonsImage(string $sourceUrl, string $dateiname): string
-    {
-        $uploadDir = Config::get('app')['upload_dir'];
-
-        $bildDaten = $this->httpGet($sourceUrl, 30);
-        if ($bildDaten === false) {
-            Response::error('Bild konnte nicht von Commons heruntergeladen werden.', 502);
-        }
-
-        // Temporäre Datei anlegen für MIME-Erkennung
-        $tmpFile = tempnam(sys_get_temp_dir(), 'commons_');
-        file_put_contents($tmpFile, $bildDaten);
-
-        $mime = mime_content_type($tmpFile);
-        $erlaubteTypen = [
-            'image/jpeg' => 'jpg',
-            'image/png'  => 'png',
-            'image/webp' => 'webp',
-            'image/tiff' => 'tif',
-        ];
-
-        if (!isset($erlaubteTypen[$mime])) {
-            unlink($tmpFile);
-            Response::error("Nicht erlaubter Bildtyp: $mime", 422);
-        }
-
-        $erweiterung = $erlaubteTypen[$mime];
-        $hash        = hash_file('sha256', $tmpFile);
-
-        $unterverz = date('Y') . '/' . date('m');
-        $zielDir   = $uploadDir . '/' . $unterverz;
-
-        if (!is_dir($zielDir)) {
-            mkdir($zielDir, 0755, true);
-        }
-
-        $basisname  = preg_replace('/[^a-zA-Z0-9_\-]/', '_', pathinfo($dateiname, PATHINFO_FILENAME));
-        $basisname  = substr($basisname, 0, 50);
-        $zieldatei  = substr($hash, 0, 8) . '_' . $basisname . '.' . $erweiterung;
-        $zielPfad   = $zielDir . '/' . $zieldatei;
-        $relativPfad = $unterverz . '/' . $zieldatei;
-
-        if (!copy($tmpFile, $zielPfad)) {
-            unlink($tmpFile);
-            Response::error('Bild konnte nicht gespeichert werden.', 500);
-        }
-        unlink($tmpFile);
-
-        return $relativPfad;
     }
 }
