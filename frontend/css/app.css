@@ -1117,3 +1117,127 @@ tr.tr-clickable:hover td {
     font-size: 0.8rem;
     margin-bottom: 0.3rem;
 }
+
+/* ----- Stein-Extraktion (Zuschnitt-Editor) ---------------- */
+.erf-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 260px;
+    gap: 1rem;
+    align-items: start;
+}
+
+@media (max-width: 900px) {
+    .erf-layout { grid-template-columns: 1fr; }
+}
+
+.erf-werkzeuge {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    margin-bottom: 0.4rem;
+}
+
+.erf-werkzeuge button {
+    margin: 0;
+    width: auto;
+    font-size: 0.85rem;
+    padding: 0.35rem 0.75rem;
+}
+
+.erf-hilfe {
+    font-size: 0.78rem;
+    color: var(--pico-muted-color);
+    margin: 0 0 0.4rem;
+}
+
+.erf-leinwand-rahmen {
+    width: 100%;
+    border: 1px solid var(--pico-table-border-color);
+    border-radius: var(--pico-border-radius);
+    overflow: hidden;
+    background: #222;
+    min-height: 200px;
+}
+
+.erf-leinwand {
+    display: block;
+    width: 100%;
+    cursor: crosshair;
+    touch-action: none;
+}
+
+.erf-seite {
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+}
+
+.erf-liste {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.erf-eintrag {
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.35rem;
+    border: 1px solid var(--pico-table-border-color);
+    border-radius: var(--pico-border-radius);
+    cursor: pointer;
+    position: relative;
+}
+
+.erf-eintrag.erf-gewaehlt {
+    border-color: #0a74ff;
+    box-shadow: 0 0 0 1px #0a74ff;
+}
+
+.erf-eintrag img,
+.erf-platzhalter {
+    width: 80px;
+    height: 80px;
+    object-fit: cover;
+    border-radius: 3px;
+    flex-shrink: 0;
+    background: var(--pico-card-sectioning-background-color);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.erf-nr {
+    position: absolute;
+    top: 0.2rem;
+    left: 0.2rem;
+    background: rgba(0, 0, 0, 0.65);
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 700;
+    border-radius: 999px;
+    min-width: 1.3rem;
+    text-align: center;
+    padding: 0 0.3rem;
+}
+
+.erf-eintrag-info {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+}
+
+.erf-eintrag-info button {
+    margin: 0;
+    width: auto;
+    font-size: 0.75rem;
+    padding: 0.1rem 0.45rem;
+}
+
+.erf-skill {
+    margin-top: 1rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--pico-table-border-color);
+}

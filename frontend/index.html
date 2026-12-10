@@ -24,6 +24,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="js/pages/stolpersteine.js"></script>
 <script src="js/pages/verlegeorte.js"></script>
+<script src="js/pages/erfassung.js"></script>
 <script src="js/pages/import.js"></script>
 <script src="js/pages/adressen.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/diff@5/dist/diff.min.js"></script>
@@ -1932,6 +1933,8 @@
                                                                         @click="fotoDrehen(foto, 90)" title="90° nach rechts drehen" aria-label="Nach rechts drehen">⟳</button>
                                                             </span>
                                                         </template>
+                                                        <button type="button" class="outline" :disabled="!!fotoBusy[foto.id]"
+                                                                @click="steineExtrahieren(foto)" title="Steine aus diesem Foto ausschneiden">✂ Steine</button>
                                                         <label role="button" class="outline" :title="foto.foto_pfad ? 'Lokale Datei ersetzen' : 'Lokale Datei hinzufügen'">
                                                             <span x-text="foto.foto_pfad ? '↻ Datei' : '+ Datei'"></span>
                                                             <input type="file" accept="image/jpeg,image/png,image/webp,image/tiff" hidden
@@ -2410,6 +2413,114 @@
                 </template>
 
                 <!-- Suche (Platzhalter) -->
+                <template x-if="router.is('erfassung')">
+                    <div x-data="erfassungPage" x-init="init()">
+
+                        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
+                            <div>
+                                <h2 style="margin:0;">Steine extrahieren</h2>
+                                <p style="margin:0; color:var(--pico-muted-color); font-size:0.9rem;" x-text="adresse"></p>
+                            </div>
+                            <button type="button" class="outline" @click="zurueck()" style="margin:0;">← Zurück zum Verlegeort</button>
+                        </div>
+
+                        <div x-show="laden" aria-busy="true" style="height:3rem;"></div>
+                        <template x-if="fehler">
+                            <p style="color:var(--pico-del-color);" x-text="fehler"></p>
+                        </template>
+
+                        <!-- Nur Commons: erst Arbeitskopie holen -->
+                        <template x-if="!laden && foto && !foto.foto_pfad">
+                            <article>
+                                <p style="margin-top:0;">Dieses Foto liegt nur auf Wikimedia Commons. Für die Extraktion wird eine lokale Arbeitskopie benötigt.</p>
+                                <button type="button" @click="arbeitskopieLaden()" :aria-busy="bildLaden" :disabled="bildLaden">Arbeitskopie von Commons laden</button>
+                            </article>
+                        </template>
+
+                        <template x-if="!laden && foto && foto.foto_pfad">
+                            <div class="erf-layout">
+                                <!-- Editor -->
+                                <div class="erf-editor">
+                                    <div class="erf-werkzeuge">
+                                        <button type="button" class="outline" @click="automatischErkennen()"
+                                                :aria-busy="erkennung_laeuft" :disabled="erkennung_laeuft || bildLaden">
+                                            Steine automatisch erkennen
+                                        </button>
+                                        <button type="button" class="outline" x-show="rahmen.length > 0" @click="alleLoeschen()">Alle Rahmen entfernen</button>
+                                        <span style="flex:1;"></span>
+                                        <button type="button" @click="speichern()" :aria-busy="speichern_laeuft"
+                                                :disabled="speichern_laeuft || bildLaden || !ungespeichert">
+                                            Speichern
+                                        </button>
+                                    </div>
+                                    <p class="erf-hilfe">
+                                        Auf freier Fläche einen Rahmen aufziehen · Ecken und Kanten ziehen (mit Lupe) ·
+                                        Rahmen verschieben durch Ziehen im Inneren · <kbd>Entf</kbd> löscht den gewählten Rahmen ·
+                                        Der Rahmen ist genau der Ausschnitt – etwas Rand um den Stein mitnehmen.
+                                    </p>
+                                    <template x-if="erkennungInfo">
+                                        <p class="erf-hilfe" style="font-weight:600;" x-text="erkennungInfo"></p>
+                                    </template>
+                                    <div class="erf-leinwand-rahmen" :aria-busy="bildLaden">
+                                        <canvas x-ref="leinwand" class="erf-leinwand"
+                                                @pointerdown="zeigerRunter($event)"
+                                                @pointermove="zeigerBewegen($event)"
+                                                @pointerup="zeigerHoch()"
+                                                @pointercancel="zeigerHoch()"></canvas>
+                                    </div>
+                                </div>
+
+                                <!-- Zuschnitte -->
+                                <aside class="erf-seite">
+                                    <h6 style="margin-bottom:0.5rem;">
+                                        Zuschnitte <span x-text="'(' + rahmen.length + ')'" style="color:var(--pico-muted-color); font-weight:normal;"></span>
+                                        <span x-show="ungespeichert" style="color:#c0392b; font-weight:normal; font-size:0.8rem;">· nicht gespeichert</span>
+                                    </h6>
+                                    <template x-if="rahmen.length === 0">
+                                        <p style="font-size:0.85rem; color:var(--pico-muted-color);">Noch keine Rahmen gesetzt.</p>
+                                    </template>
+                                    <div class="erf-liste">
+                                        <template x-for="r in sortiert" :key="r.key">
+                                            <div class="erf-eintrag" :class="{ 'erf-gewaehlt': r.key === auswahl }" @click="waehlen(r.key)">
+                                                <span class="erf-nr" x-text="nummer(r.key)"></span>
+                                                <template x-if="r.vorschau">
+                                                    <img :src="r.vorschau" alt="Zuschnitt" style="object-fit:contain;">
+                                                </template>
+                                                <template x-if="!r.vorschau">
+                                                    <div class="erf-platzhalter">…</div>
+                                                </template>
+                                                <div class="erf-eintrag-info">
+                                                    <span x-show="r.stein" x-text="'→ ' + r.stein" style="font-size:0.75rem;"></span>
+                                                    <span x-show="r.geaendert" style="font-size:0.7rem; color:#c0392b;">geändert</span>
+                                                    <div style="display:flex; gap:0.25rem; margin-top:auto;">
+                                                        <button type="button" class="outline" @click.stop="randAendern(r.key, -0.03)" title="Rand verkleinern">Rand −</button>
+                                                        <button type="button" class="outline" @click.stop="randAendern(r.key, 0.03)" title="Rand vergrößern">Rand +</button>
+                                                        <button type="button" class="outline" @click.stop="rahmenLoeschen(r.key)" title="Rahmen entfernen">✕</button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </template>
+                                    </div>
+
+                                    <div class="erf-skill">
+                                        <h6 style="margin:0 0 0.3rem;">Inschriften erkennen</h6>
+                                        <p style="font-size:0.8rem; margin:0 0 0.5rem; color:var(--pico-muted-color);">
+                                            ZIP mit den gespeicherten Einzelbildern und den vorhandenen Steinen des Verlegeorts
+                                            herunterladen und in Claude Code mit dem Skill <code>stolperstein-inschrift</code> auswerten.
+                                        </p>
+                                        <button type="button" class="outline" @click="zipHerunterladen()" :aria-busy="zipLaden"
+                                                :disabled="zipLaden || ungespeichert || rahmen.length === 0"
+                                                :title="ungespeichert ? 'Bitte zuerst speichern' : ''"
+                                                style="width:100%; margin:0;">ZIP für den Skill herunterladen</button>
+                                        <p x-show="bestand.length > 0" style="font-size:0.75rem; margin:0.4rem 0 0; color:var(--pico-muted-color);"
+                                           x-text="bestand.length + ' vorhandene Steine am Verlegeort werden für den Abgleich mitgeliefert.'"></p>
+                                    </div>
+                                </aside>
+                            </div>
+                        </template>
+                    </div>
+                </template>
+
                 <template x-if="router.is('suche')">
                     <div>
                         <div class="page-placeholder">

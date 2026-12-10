@@ -86,6 +86,13 @@ $router->add('POST',   '/verlegeort-fotos/{id}/commons-import','Stolpersteine\Ap
 $router->add('GET',    '/verlegeort-fotos/{id}/vergleich',     'Stolpersteine\Api\VerlegeortFotoHandler', 'vergleich');
 $router->add('POST',   '/verlegeort-fotos/{id}/drehen',        'Stolpersteine\Api\VerlegeortFotoHandler', 'drehen');
 
+// Stein-Extraktion aus einem Verlegeort-Foto
+$router->add('GET',    '/verlegeort-fotos/{id}/erfassung',      'Stolpersteine\Api\ZuschnittHandler', 'erfassung');
+$router->add('GET',    '/verlegeort-fotos/{id}/bild',           'Stolpersteine\Api\ZuschnittHandler', 'bild');
+$router->add('POST',   '/verlegeort-fotos/{id}/arbeitskopie',   'Stolpersteine\Api\ZuschnittHandler', 'arbeitskopie');
+$router->add('POST',   '/verlegeort-fotos/{id}/zuschnitte',     'Stolpersteine\Api\ZuschnittHandler', 'speichern');
+$router->add('GET',    '/verlegeort-fotos/{id}/zuschnitte.zip', 'Stolpersteine\Api\ZuschnittHandler', 'zip');
+
 // Stolpersteine
 $router->add('GET',    '/stolpersteine',                          'Stolpersteine\Api\StolpersteineHandler', 'index');
 $router->add('POST',   '/stolpersteine',                          'Stolpersteine\Api\StolpersteineHandler', 'create');

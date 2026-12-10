@@ -553,6 +553,13 @@ document.addEventListener('alpine:init', () => {
             if (foto.wikimedia_commons) this.fotoVergleichen(foto);
         },
 
+        // Zuschnitt-Editor für genau dieses Foto öffnen
+        steineExtrahieren(foto) {
+            this.closeModal();
+            if (this.modalOpen) return;   // Schließen wurde verhindert (ungespeicherte Adresse)
+            location.hash = 'erfassung/' + foto.id;
+        },
+
         async fotoDrehen(foto, grad) {
             const neu = await this._fotoAktion(foto, () => api.post('/verlegeort-fotos/' + foto.id + '/drehen', { grad }));
             if (neu && foto.wikimedia_commons && this.fotoVergleich[foto.id]) this.fotoVergleichen(neu);
