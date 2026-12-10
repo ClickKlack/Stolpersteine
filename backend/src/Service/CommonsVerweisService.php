@@ -19,6 +19,8 @@ class CommonsVerweisService
 {
     private CommonsUploadService $commons;
     private string $uploadDir;
+    /** true: nichts speichern, nur sagen, was auf welcher Seite einzutragen ist (Server gesperrt) */
+    private bool $nurPlanen = false;
 
     public function __construct(CommonsUploadService $commons)
     {
@@ -37,12 +39,17 @@ class CommonsVerweisService
 
     /**
      * Verweise für ein Verlegeort-Foto in beide Richtungen ergänzen.
-     * @return array{geaendert: string[], unveraendert: string[], hinweise: string[]}
+     * Ist der Server bei Commons gesperrt (bekannt oder beim ersten Speichern erkannt), wird nichts
+     * gespeichert: 'manuell' sagt dann je Seite, welche Zeile von Hand einzutragen ist.
+     * @return array{geaendert: string[], unveraendert: string[], hinweise: string[],
+     *               manuell: array<array{datei: string, bearbeiten: string, zeile: string}>, gesperrt: ?string}
      */
-    public function synchronisieren(int $fotoId): array
+    public function synchronisieren(int $fotoId, bool $nurPlanen = false): array
     {
+        $this->nurPlanen = $nurPlanen;
         $paare = $this->paareWo('z.verlegeort_foto_id = ?', [$fotoId]);
-        $ergebnis = ['geaendert' => [], 'unveraendert' => [], 'hinweise' => []];
+        $ergebnis = ['geaendert' => [], 'unveraendert' => [], 'hinweise' => [], 'manuell' => [],
+                     'gesperrt' => $nurPlanen && ($s = CommonsUploadService::bekannteSperre()) ? CommonsUploadService::sperreMeldung($s) : null];
         if ($paare === []) {
             return $ergebnis;
         }
@@ -113,8 +120,25 @@ class CommonsVerweisService
             }
             return;
         }
-        $this->commons->bearbeiten($titel, $neu, $grund . ' (Stolpersteine-App)', $seite);
-        $ergebnis['geaendert'][] = $datei;
+        if (!$this->nurPlanen) {
+            try {
+                $this->commons->bearbeiten($titel, $neu, $grund . ' (Stolpersteine-App)', $seite);
+                $ergebnis['geaendert'][] = $datei;
+                return;
+            } catch (CommonsSperreException $e) {
+                // Ab hier nur noch planen – Bearbeitungen von diesem Server gehen nicht
+                $this->nurPlanen = true;
+                $ergebnis['gesperrt'] = $e->getMessage();
+            }
+        }
+        // Zeile "|other versions=…" aus dem neuen Text – die trägt man von Hand ein
+        preg_match('/^\s*\|\s*other[ _]versions\s*=.*$/mi', $neu, $m);
+        $basis = preg_replace('#/w/api\.php$#', '', $this->commons->apiUrl());
+        $ergebnis['manuell'][] = [
+            'datei'      => $datei,
+            'bearbeiten' => $basis . '/w/index.php?title=' . rawurlencode(str_replace(' ', '_', $titel)) . '&action=edit',
+            'zeile'      => trim($m[0] ?? ''),
+        ];
     }
 
     /** Paare (Gesamtbild, Einzelbild), beide eigene Fotos auf Commons, Einzelbild = gespeicherter Zuschnitt */

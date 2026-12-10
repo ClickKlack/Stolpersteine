@@ -18,7 +18,7 @@ document.addEventListener('alpine:init', () => {
         daten: null,
         suche: '',
         uebernehmenLaeuft: null,   // Dateiname, der gerade übernommen wird
-        upload: null,              // { laden, v (Vorschau), dateiname, text, kommentar, laeuft, fehler, warnungen }
+        upload: null,              // { laden, v (Vorschau), dateiname, text, kommentar, laeuft, fehler, warnungen, gesperrt, pruefen }
         _nachUebernahme: null,
 
         oeffnen(typ, id, { titel = '', nachUebernahme = null } = {}) {
@@ -91,11 +91,13 @@ document.addEventListener('alpine:init', () => {
         },
 
         async uploadVorbereiten() {
-            this.upload = { laden: true, v: null, dateiname: '', text: '', kommentar: '', laeuft: false, fehler: null, warnungen: null };
+            this.upload = { laden: true, v: null, dateiname: '', text: '', kommentar: '', laeuft: false, fehler: null, warnungen: null,
+                            gesperrt: null, pruefen: false };
             try {
                 const v = await api.get('/commons-upload/' + this.ziel.typ + '/' + this.ziel.id);
                 Object.assign(this.upload, {
                     v, dateiname: v.dateiname.replace(/\.[^.]+$/, ''), text: v.text, kommentar: v.kommentar,
+                    gesperrt: v.gesperrt ?? null,
                 });
             } catch (e) {
                 this.upload.fehler = e.message || 'Vorschau fehlgeschlagen.';
@@ -129,10 +131,74 @@ document.addEventListener('alpine:init', () => {
                 if (this._nachUebernahme) this._nachUebernahme({ wikimedia_commons: erg.wikimedia_commons });
                 await this.laden_();
             } catch (e) {
-                u.fehler = e.message || 'Upload fehlgeschlagen.';
-                u.warnungen = e.details?.warnungen ?? null;
+                if (e.details?.gesperrt) {
+                    // Server bei Commons gesperrt → Browser-Upload anbieten statt Fehlertext
+                    u.gesperrt = e.details.gesperrt;
+                    u.fehler = null;
+                } else {
+                    u.fehler = e.message || 'Upload fehlgeschlagen.';
+                    u.warnungen = e.details?.warnungen ?? null;
+                }
             } finally {
                 if (this.upload) this.upload.laeuft = false;
+            }
+        },
+
+        // ----- Upload im Browser (wenn der Server bei Commons gesperrt ist) -------------
+        get uploadName() {
+            const u = this.upload;
+            return u?.v ? u.dateiname.trim() + '.' + u.v.endung : '';
+        },
+
+        /** Commons-Upload-Seite mit vorausgefülltem Dateinamen und Beschreibungstext */
+        get browserUploadUrl() {
+            const u = this.upload;
+            if (!u?.v) return '#';
+            return u.v.wiki + '/wiki/Special:Upload?uploadformstyle=basic&uselang=de'
+                + '&wpDestFile=' + encodeURIComponent(this.uploadName)
+                + '&wpUploadDescription=' + encodeURIComponent(u.text);
+        },
+
+        /** Nach dem Browser-Upload: Datei per Prüfsumme finden, verknüpfen, Verweise anbieten */
+        async manuellVerknuepfen() {
+            const u = this.upload;
+            if (!u || u.pruefen) return;
+            u.pruefen = true;
+            u.fehler = null;
+            try {
+                await this.laden_();
+                const treffer = this.daten?.exakt?.[0];
+                if (!treffer) {
+                    if (this.upload) this.upload.fehler = 'Auf Commons gibt es noch keine Datei mit genau diesem Inhalt. '
+                        + 'Wurde der Upload abgeschlossen und die heruntergeladene Datei unverändert gewählt? Commons braucht manchmal ein paar Sekunden – dann nochmal prüfen.';
+                    return;
+                }
+                const neu = await api.post('/commons-abgleich/' + this.ziel.typ + '/' + this.ziel.id, { datei: treffer.datei });
+                Alpine.store('notify').success('Verknüpft: ' + treffer.titel);
+                if (this._nachUebernahme) this._nachUebernahme(neu);
+                this.upload = null;
+                // Verweise Gesamtbild ↔ Einzelbilder: werden bei Sperre als Anleitung geliefert
+                try {
+                    this.verweisErgebnis = await api.post('/commons-verweise/' + this.ziel.id,
+                        this.ziel.typ === 'stein' ? { ziel: 'stein' } : {});
+                } catch (e) {
+                    this.fehler = 'Verknüpft, aber Verweise nicht geprüft: ' + (e.message || 'Fehler');
+                }
+                await this.laden_();
+            } catch (e) {
+                if (this.upload) this.upload.fehler = e.message || 'Verknüpfen fehlgeschlagen.';
+                else this.fehler = e.message || 'Verknüpfen fehlgeschlagen.';
+            } finally {
+                if (this.upload) this.upload.pruefen = false;
+            }
+        },
+
+        async kopieren(text) {
+            try {
+                await navigator.clipboard.writeText(text);
+                Alpine.store('notify').success('In die Zwischenablage kopiert.');
+            } catch {
+                window.prompt('Bitte kopieren (Cmd+C):', text);
             }
         },
 
@@ -157,12 +223,15 @@ document.addEventListener('alpine:init', () => {
         },
 
         async verweiseAbgleichen() {
-            if (!window.confirm('Auf Commons die Seiten des Gesamtbilds und der Einzelbilder gegenseitig verlinken („other versions“)?')) return;
+            if (!window.confirm('Auf Commons die Seiten des Gesamtbilds und der Einzelbilder gegenseitig verlinken („other versions“)?\n\n'
+                + 'Ist der Server bei Commons gesperrt, zeigt die App stattdessen, was auf welcher Seite einzutragen ist.')) return;
             this.verweiseLaufen = true;
             this.fehler = null;
             try {
                 this.verweisErgebnis = await api.post('/commons-verweise/' + this.ziel.id, {});
-                Alpine.store('notify').success('Verweise abgeglichen' + this._verweisText(this.verweisErgebnis));
+                if (!this.verweisErgebnis.manuell?.length) {
+                    Alpine.store('notify').success('Verweise abgeglichen' + this._verweisText(this.verweisErgebnis));
+                }
             } catch (e) {
                 this.fehler = e.message || 'Verweise konnten nicht gesetzt werden.';
             } finally {

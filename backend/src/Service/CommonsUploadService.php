@@ -24,6 +24,9 @@ class CommonsUploadService
 {
     public const STANDARD_API = 'https://commons.wikimedia.org/w/api.php';
 
+    /** Zuletzt erkannte IP-Sperre des Servers (damit die App gleich den Browser-Weg anbietet) */
+    private const SPERR_DATEI = __DIR__ . '/../../../storage/commons-sperre.json';
+
     private array $cfg;
     private string $api;
     private string $cookieDatei;
@@ -161,6 +164,7 @@ class CommonsUploadService
         $d = $this->anfrage($felder, true, 300);
 
         if (isset($d['error'])) {
+            $this->sperrePruefen($d['error']);
             Logger::get()->error('Commons-Upload fehlgeschlagen', ['datei' => $dateiname, 'fehler' => $d['error']]);
             if (($d['error']['code'] ?? '') === 'permissiondenied') {
                 throw new FotoException($this->rechteHinweis(), 403);
@@ -168,6 +172,7 @@ class CommonsUploadService
             throw new FotoException('Commons-Upload fehlgeschlagen: ' . ($d['error']['info'] ?? $d['error']['code'] ?? 'unbekannt'), 502);
         }
         $u = $d['upload'] ?? [];
+        self::sperreVergessen();
         return [
             'ergebnis'  => $u['result'] ?? 'Unbekannt',
             'dateiname' => $u['filename'] ?? null,
@@ -210,12 +215,104 @@ class CommonsUploadService
             'token'          => $csrf,
         ], true);
         if (isset($d['error']) || ($d['edit']['result'] ?? '') !== 'Success') {
+            if (isset($d['error'])) {
+                $this->sperrePruefen($d['error']);
+            }
             Logger::get()->error('Commons-Bearbeitung fehlgeschlagen', ['seite' => $titel, 'antwort' => $d['error'] ?? $d['edit'] ?? $d]);
             if (($d['error']['code'] ?? '') === 'permissiondenied') {
                 throw new FotoException($this->rechteHinweis(), 403);
             }
             throw new FotoException('Commons-Seite „' . $titel . '“ konnte nicht gespeichert werden: ' . ($d['error']['info'] ?? 'unbekannt'), 502);
         }
+    }
+
+    /**
+     * Gemerkte Sperre, solange sie gilt (Ablauf unbekannt: 7 Tage ab Erkennung), sonst null.
+     * @return array{ip: ?string, bereich: ?string, bis: ?string, bis_datum: ?string, global: bool, grund: ?string, erkannt: string}|null
+     */
+    public static function bekannteSperre(): ?array
+    {
+        if (!is_file(self::SPERR_DATEI)) {
+            return null;
+        }
+        $s = json_decode((string) file_get_contents(self::SPERR_DATEI), true);
+        if (!is_array($s)) {
+            return null;
+        }
+        $grenze = $s['bis_datum'] ?? date('Y-m-d', strtotime(($s['erkannt'] ?? 'now') . ' +7 days'));
+        return $grenze >= date('Y-m-d') ? $s : null;
+    }
+
+    /** Gemerkte Sperre vergessen (z. B. nach erfolgreichem Schreibzugriff) */
+    public static function sperreVergessen(): void
+    {
+        if (is_file(self::SPERR_DATEI)) {
+            @unlink(self::SPERR_DATEI);
+            Logger::get()->info('Commons: gemerkte IP-Sperre entfernt (Schreibzugriff klappt wieder)');
+        }
+    }
+
+    /** Verständliche Meldung zu einer Sperre (für Exceptions und die Upload-Vorschau) */
+    public static function sperreMeldung(array $s): string
+    {
+        $wo = $s['ip'] ? ' (IP ' . $s['ip'] . ($s['bereich'] ? ', gesperrter Bereich ' . $s['bereich'] : '') . ')' : '';
+        $bis = $s['bis'] ? ' bis ' . $s['bis'] : '';
+        return 'Commons nimmt von diesem Server keine Uploads und Bearbeitungen an: Die Adresse des Hosters' . $wo
+             . ' ist bei Wikimedia ' . ($s['global'] ? 'in allen Wikis ' : '') . 'gesperrt' . $bis
+             . ($s['grund'] ? ' („' . $s['grund'] . '“)' : '') . '. Das betrifft nicht dein Konto. '
+             . 'Lade das Foto stattdessen über deinen Browser hoch – die App bereitet alles vor.';
+    }
+
+    /** Wirft CommonsSperreException, wenn der API-Fehler eine IP-/Kontosperre ist */
+    private function sperrePruefen(array $fehler): void
+    {
+        $s = self::sperreAuswerten($fehler);
+        if ($s === null) {
+            return;
+        }
+        @file_put_contents(self::SPERR_DATEI, json_encode($s, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+        Logger::get()->warning('Commons: Server-IP gesperrt', $s);
+        throw new CommonsSperreException(self::sperreMeldung($s), $s);
+    }
+
+    /** API-Fehler → Sperr-Angaben (IP, Bereich, Ablauf, Grund) oder null, wenn es keine Sperre ist */
+    public static function sperreAuswerten(array $fehler): ?array
+    {
+        $code = (string) ($fehler['code'] ?? '');
+        $info = (string) ($fehler['info'] ?? '');
+        if (!preg_match('/block/i', $code) && !preg_match('/Global[ _]blocks|IP-Adresse.{0,80}gesperrt|IP address.{0,80}blocked/is', $info)) {
+            return null;
+        }
+        // Wikitext der Meldung in lesbaren Text wandeln
+        $text = preg_replace(['/\[\[[^\]|]*\|([^\]]*)\]\]/', '/\[\[([^\]]*)\]\]/', "/'''?/"], ['$1', '$1', ''], $info) ?? $info;
+
+        preg_match('/(?:IP-Adresse ist|IP address is)\s+([0-9a-f.:]+[0-9a-f])/i', $text, $ip);
+        preg_match('/(?:gesperrte Bereich ist|blocked range is)\s+([0-9a-f.:]+\/\d+)/i', $text, $bereich);
+        preg_match('/(?:Ablauf der Sperre|Expiration of block|Expiry of block)\s*:\s*([^*\n]+?)\s*(?:\*|$|Deine|Your)/i', $text, $bis);
+        preg_match('/(?:Begründung lautet|reason given is)\s*:?\s*(.+?)(?::\s*See|\s*\*|$)/i', $text, $grund);
+
+        return [
+            'ip'        => $ip[1] ?? null,
+            'bereich'   => $bereich[1] ?? null,
+            'bis'       => isset($bis[1]) ? trim(preg_replace('/^\d{1,2}:\d{2},?\s*/', '', $bis[1])) : null,
+            'bis_datum' => isset($bis[1]) ? self::datumLesen($bis[1]) : null,
+            'global'    => str_contains($code, 'global') || stripos($text, 'Wikimedia') !== false,
+            'grund'     => isset($grund[1]) ? trim($grund[1], " .") : null,
+            'code'      => $code,
+            'erkannt'   => date('Y-m-d H:i:s'),
+        ];
+    }
+
+    /** "13:19, 27. Mai 2030" / "13:19, 27 May 2030" → "2030-05-27" */
+    private static function datumLesen(string $text): ?string
+    {
+        $monate = ['jan' => 1, 'feb' => 2, 'mär' => 3, 'mar' => 3, 'apr' => 4, 'mai' => 5, 'may' => 5, 'jun' => 6,
+                   'jul' => 7, 'aug' => 8, 'sep' => 9, 'okt' => 10, 'oct' => 10, 'nov' => 11, 'dez' => 12, 'dec' => 12];
+        if (preg_match('/(\d{1,2})\.?\s+([[:alpha:]äÄ]{3})\w*\.?\s+(\d{4})/u', $text, $m)) {
+            $mon = $monate[mb_strtolower($m[2])] ?? null;
+            return $mon ? sprintf('%04d-%02d-%02d', $m[3], $mon, $m[1]) : null;
+        }
+        return null;
     }
 
     /** Verständliche Meldung, welche Rechte der angemeldeten Sitzung (Bot-Passwort) fehlen */

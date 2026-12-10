@@ -1379,3 +1379,13 @@ tr.tr-clickable:hover td {
 .ca-dateiname span { color: var(--pico-muted-color); font-size: 0.85rem; }
 .ca-kats { display: flex; flex-wrap: wrap; gap: 0.25rem; margin: 0 0 0.5rem; }
 .ca-wikitext { font-family: ui-monospace, Menlo, monospace; font-size: 0.75rem !important; line-height: 1.35; }
+
+/* Commons: Upload im Browser / Verweise von Hand (Server gesperrt) */
+.ca-browser-upload ol { margin: 0; padding-left: 1.3rem; }
+.ca-browser-upload li { margin-bottom: 0.6rem; }
+.ca-browser-upload li [role="button"] { margin: 0 0.5rem 0.25rem 0; padding: 0.3rem 0.8rem; font-size: 0.9rem; width: auto; }
+.ca-browser-upload li small { display: block; color: var(--pico-muted-color); }
+.ca-manuell-eintrag { margin: 0.4rem 0; }
+.ca-manuell-zeile { display: flex; gap: 0.5rem; align-items: flex-start; margin-top: 0.2rem; }
+.ca-manuell-zeile code { flex: 1; white-space: pre-wrap; word-break: break-all; font-size: 0.78rem; padding: 0.3rem 0.5rem; }
+.ca-manuell-zeile button { margin: 0; padding: 0.2rem 0.6rem; font-size: 0.8rem; width: auto; }

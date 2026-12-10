@@ -12,6 +12,7 @@ use Stolpersteine\Repository\VerlegeortFotoRepository;
 use Stolpersteine\Repository\VerlegeortRepository;
 use Stolpersteine\Service\CommonsBeschreibungService;
 use Stolpersteine\Service\CommonsService;
+use Stolpersteine\Service\CommonsSperreException;
 use Stolpersteine\Service\CommonsUploadService;
 use Stolpersteine\Service\CommonsVerweisService;
 use Stolpersteine\Service\FotoException;
@@ -190,12 +191,16 @@ class CommonsHandler extends BaseHandler
             Response::error($e->getMessage(), $e->getCode() ?: 502);
         }
         Logger::get()->debug('Commons-Upload-Vorschau', ['ziel' => $ziel['typ'] . '/' . $ziel['id'], 'datei' => $vorschlag['dateiname'], 'sperre' => $sperre]);
+        $ipSperre = CommonsUploadService::bekannteSperre();
         Response::success($vorschlag + [
             'sperre'      => $sperre,
             'eingerichtet'=> CommonsUploadService::eingerichtet(),
             'konto'       => CommonsUploadService::benutzer(),
             'api'         => $upload->apiUrl(),
+            'wiki'        => preg_replace('#/w/api\.php$#', '', $upload->apiUrl()),
             'endung'      => CommonsBeschreibungService::endung($ziel['foto_pfad']),
+            // Server bei Commons gesperrt → Upload im Browser anbieten
+            'gesperrt'    => $ipSperre ? $ipSperre + ['meldung' => CommonsUploadService::sperreMeldung($ipSperre)] : null,
         ]);
     }
 
@@ -240,6 +245,9 @@ class CommonsHandler extends BaseHandler
                 Response::error('Commons hat den Upload nicht ausgeführt.', 409, ['warnungen' => $this->warnungenErklaeren(['exists' => $dateiname]), 'offen' => ['exists']]);
             }
             $erg = $upload->hochladen($pfad, $dateiname, $text, $kommentar . ' (Stolpersteine-App)', $ignorieren !== []);
+        } catch (CommonsSperreException $e) {
+            Logger::get()->warning('Commons-Upload: Server gesperrt, Browser-Upload nötig', ['ziel' => $ziel['typ'] . '/' . $ziel['id'], 'datei' => $dateiname]);
+            Response::error($e->getMessage(), 403, ['gesperrt' => $e->sperre + ['meldung' => $e->getMessage()]]);
         } catch (FotoException $e) {
             Response::error($e->getMessage(), $e->getCode() ?: 502);
         }
@@ -291,23 +299,41 @@ class CommonsHandler extends BaseHandler
         ]);
     }
 
-    // POST /commons-verweise/{id}  – Verweise Gesamtbild (Verlegeort-Foto) ↔ Einzelbilder auf Commons abgleichen
+    // POST /commons-verweise/{id}  { ziel?: 'stein' }
+    // Verweise Gesamtbild (Verlegeort-Foto) ↔ Einzelbilder auf Commons abgleichen. Mit ziel 'stein' ist {id}
+    // ein Stein; dann wird das Gesamtbild genommen, aus dem sein Foto zugeschnitten ist.
+    // Ist der Server bei Commons gesperrt, wird nichts gespeichert: 'manuell' listet, was von Hand einzutragen ist.
     public function verweise(array $params): void
     {
-        $user   = Auth::requireAdmin();
-        $fotoId = $this->intParam($params, 'id');
-        if ((new VerlegeortFotoRepository())->findById($fotoId) === null) {
-            Response::error('Foto nicht gefunden.', 404);
-        }
-        if (!CommonsUploadService::eingerichtet()) {
+        $user = Auth::requireAdmin();
+        $id   = $this->intParam($params, 'id');
+        $body = $this->jsonBody();
+        $gesperrt = CommonsUploadService::bekannteSperre() !== null;
+        if (!$gesperrt && !CommonsUploadService::eingerichtet()) {
             Response::error('Commons-Upload ist nicht eingerichtet (Abschnitt commons in der Konfiguration).', 503);
         }
         try {
-            $erg = (new CommonsVerweisService(new CommonsUploadService()))->synchronisieren($fotoId);
+            $vs = new CommonsVerweisService(new CommonsUploadService());
+            if (($body['ziel'] ?? '') === 'stein') {
+                $fotoId = $vs->fotoZuStein($id);
+                if ($fotoId === null) {
+                    Response::success(['geaendert' => [], 'unveraendert' => [], 'manuell' => [], 'gesperrt' => null,
+                        'hinweise' => ['Kein eigenes Gesamtbild auf Commons, aus dem dieses Foto zugeschnitten ist – keine Verweise nötig.']]);
+                }
+            } else {
+                $fotoId = $id;
+                if ((new VerlegeortFotoRepository())->findById($fotoId) === null) {
+                    Response::error('Foto nicht gefunden.', 404);
+                }
+            }
+            $erg = $vs->synchronisieren($fotoId, $gesperrt);
         } catch (FotoException $e) {
             Response::error($e->getMessage(), $e->getCode() ?: 502);
         }
-        Logger::get()->info('Commons-Verweise manuell abgeglichen', ['foto_id' => $fotoId, 'von' => $user['benutzername']] + $erg);
+        Logger::get()->info('Commons-Verweise abgeglichen (manuell ausgelöst)', [
+            'foto_id' => $fotoId, 'ziel' => $body['ziel'] ?? 'verlegeort-foto', 'von' => $user['benutzername'],
+            'geaendert' => $erg['geaendert'], 'manuell' => count($erg['manuell']),
+        ]);
         Response::success($erg);
     }
 

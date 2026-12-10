@@ -4954,7 +4954,23 @@
                         <template x-for="h in $store.commonsAbgleich.verweisErgebnis.hinweise" :key="h">
                             <p style="margin:0.3rem 0 0; color:#a04000;" x-text="h"></p>
                         </template>
-                        <template x-if="!$store.commonsAbgleich.verweisErgebnis.geaendert.length && !$store.commonsAbgleich.verweisErgebnis.unveraendert.length && !$store.commonsAbgleich.verweisErgebnis.hinweise.length">
+                        <!-- Server gesperrt: Verweise von Hand eintragen -->
+                        <template x-if="$store.commonsAbgleich.verweisErgebnis.manuell?.length">
+                            <div class="ca-manuell-verweise">
+                                <p style="margin:0.4rem 0 0.3rem;"><strong>Verweise bitte von Hand eintragen</strong> – die App darf von diesem Server aus nichts auf Commons speichern.
+                                    Auf jeder Seite die Zeile mit <code>|other versions=</code> durch die angezeigte ersetzen (oder sie unter <code>|author=</code> einfügen, falls es sie noch nicht gibt).</p>
+                                <template x-for="m in $store.commonsAbgleich.verweisErgebnis.manuell" :key="m.datei">
+                                    <div class="ca-manuell-eintrag">
+                                        <a :href="m.bearbeiten" target="_blank" rel="noopener" x-text="m.datei.replace(/_/g, ' ') + ' bearbeiten ↗'"></a>
+                                        <div class="ca-manuell-zeile">
+                                            <code x-text="m.zeile"></code>
+                                            <button type="button" class="outline" @click="$store.commonsAbgleich.kopieren(m.zeile)">Kopieren</button>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
+                        <template x-if="!$store.commonsAbgleich.verweisErgebnis.geaendert.length && !$store.commonsAbgleich.verweisErgebnis.unveraendert.length && !$store.commonsAbgleich.verweisErgebnis.hinweise.length && !$store.commonsAbgleich.verweisErgebnis.manuell?.length">
                             <p style="margin:0.3rem 0 0;">Keine Einzelbilder dieses Fotos auf Commons gefunden.</p>
                         </template>
                     </div>
@@ -5008,6 +5024,31 @@
                                         <label>Bearbeitungskommentar
                                             <input type="text" x-model="$store.commonsAbgleich.upload.kommentar">
                                         </label>
+                                        <!-- Server bei Commons gesperrt: Upload über den Browser -->
+                                        <template x-if="$store.commonsAbgleich.upload.gesperrt">
+                                            <div class="ca-status ca-status-warnung ca-browser-upload">
+                                                <p style="margin:0 0 0.5rem;" x-text="$store.commonsAbgleich.upload.gesperrt.meldung"></p>
+                                                <ol>
+                                                    <li>
+                                                        <a :href="$store.commonsAbgleich.lokalUrl" :download="$store.commonsAbgleich.uploadName"
+                                                           role="button" class="outline">Foto herunterladen</a>
+                                                    </li>
+                                                    <li>
+                                                        <a :href="$store.commonsAbgleich.browserUploadUrl" target="_blank" rel="noopener"
+                                                           role="button" class="outline">Upload-Seite auf Commons öffnen ↗</a>
+                                                        <small>Dateiname und Beschreibung (oben) sind dort schon eingetragen. Nur noch die heruntergeladene Datei auswählen,
+                                                            bei „Lizenz“ nichts wählen (steht im Text) und „Datei hochladen“ klicken.
+                                                            Falls die Beschreibung leer ist: <a href="#" @click.prevent="$store.commonsAbgleich.kopieren($store.commonsAbgleich.upload.text)">Text kopieren</a>.</small>
+                                                    </li>
+                                                    <li>
+                                                        <button type="button" @click="$store.commonsAbgleich.manuellVerknuepfen()"
+                                                                :aria-busy="$store.commonsAbgleich.upload.pruefen" :disabled="$store.commonsAbgleich.upload.pruefen"
+                                                                style="margin:0; width:auto;">Hochgeladen – prüfen und verknüpfen</button>
+                                                        <small>Findet die Datei per Prüfsumme auf Commons, verknüpft sie und zeigt, welche Verweise noch einzutragen sind.</small>
+                                                    </li>
+                                                </ol>
+                                            </div>
+                                        </template>
                                         <template x-if="$store.commonsAbgleich.upload.fehler">
                                             <div class="ca-status ca-status-fehler">
                                                 <span x-text="$store.commonsAbgleich.upload.fehler"></span>
@@ -5026,9 +5067,12 @@
                                             <button type="button" class="outline" x-show="$store.commonsAbgleich.warnungenIgnorierbar"
                                                     @click="$store.commonsAbgleich.trotzdemHochladen()" style="margin:0; width:auto;">Trotzdem hochladen</button>
                                             <button type="button" @click="$store.commonsAbgleich.hochladen()"
+                                                    :class="$store.commonsAbgleich.upload.gesperrt ? 'outline' : ''"
+                                                    :title="$store.commonsAbgleich.upload.gesperrt ? 'Direkt vom Server versuchen – klappt erst wieder, wenn die Sperre aufgehoben ist' : ''"
                                                     :aria-busy="$store.commonsAbgleich.upload.laeuft"
                                                     :disabled="$store.commonsAbgleich.upload.laeuft || !!$store.commonsAbgleich.upload.v.sperre || !$store.commonsAbgleich.upload.v.eingerichtet || !$store.commonsAbgleich.upload.dateiname.trim()"
-                                                    style="margin:0; width:auto;">Hochladen</button>
+                                                    style="margin:0; width:auto;"
+                                                    x-text="$store.commonsAbgleich.upload.gesperrt ? 'Trotzdem direkt versuchen' : 'Hochladen'"></button>
                                         </div>
                                     </div>
                                 </template>
