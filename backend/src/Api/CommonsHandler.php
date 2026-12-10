@@ -62,6 +62,12 @@ class CommonsHandler extends BaseHandler
 
             // 2. Exakt (SHA-1)
             $exakt = $sha1 !== null ? $this->commons->sha1Suche($sha1) : null;
+            if ($exakt !== null && $verknuepft) {
+                // Die verknüpfte Datei steht schon oben (mit "identisch") – nicht doppelt zeigen
+                $vName = CommonsService::vergleichsname($verknuepft['datei']);
+                $exakt = array_values(array_filter($exakt,
+                    fn($k) => CommonsService::vergleichsname($k['datei']) !== $vName));
+            }
 
             // 3. Inhaltlich
             $gesehen = [];
@@ -92,7 +98,8 @@ class CommonsHandler extends BaseHandler
             $k['identisch'] = $sha1 !== null && $k['sha1'] !== null ? $k['sha1'] === $sha1 : null;
             $k['aktuell']   = $name === $eigene;
             $k['verwendet'] = array_values(array_filter($verwendet[$name] ?? [],
-                fn($v) => !($v['typ'] === $ziel['typ'] && $v['id'] === $ziel['id'])));
+                // Das Ziel selbst ist keine "andere" Verwendung (Typ hier 'verlegeort-foto', dort 'verlegeort_foto')
+                fn($v) => !(str_replace('_', '-', $v['typ']) === $ziel['typ'] && (int) $v['id'] === (int) $ziel['id'])));
             return $k;
         };
 
