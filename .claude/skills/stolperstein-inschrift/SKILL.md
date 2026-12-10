@@ -20,7 +20,7 @@ Ergebnis ist `inschriften.json`. Der Nutzer importiert sie in der App unter „S
 
 ## Ablauf
 
-1. **Eingabe finden.** Bei einem ZIP: in ein neues, leeres Verzeichnis im Scratchpad entpacken (`unzip -q <zip> -d <ziel>`). Bei einem Ordner: direkt verwenden. Dann `manifest.json` lesen und `format` prüfen.
+1. **Eingabe finden.** Übergibt der Nutzer keine Datei, liegt sie im Projektordner `downloads/` (gitignored, Ablage für diesen Skill): dort das neueste `zuschnitte_foto*.zip` nehmen (`ls -t downloads/zuschnitte_foto*.zip | head -1`); gibt es mehrere neue, kurz nachfragen. Bei einem ZIP: in ein neues, leeres Verzeichnis im Scratchpad entpacken (`unzip -q <zip> -d <ziel>`). Bei einem Ordner: direkt verwenden. Dann `manifest.json` lesen und `format` prüfen.
 2. **Jedes Einzelbild ansehen** (Read-Tool auf `z<ID>.jpg`), in der Reihenfolge von `reihenfolge`. Bei mehr als etwa 12 Bildern in Blöcken arbeiten; das Ergebnis je Stein sofort notieren.
 3. **Inschrift zeilengetreu übertragen**, in natürlicher deutscher Groß- und Kleinschreibung (so steht sie in der Datenbank), **nicht** in Großbuchstaben wie eingraviert. Beispiel:
    ```
@@ -56,7 +56,7 @@ Ergebnis ist `inschriften.json`. Der Nutzer importiert sie in der App unter „S
    - Jede `stein_id` höchstens einmal vergeben.
 
    Die App prüft das noch einmal und entscheidet nicht allein. Der Nutzer bestätigt.
-7. **`inschriften.json` schreiben**, neben das ZIP bzw. in den übergebenen Ordner. Danach kurz berichten:
+7. **`inschriften.json` schreiben**, neben das ZIP bzw. in den übergebenen Ordner (bei ZIPs aus `downloads/` also nach `downloads/`). Danach kurz berichten:
    - wie viele Steine gelesen wurden, davon wie viele im Bestand und wie viele neu,
    - welche Stellen unsicher sind,
    - und den Hinweis, die Datei in der App zu importieren.

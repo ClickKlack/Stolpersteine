@@ -42,5 +42,8 @@ TODO.md
 bruno/environments/production.bru
 bruno/environments/staging.bru
 
+# ZIP-Exporte und Ergebnisse für den Skill stolperstein-inschrift
+downloads/
+
 # DB-Backups (personenbezogene Daten)
 backups/
