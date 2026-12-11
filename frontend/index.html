@@ -1042,18 +1042,20 @@
                                             </legend>
                                             <div class="raster-picker"
                                                  :style="'grid-template-columns: repeat(' + verlegeortGrid.n + ', 2rem);'">
-                                                <template x-for="zeile in Array.from({length: verlegeortGrid.m}, (_, i) => i + 1)" :key="'z' + zeile">
-                                                    <template x-for="spalte in Array.from({length: verlegeortGrid.n}, (_, i) => i + 1)" :key="'s' + spalte">
-                                                        <button type="button"
-                                                                class="raster-zelle"
-                                                                :class="{
-                                                                    'raster-ausgewaehlt': form.pos_x == spalte && form.pos_y == zeile,
-                                                                    'raster-belegt':      rasterPositionen.some(p => p.pos_x == spalte && p.pos_y == zeile)
-                                                                }"
-                                                                :title="rasterPositionen.find(p => p.pos_x == spalte && p.pos_y == zeile)?.name || (form.pos_x == spalte && form.pos_y == zeile ? 'Ausgewählt – klicken zum Aufheben' : 'Sp. ' + spalte + ' / Z. ' + zeile)"
-                                                                @click="rasterZelleWaehlen(spalte, zeile)">
-                                                        </button>
-                                                    </template>
+                                                <!-- Eine flache Schleife mit fester Zeile/Spalte: verschachtelte <template x-for>
+                                                     ohne Wrapper-Element bringen in Alpine die Zeilen durcheinander -->
+                                                <template x-for="z in Array.from({length: verlegeortGrid.n * verlegeortGrid.m}, (_, i) => ({ spalte: i % verlegeortGrid.n + 1, zeile: Math.floor(i / verlegeortGrid.n) + 1 }))"
+                                                          :key="z.spalte + '/' + z.zeile">
+                                                    <button type="button"
+                                                            class="raster-zelle"
+                                                            :style="'grid-column:' + z.spalte + '; grid-row:' + z.zeile"
+                                                            :class="{
+                                                                'raster-ausgewaehlt': form.pos_x == z.spalte && form.pos_y == z.zeile,
+                                                                'raster-belegt':      rasterPositionen.some(p => p.pos_x == z.spalte && p.pos_y == z.zeile)
+                                                            }"
+                                                            :title="rasterPositionen.find(p => p.pos_x == z.spalte && p.pos_y == z.zeile)?.name || (form.pos_x == z.spalte && form.pos_y == z.zeile ? 'Ausgewählt – klicken zum Aufheben' : 'Sp. ' + z.spalte + ' / Z. ' + z.zeile)"
+                                                            @click="rasterZelleWaehlen(z.spalte, z.zeile)">
+                                                    </button>
                                                 </template>
                                             </div>
                                             <p style="font-size:0.75rem; color:var(--pico-muted-color); margin:0.4rem 0 0;">
