@@ -32,5 +32,4 @@ INSERT IGNORE INTO konfiguration (schluessel, wert, beschreibung) VALUES
     ('startseite_ortfoto_id',         NULL, 'ID eines Verlegeort-Fotos als Bild der Startseite'),
     ('ueber_html',                    NULL, 'Seite „Über das Projekt“ (HTML)'),
     ('impressum_html',                NULL, 'Impressum (HTML)'),
-    ('datenschutz_html',              NULL, 'Datenschutzerklärung (HTML)'),
-    ('hinweis_email',                 NULL, 'E-Mail-Adresse für Benachrichtigung über neue Hinweise');
+    ('datenschutz_html',              NULL, 'Datenschutzerklärung (HTML)');

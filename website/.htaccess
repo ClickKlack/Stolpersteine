@@ -3,3 +3,26 @@ RewriteEngine On
 # HTTPS erzwingen
 RewriteCond %{HTTPS} off
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+
+# Templates nie ausliefern
+RewriteRule ^templates/ - [F,L]
+
+# API, Verwaltung, Uploads und vorhandene Dateien unverändert lassen
+RewriteRule ^(api|verwaltung|uploads|storage)(/|$) - [L]
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule ^ - [L]
+
+# Alle übrigen Pfade an die Website
+RewriteRule ^ index.php [QSA,L]
+
+# Statische Dateien lange im Browser-Cache halten
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType text/css "access plus 7 days"
+    ExpiresByType application/javascript "access plus 7 days"
+    ExpiresByType font/woff2 "access plus 1 year"
+    ExpiresByType image/svg+xml "access plus 7 days"
+</IfModule>
+<IfModule mod_mime.c>
+    AddType font/woff2 .woff2
+</IfModule>

@@ -1,0 +1,441 @@
+/* =============================================================================
+   Stolpersteine – öffentliche Website
+   Ruhig, gut lesbar, mobil zuerst. Messing nur als Akzent.
+   ========================================================================== */
+
+@font-face { font-family: 'Source Serif 4'; font-style: normal; font-weight: 400; font-display: swap;
+    src: url(../fonts/source-serif-4-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Source Serif 4'; font-style: italic; font-weight: 400; font-display: swap;
+    src: url(../fonts/source-serif-4-latin-400-italic.woff2) format('woff2'); }
+@font-face { font-family: 'Source Serif 4'; font-style: normal; font-weight: 600; font-display: swap;
+    src: url(../fonts/source-serif-4-latin-600-normal.woff2) format('woff2'); }
+
+:root {
+    --grund: #f7f5f0;
+    --flaeche: #ffffff;
+    --flaeche-2: #efebe3;
+    --text: #2b2b2b;
+    --text-leise: #5f5a52;           /* 6,4:1 auf --grund */
+    --linie: #d9d3c7;
+    --link: #6e4f1c;                 /* dunkles Messing, 7,2:1 */
+    --link-hover: #4d3610;
+    --messing: #a8834a;              /* nur Flächen/Linien */
+    --messing-hell: #c9a465;
+    --messing-dunkel: #5a4320;
+    --markierung: #f3e3bd;
+    --fehler: #9b2c2c;
+    --erfolg: #2f6b3a;
+    --fokus: #1b5fb4;
+
+    --serif: 'Source Serif 4', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+    --sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+    --breite: 70rem;
+    --abstand: clamp(1rem, 3vw, 2rem);
+    --radius: 4px;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --grund: #1c1b19;
+        --flaeche: #25231f;
+        --flaeche-2: #2e2b26;
+        --text: #ece8e1;
+        --text-leise: #b3ab9e;
+        --linie: #45413a;
+        --link: #e0c08a;
+        --link-hover: #f2d9ad;
+        --messing: #b8915a;
+        --messing-hell: #8a6a38;
+        --markierung: #5a4a22;
+        --fehler: #f08a8a;
+        --erfolg: #8fd19e;
+        --fokus: #7fb2ff;
+    }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+body {
+    margin: 0;
+    background: var(--grund);
+    color: var(--text);
+    font-family: var(--serif);
+    font-size: clamp(1.0625rem, 0.4vw + 1rem, 1.1875rem);
+    line-height: 1.6;
+}
+
+h1, h2, h3 { font-weight: 600; line-height: 1.25; margin: 1.6em 0 0.5em; }
+h1 { font-size: clamp(1.75rem, 3.5vw, 2.6rem); margin-top: 0.4em; letter-spacing: -0.01em; }
+h2 { font-size: clamp(1.3rem, 2vw, 1.6rem); }
+h3 { font-size: 1.15rem; }
+p { margin: 0 0 1em; }
+
+a { color: var(--link); text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+a:hover { color: var(--link-hover); text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--fokus); outline-offset: 2px; border-radius: 2px; }
+main:focus { outline: none; }
+
+img { max-width: 100%; height: auto; display: block; }
+mark { background: var(--markierung); color: inherit; padding: 0 0.1em; border-radius: 2px; }
+
+.icon { width: 1.1em; height: 1.1em; vertical-align: -0.18em; flex: none; }
+a .icon-extern { width: 0.8em; height: 0.8em; margin-left: 0.2em; vertical-align: 0; opacity: 0.7; }
+
+.visually-hidden {
+    position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+[x-cloak] { display: none !important; }
+.gedaempft { color: var(--text-leise); }
+.nur-druck { display: none; }
+
+.sprunglink {
+    position: absolute; left: 1rem; top: -4rem; z-index: 100;
+    background: var(--text); color: var(--grund); padding: 0.6rem 1rem; border-radius: var(--radius);
+}
+.sprunglink:focus { top: 1rem; }
+
+/* ----- Kopf ---------------------------------------------------------------- */
+.kopf { background: var(--flaeche); border-bottom: 1px solid var(--linie); }
+.kopf-innen {
+    max-width: var(--breite); margin: 0 auto; padding: 0.6rem var(--abstand);
+    display: grid; grid-template-columns: 1fr auto; grid-template-areas: "marke navi" "suche suche"; gap: 0.5rem 1rem; align-items: center;
+}
+.marke { grid-area: marke; display: flex; align-items: center; gap: 0.6rem; color: var(--text); text-decoration: none; font-weight: 600; }
+.marke:hover { color: var(--text); }
+.marke-stein {
+    width: 1.6rem; height: 1.6rem; flex: none; border-radius: 3px;
+    background: linear-gradient(135deg, var(--messing-hell), var(--messing) 55%, var(--messing-dunkel));
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+}
+.marke-text { font-size: 1.05rem; line-height: 1.2; }
+
+.kopf-suche { grid-area: suche; position: relative; display: flex; }
+.kopf-suche input {
+    flex: 1; min-width: 0; font: inherit; font-family: var(--sans); font-size: 1rem;
+    padding: 0.55rem 0.8rem; border: 1px solid var(--linie); border-right: 0; border-radius: var(--radius) 0 0 var(--radius);
+    background: var(--grund); color: var(--text);
+}
+.kopf-suche-knopf {
+    border: 1px solid var(--linie); background: var(--flaeche-2); color: var(--text);
+    border-radius: 0 var(--radius) var(--radius) 0; padding: 0 0.8rem; cursor: pointer;
+}
+.vorschlaege {
+    position: absolute; top: 100%; left: 0; right: 0; z-index: 50; margin: 0.2rem 0 0; padding: 0.3rem 0; list-style: none;
+    background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    font-family: var(--sans); font-size: 0.95rem;
+}
+.vorschlaege a { display: block; padding: 0.45rem 0.8rem; color: var(--text); text-decoration: none; }
+.vorschlaege li.aktiv a, .vorschlaege a:hover { background: var(--flaeche-2); }
+.vorschlaege small { color: var(--text-leise); margin-left: 0.3rem; }
+.vorschlag-typ { display: inline-block; min-width: 4.8rem; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-leise); }
+
+.hauptnavigation { grid-area: navi; font-family: var(--sans); font-size: 0.95rem; min-width: 0; }
+.menue { list-style: none; margin: 0; padding: 0; display: flex; gap: 0.1rem; overflow-x: auto; scrollbar-width: none; }
+.menue::-webkit-scrollbar { display: none; }
+.menue a { display: block; padding: 0.4rem 0.6rem; color: var(--text); text-decoration: none; border-radius: var(--radius); white-space: nowrap; }
+.menue a:hover { background: var(--flaeche-2); }
+
+@media (max-width: 55.99rem) {
+    .kopf-innen { grid-template-columns: minmax(0, 1fr); grid-template-areas: "marke" "suche" "navi"; }
+    .menue { margin: 0 calc(-1 * var(--abstand)); padding: 0 var(--abstand); }
+}
+@media (min-width: 56rem) {
+    .kopf-innen { grid-template-columns: auto 1fr auto; grid-template-areas: "marke suche navi"; }
+    .kopf-suche { max-width: 22rem; justify-self: end; width: 100%; }
+}
+
+/* ----- Brotkrumen, Hauptbereich, Fuß -------------------------------------- */
+.brotkrumen { max-width: var(--breite); margin: 0 auto; padding: 0.8rem var(--abstand) 0; font-family: var(--sans); font-size: 0.875rem; }
+.brotkrumen ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.2rem; }
+.brotkrumen li:not(:last-child)::after { content: '›'; margin-left: 0.35rem; color: var(--text-leise); }
+.brotkrumen a { color: var(--text-leise); }
+.brotkrumen [aria-current] { color: var(--text); }
+
+main { display: block; max-width: var(--breite); margin: 0 auto; padding: 0.5rem var(--abstand) 3rem; }
+
+.fuss { border-top: 1px solid var(--linie); background: var(--flaeche); font-family: var(--sans); font-size: 0.9rem; }
+.fuss-innen { max-width: var(--breite); margin: 0 auto; padding: 1.5rem var(--abstand); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; }
+.fuss ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; }
+.fuss a { color: var(--text-leise); }
+.datenstand { margin: 0; color: var(--text-leise); }
+
+/* ----- Allgemeine Bausteine ------------------------------------------------ */
+.einleitung { font-size: 1.1em; color: var(--text-leise); max-width: 46rem; }
+.dachzeile { font-family: var(--sans); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-leise); margin: 0; }
+.unterzeile { color: var(--text-leise); margin: 0 0 0.4rem; }
+.zweispaltig { display: grid; gap: 0 var(--abstand); }
+@media (min-width: 50rem) { .zweispaltig { grid-template-columns: 1fr 1fr; } }
+
+button, .knopf {
+    font: inherit; font-family: var(--sans); font-size: 0.95rem; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 0.4rem;
+    padding: 0.55rem 1rem; border-radius: var(--radius); border: 1px solid var(--text);
+    background: var(--text); color: var(--grund);
+}
+button:hover, .knopf:hover { opacity: 0.9; }
+button:disabled { opacity: 0.6; cursor: progress; }
+.knopf-leise { background: none; color: var(--link); border-color: var(--linie); }
+
+input, select, textarea { font: inherit; font-family: var(--sans); font-size: 1rem; color: var(--text); background: var(--flaeche);
+    border: 1px solid var(--linie); border-radius: var(--radius); padding: 0.5rem 0.65rem; max-width: 100%; }
+input:focus, select:focus, textarea:focus { border-color: var(--fokus); }
+
+.einfache-liste, .linkliste { padding-left: 1.1rem; }
+.linkliste li { margin-bottom: 0.3rem; }
+
+/* ----- Bilder und Nachweise ------------------------------------------------ */
+.bild { margin: 0 0 1rem; position: relative; }
+.bild img { width: 100%; border-radius: var(--radius); background: var(--flaeche-2); }
+.nachweis { font-family: var(--sans); font-size: 0.78rem; color: var(--text-leise); margin-top: 0.35rem; line-height: 1.4; }
+.nachweis a { color: var(--text-leise); }
+.hauptbild img { max-height: 70vh; object-fit: cover; }
+
+.nachweis-klapp { position: absolute; right: 0.4rem; bottom: 0.4rem; font-family: var(--sans); font-size: 0.75rem; }
+.steinkachel .nachweis-klapp { top: 0.4rem; bottom: auto; }
+.nachweis-klapp > summary {
+    list-style: none; cursor: pointer; width: 1.8rem; height: 1.8rem; display: grid; place-items: center;
+    border-radius: 50%; background: rgba(0, 0, 0, 0.55); color: #fff;
+}
+.nachweis-klapp > summary::-webkit-details-marker { display: none; }
+.nachweis-klapp[open] p {
+    position: absolute; right: 0; top: 2.1rem; width: min(18rem, 80vw); z-index: 5; margin: 0;
+    background: var(--flaeche); color: var(--text); padding: 0.5rem 0.7rem; border: 1px solid var(--linie); border-radius: var(--radius);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.15);
+}
+
+/* ----- Messingplatte (Stein ohne Foto) ------------------------------------- */
+.messing {
+    aspect-ratio: 1; width: 100%; max-width: 24rem; display: flex; flex-direction: column; justify-content: center; align-items: center;
+    padding: 8%; border-radius: 3px; text-align: center; color: #3a2a10;
+    background:
+        radial-gradient(ellipse at 30% 20%, rgba(255, 255, 255, 0.35), transparent 60%),
+        linear-gradient(140deg, #d8b878 0%, #b8915a 45%, #8e6a34 100%);
+    box-shadow: inset 0 0 0 2px rgba(60, 40, 10, 0.25), inset 0 -6px 14px rgba(60, 40, 10, 0.25), 0 1px 2px rgba(0, 0, 0, 0.2);
+    font-family: var(--sans); font-weight: 600; letter-spacing: 0.04em;
+    font-size: clamp(0.62rem, 2.2vw, 0.95rem); line-height: 1.35;
+}
+.messing-zeile { display: block; }
+.messing-klein { font-size: 0.5rem; padding: 6%; }
+.messing-zelle { font-size: clamp(0.32rem, 0.9vw, 0.5rem); padding: 5%; max-width: none; }
+.messing-mini { width: 3.5rem; height: 3.5rem; padding: 0; display: block; }
+
+/* ----- Startseite ---------------------------------------------------------- */
+.einstieg { display: grid; gap: var(--abstand); align-items: center; padding: 1.5rem 0 1rem; }
+@media (min-width: 60rem) { .einstieg:has(.einstieg-bild) { grid-template-columns: 1.2fr 1fr; } }
+.einstieg-unterzeile { font-size: 1.2em; color: var(--text-leise); max-width: 40rem; }
+.grosse-suche { display: flex; gap: 0.5rem; max-width: 40rem; margin: 1.2rem 0 0.4rem; }
+.grosse-suche input { flex: 1; min-width: 0; font-size: 1.1rem; padding: 0.75rem 0.9rem; }
+.einstieg-hinweis { font-family: var(--sans); font-size: 0.9rem; color: var(--text-leise); }
+
+.kennzahlen { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; margin: 1.5rem 0 0.5rem; }
+@media (min-width: 50rem) { .kennzahlen { grid-template-columns: repeat(4, 1fr); } }
+.kennzahl {
+    display: grid; grid-template-columns: 1fr auto; padding: 1rem 1.1rem; text-decoration: none; color: var(--text);
+    background: var(--flaeche); border: 1px solid var(--linie); border-top: 3px solid var(--messing); border-radius: var(--radius);
+}
+.kennzahl:hover { color: var(--text); border-color: var(--messing); }
+.kennzahl-zahl { font-family: var(--sans); font-size: clamp(1.8rem, 4vw, 2.6rem); font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.kennzahl-label { grid-column: 1; font-family: var(--sans); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-leise); }
+.kennzahl-pfeil { grid-column: 2; grid-row: 1 / 3; align-self: center; color: var(--messing); }
+.kennzahlen-zusatz { font-family: var(--sans); font-size: 0.9rem; color: var(--text-leise); }
+
+.karten-teaser-link {
+    display: flex; align-items: center; gap: 1rem; margin: 1.5rem 0; padding: 1.1rem 1.3rem;
+    background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--radius); color: var(--text); text-decoration: none;
+}
+.karten-teaser-link .icon { width: 2rem; height: 2rem; color: var(--messing); }
+.karten-teaser-link span { flex: 1; }
+
+.stadtteil-raster { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.75rem; }
+.stadtteil-kachel {
+    display: flex; flex-direction: column; height: 100%; text-decoration: none; color: var(--text);
+    background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--radius); overflow: hidden;
+}
+.stadtteil-kachel img { aspect-ratio: 4 / 3; object-fit: cover; width: 100%; }
+.stadtteil-name { font-weight: 600; padding: 0.6rem 0.8rem 0; }
+.stadtteil-kachel .gedaempft { font-family: var(--sans); font-size: 0.82rem; padding: 0 0.8rem 0.7rem; }
+.erklaerung { max-width: 46rem; }
+
+/* ----- Steinkacheln -------------------------------------------------------- */
+.kachelraster { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+.kachelraster-klein { grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); }
+.steinkachel { position: relative; }
+.steinkachel-link { display: flex; flex-direction: column; gap: 0.15rem; color: var(--text); text-decoration: none; }
+.steinkachel-link img { aspect-ratio: 1; object-fit: cover; width: 100%; border-radius: 3px; background: var(--flaeche-2); }
+.steinkachel-link .messing { max-width: none; }
+.steinkachel-name { font-weight: 600; line-height: 1.3; margin-top: 0.35rem; }
+.steinkachel-link:hover .steinkachel-name { color: var(--link); text-decoration: underline; }
+.steinkachel-daten, .steinkachel-ort, .steinkachel-zusatz { font-family: var(--sans); font-size: 0.8rem; color: var(--text-leise); }
+
+/* ----- Listen -------------------------------------------------------------- */
+.ortsliste { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--linie); }
+.ortsliste li { border-bottom: 1px solid var(--linie); }
+.ortsliste a { display: grid; grid-template-columns: 1fr auto; gap: 0 1rem; padding: 0.6rem 0.2rem; color: var(--text); text-decoration: none; }
+.ortsliste a:hover { background: var(--flaeche); }
+.ortsliste-adresse { font-weight: 600; }
+.ortsliste-namen { grid-column: 1; color: var(--text-leise); font-size: 0.92em; }
+.ortsliste .gedaempft { grid-column: 2; grid-row: 1; font-family: var(--sans); font-size: 0.82rem; align-self: center; }
+.ortsliste-kompakt a { padding: 0.45rem 0.2rem; }
+
+.alphabet ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.3rem; font-family: var(--sans); }
+.alphabet a { display: inline-block; min-width: 2.2rem; padding: 0.35rem; text-align: center; border: 1px solid var(--linie); border-radius: var(--radius); text-decoration: none; background: var(--flaeche); }
+.register h2 { border-bottom: 2px solid var(--messing); padding-bottom: 0.2rem; scroll-margin-top: 1rem; }
+.registerliste { list-style: none; padding: 0; columns: 1; }
+@media (min-width: 50rem) { .registerliste { columns: 2; column-gap: 2.5rem; } }
+.registerliste li { break-inside: avoid; padding: 0.3rem 0; border-bottom: 1px dotted var(--linie); }
+.registerliste a { font-weight: 600; }
+.registerliste-daten, .registerliste-ort { display: block; font-family: var(--sans); font-size: 0.82rem; color: var(--text-leise); }
+.umschalter { font-family: var(--sans); font-size: 0.92rem; }
+
+.filterleiste { display: flex; flex-wrap: wrap; gap: 0.8rem 1rem; align-items: flex-end; padding: 1rem; background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--radius);
+    font-family: var(--sans); font-size: 0.9rem; }
+.filterleiste label { display: flex; flex-direction: column; gap: 0.2rem; }
+.filterleiste .haken, label.haken { flex-direction: row; align-items: center; gap: 0.4rem; display: inline-flex; }
+.trefferzahl { font-family: var(--sans); color: var(--text-leise); margin: 1rem 0 0.5rem; }
+
+.tabelle-rahmen { overflow-x: auto; }
+.steintabelle { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.steintabelle th { text-align: left; font-family: var(--sans); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-leise); border-bottom: 2px solid var(--linie); padding: 0.4rem; }
+.steintabelle td { border-bottom: 1px solid var(--linie); padding: 0.5rem 0.4rem; vertical-align: top; }
+.steintabelle-bild { width: 4rem; }
+.steintabelle-bild img { width: 3.5rem; height: 3.5rem; object-fit: cover; border-radius: 3px; }
+.marke-zustand { display: inline-block; margin-left: 0.4rem; font-family: var(--sans); font-size: 0.72rem; padding: 0.05rem 0.4rem; border: 1px solid var(--linie); border-radius: 1rem; color: var(--text-leise); }
+.seitenwahl { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-top: 1.5rem; font-family: var(--sans); }
+
+/* ----- Verlegeort ---------------------------------------------------------- */
+.seitenkopf { margin-bottom: 1.2rem; }
+.seitenkopf h1 { margin: 0.1em 0 0.3em; }
+.lagehinweis { display: flex; gap: 0.4rem; align-items: center; color: var(--text-leise); }
+.ort-raster { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--abstand); }
+.ort-raster > *, .kopf-innen > *, .stein-kopf > *, .zweispaltig > * { min-width: 0; }
+@media (min-width: 56rem) { .ort-raster { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); align-items: start; } }
+
+.lageplan {
+    display: grid; gap: 0.4rem;
+    grid-template-columns: repeat(var(--spalten), minmax(0, 1fr));
+    max-width: calc(var(--spalten) * 9rem);
+    padding: 0.8rem; background: var(--flaeche-2); border-radius: var(--radius);
+}
+.lageplan-zelle { display: flex; flex-direction: column; gap: 0.2rem; text-decoration: none; color: var(--text); min-width: 0; }
+.lageplan-zelle img { aspect-ratio: 1; object-fit: cover; width: 100%; border-radius: 2px; }
+.lageplan-zelle .messing { width: 100%; }
+.lageplan-name { font-family: var(--sans); font-size: 0.7rem; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.lageplan-zelle:hover .lageplan-name, .lageplan-zelle:focus-visible .lageplan-name { color: var(--link); text-decoration: underline; }
+.lageplan-legende { display: flex; align-items: center; gap: 0.5rem; font-family: var(--sans); font-size: 0.85rem; color: var(--text-leise); margin-top: 0.5rem; }
+.nordpfeil { display: inline-block; width: 1.4rem; height: 1.4rem; color: var(--messing); }
+.nordpfeil .icon { width: 100%; height: 100%; }
+
+.karte { width: 100%; background: var(--flaeche-2); border-radius: var(--radius); z-index: 0; }
+.karte-klein { height: 16rem; }
+.karte-mittel { height: 22rem; margin-bottom: 1.5rem; }
+.karte-gross { height: min(70vh, 40rem); margin: 1rem 0; }
+.karte-fehlt { display: grid; place-items: center; color: var(--text-leise); }
+.ort-karte-links { font-family: var(--sans); font-size: 0.9rem; margin-top: 0.4rem; }
+.kartenpunkt span { display: block; width: 18px; height: 18px; border-radius: 50%; background: var(--messing); border: 3px solid #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); }
+.karten-popup { display: flex; flex-direction: column; gap: 0.15rem; font-family: var(--sans); font-size: 0.85rem; }
+.karten-popup a { font-weight: 600; font-size: 0.95rem; }
+.karten-popup small { color: #555; }
+.leaflet-container { font-family: var(--sans); }
+.marker-cluster-small, .marker-cluster-medium, .marker-cluster-large { background-color: rgba(168, 131, 74, 0.35); }
+.marker-cluster-small div, .marker-cluster-medium div, .marker-cluster-large div { background-color: rgba(168, 131, 74, 0.85); color: #fff; font-weight: 600; }
+
+.menschenliste { list-style: none; padding: 0; margin: 0; }
+.mensch { border-bottom: 1px solid var(--linie); }
+.mensch-link { display: grid; grid-template-columns: 4.5rem 1fr auto; gap: 1rem; align-items: center; padding: 0.8rem 0.2rem; text-decoration: none; color: var(--text); }
+.mensch-link:hover { background: var(--flaeche); }
+.mensch-bild img, .mensch-bild .messing { width: 4.5rem; height: 4.5rem; object-fit: cover; border-radius: 3px; }
+.mensch-name { display: block; font-weight: 600; font-size: 1.1em; }
+.mensch-link:hover .mensch-name { color: var(--link); text-decoration: underline; }
+.mensch-daten { display: block; font-family: var(--sans); font-size: 0.85rem; color: var(--text-leise); }
+.mensch-inschrift { display: block; font-size: 0.92em; color: var(--text-leise); margin-top: 0.15rem; }
+.mensch-pfeil { color: var(--messing); }
+
+.galerie { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 1rem; }
+.strassennavigation { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; }
+.seitenfuss { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--linie); font-family: var(--sans); font-size: 0.92rem; }
+
+/* ----- Stolperstein -------------------------------------------------------- */
+.stein-kopf { display: grid; gap: var(--abstand); margin: 1rem 0; }
+@media (min-width: 50rem) { .stein-kopf { grid-template-columns: minmax(14rem, 24rem) 1fr; align-items: start; } }
+.stein-text h1 { margin: 0.1em 0 0.25em; }
+.inschrift { margin: 1.2rem 0 0; padding: 1rem 1.2rem; background: var(--flaeche); border-left: 4px solid var(--messing); border-radius: 0 var(--radius) var(--radius) 0; }
+.inschrift figcaption { font-family: var(--sans); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-leise); margin-bottom: 0.3rem; }
+.inschrift blockquote { margin: 0; font-family: var(--sans); text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.95rem; line-height: 1.55; }
+.zustand-hinweis { display: flex; gap: 0.5rem; align-items: flex-start; padding: 0.6rem 0.8rem; background: var(--flaeche-2); border-radius: var(--radius); font-family: var(--sans); font-size: 0.92rem; }
+
+.fakten dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1.5rem; margin: 0; }
+.fakten dt { font-family: var(--sans); font-size: 0.85rem; color: var(--text-leise); padding-top: 0.15em; }
+.fakten dd { margin: 0; }
+@media (max-width: 30rem) { .fakten dl { grid-template-columns: 1fr; } .fakten dd { margin-bottom: 0.4rem; } }
+
+.bio-text { max-width: 46rem; }
+.quellenangabe { font-family: var(--sans); font-size: 0.85rem; color: var(--text-leise); }
+.dokument { display: flex; gap: 1rem; padding: 1rem 1.1rem; margin: 1rem 0; background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--radius); max-width: 46rem; }
+.dokument-icon .icon { width: 2rem; height: 2rem; color: var(--messing); }
+.dokument p { margin: 0; }
+.dokument-art { font-family: var(--sans); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-leise); }
+.dokument-titel { font-size: 1.1em; font-weight: 600; }
+.dokument-meta { font-family: var(--sans); font-size: 0.85rem; color: var(--text-leise); }
+.dokument-warnung { font-family: var(--sans); font-size: 0.85rem; color: var(--fehler); margin-top: 0.3rem !important; }
+
+/* ----- Suche --------------------------------------------------------------- */
+.suchformular { padding: 1.2rem; background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--radius); }
+.suchzeile { display: flex; gap: 0.5rem; margin-bottom: 0.6rem; }
+.suchzeile input { flex: 1; min-width: 0; font-size: 1.1rem; padding: 0.7rem 0.9rem; }
+.suchformular .haken { font-family: var(--sans); font-size: 0.92rem; }
+.erweitert { margin-top: 0.8rem; border-top: 1px solid var(--linie); padding-top: 0.6rem; }
+.erweitert > summary { cursor: pointer; font-family: var(--sans); font-weight: 600; color: var(--link); }
+.erweitert-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.8rem 1.2rem; margin: 1rem 0; font-family: var(--sans); font-size: 0.9rem; }
+.erweitert-raster label { display: flex; flex-direction: column; gap: 0.2rem; }
+.erweitert-raster .breit { grid-column: 1 / -1; }
+.erweitert-raster .haken { flex-direction: row; }
+.jahrspanne { border: 0; padding: 0; margin: 0; display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.jahrspanne legend { padding: 0; margin-bottom: 0.2rem; }
+.jahrspanne label { flex-direction: row; align-items: center; gap: 0.3rem; }
+.jahrspanne input { width: 5.2rem; }
+
+.treffergruppe h2 { font-size: 1.2rem; border-bottom: 2px solid var(--messing); padding-bottom: 0.2rem; }
+.trefferliste { list-style: none; padding: 0; margin: 0; }
+.trefferliste li { padding: 0.7rem 0; border-bottom: 1px solid var(--linie); }
+.treffer-titel { font-weight: 600; font-size: 1.08em; }
+.treffer-meta, .treffer-quelle { display: block; font-family: var(--sans); font-size: 0.85rem; color: var(--text-leise); }
+.treffer-ausschnitt { margin: 0.3rem 0 0.2rem; font-size: 0.95em; }
+.keine-treffer { padding: 1rem 1.2rem; background: var(--flaeche); border-radius: var(--radius); }
+
+/* ----- Textseiten, Formulare ---------------------------------------------- */
+.textseite { max-width: 46rem; }
+.spaltenliste { columns: 2; column-gap: 2rem; font-size: 0.92rem; padding-left: 1.1rem; }
+@media (max-width: 40rem) { .spaltenliste { columns: 1; } }
+.nachweisgruppe { border-bottom: 1px solid var(--linie); padding: 0.5rem 0; }
+.nachweisgruppe > summary { cursor: pointer; }
+.formular { display: flex; flex-direction: column; gap: 0.4rem; }
+.formular label { font-family: var(--sans); font-size: 0.92rem; font-weight: 600; margin-top: 0.6rem; }
+.formular button { align-self: flex-start; margin-top: 1rem; }
+.pflicht { font-weight: 400; color: var(--text-leise); }
+.honigtopf { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.fehlermeldung { color: var(--fehler); font-family: var(--sans); font-size: 0.9rem; margin: 0.2rem 0; }
+.erfolg { padding: 1rem 1.2rem; border-left: 4px solid var(--erfolg); background: var(--flaeche); }
+.kartenliste { margin-top: 1rem; }
+.kartenliste > summary { cursor: pointer; font-family: var(--sans); }
+
+/* ----- Bewegung ------------------------------------------------------------ */
+@media (prefers-reduced-motion: no-preference) {
+    a, .kennzahl, .stadtteil-kachel { transition: color 0.15s, background-color 0.15s, border-color 0.15s; }
+}
+
+/* ----- Druck --------------------------------------------------------------- */
+@media print {
+    :root { --grund: #fff; --flaeche: #fff; --text: #000; --text-leise: #333; --link: #000; }
+    body { font-size: 11pt; }
+    .kopf, .fuss, .brotkrumen, .seitenfuss, .karte, .ort-karte, .nachweis-klapp, .sprunglink, .alphabet, .filterleiste, .suchformular, .kennzahl-pfeil, .mensch-pfeil { display: none !important; }
+    main { max-width: none; padding: 0; }
+    a { text-decoration: none; }
+    .nur-druck { display: flex; }
+    .druck-qr { gap: 1rem; align-items: center; margin-top: 2rem; padding-top: 1rem; border-top: 1px solid #999; font-family: var(--sans); font-size: 9pt; }
+    .bild img, .hauptbild img { max-height: 9cm; width: auto; }
+    .lageplan, .mensch, .dokument, .inschrift { break-inside: avoid; }
+    .ort-raster { grid-template-columns: minmax(0, 1fr); }
+}
