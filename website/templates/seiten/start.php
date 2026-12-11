@@ -1,4 +1,6 @@
 <?php
+use Stolpersteine\Website\Bildnachweis;
+use Stolpersteine\Website\Bilder;
 /** @var array $statistik @var array $zuletzt @var array $an_diesem_tag @var array $stadtteile @var ?array $startfoto */
 use Stolpersteine\Website\Format;
 use Stolpersteine\Website\Konfig;
@@ -94,11 +96,11 @@ $kacheln = [
         <?php foreach ($stadtteile as $st): ?>
             <li>
                 <a href="<?= e(Links::stadtteil($st['name'])) ?>" class="stadtteil-kachel">
-                    <?php if ($st['ortfoto_id']): ?>
-                        <img src="<?= e(Links::bild('ortfoto', (int) $st['ortfoto_id'], 320)) ?>" alt="" loading="lazy" decoding="async">
+                    <?php $kb = $st['ortfoto'] ? Bilder::fuerOrtfoto($st['ortfoto'], '') : null; if ($kb): ?>
+                        <img src="<?= e($kb['klein']) ?>" alt="" loading="lazy" decoding="async">
                     <?php endif; ?>
                     <span class="stadtteil-name"><?= e($st['name']) ?></span>
-                    <span class="gedaempft"><?= mz((int) $st['steine'], 'Stein', 'Steine') ?> · <?= mz((int) $st['orte'], 'Ort', 'Orte') ?></span>
+                    <span class="gedaempft"><?= mz((int) $st['steine'], 'Stein', 'Steine') ?> · <?= mz((int) $st['orte'], 'Ort', 'Orte') ?></span><?php if ($kb): ?><small class="stadtteil-nachweis"><span class="nachweis"><?= e(Bildnachweis::text($kb['nachweis'])) ?></span></small><?php endif; ?>
                 </a>
             </li>
         <?php endforeach; ?>

@@ -38,7 +38,8 @@ status() {
         FEHLER=$((FEHLER + 1))
         return 1
     fi
-    if grep -qi 'spiegel' "$TMP/seite"; then
+    # Nur technische Verweise – „Spiegel“ kommt auch als Familienname vor
+    if grep -qiE 'spiegel_pfad|spiegel-download|/spiegel/|storage/spiegel' "$TMP/seite"; then
         rot "✗ $pfad enthält einen Verweis auf gespiegelte Dateien"
         FEHLER=$((FEHLER + 1))
         return 1

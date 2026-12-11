@@ -133,7 +133,7 @@ class OeffentlichRepository
     {
         $frei    = self::FREI;
         $erlaubt = self::fotoErlaubt('f');
-        return $this->pdo->query(
+        $zeilen  = $this->pdo->query(
             "SELECT st.id, st.name, st.wikidata_id, st.wikipedia_stadtteil, st.wikipedia_stolpersteine,
                     COUNT(DISTINCT v.id) AS orte,
                     COUNT(DISTINCT CASE WHEN s.zustand <> 'kein_stein' THEN s.id END) AS steine,
@@ -151,6 +151,25 @@ class OeffentlichRepository
              GROUP BY st.id
              ORDER BY st.name"
         )->fetchAll();
+
+        // Fotodaten für den Bildnachweis der Kacheln (ein Foto je Stadtteil)
+        $ids = array_values(array_filter(array_map(fn($r) => (int) $r['ortfoto_id'], $zeilen)));
+        $fotos = [];
+        if ($ids !== []) {
+            $stmt = $this->pdo->prepare(
+                'SELECT f.id, f.foto_pfad, f.wikimedia_commons, f.foto_eigenes, f.foto_lizenz_autor, f.foto_lizenz_name, f.foto_lizenz_url
+                 FROM verlegeort_fotos f WHERE f.id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')'
+            );
+            $stmt->execute($ids);
+            foreach ($stmt->fetchAll() as $f) {
+                $fotos[(int) $f['id']] = $f;
+            }
+        }
+        foreach ($zeilen as &$r) {
+            $r['ortfoto'] = $fotos[(int) $r['ortfoto_id']] ?? null;
+        }
+        unset($r);
+        return $zeilen;
     }
 
     // =========================================================================
