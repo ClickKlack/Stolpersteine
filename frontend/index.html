@@ -4724,6 +4724,7 @@
                             <button type="button" :class="tab === 'hinweise' ? '' : 'outline'" style="width:auto; margin:0;" @click="wechsle('hinweise')">
                                 Hinweise <span x-show="pruef && pruef.hinweise_neu > 0" x-text="'(' + (pruef ? pruef.hinweise_neu : 0) + ' neu)'"></span>
                             </button>
+                            <button type="button" x-show="isAdmin" :class="tab === 'bilder' ? '' : 'outline'" style="width:auto; margin:0;" @click="wechsle('bilder')">Bilder</button>
                             <button type="button" x-show="isAdmin" :class="tab === 'konfiguration' ? '' : 'outline'" style="width:auto; margin:0;" @click="wechsle('konfiguration')">Konfiguration</button>
                         </nav>
 
@@ -4880,6 +4881,92 @@
                         </section>
 
                         <!-- ===== Konfiguration (Admin) ===== -->
+                        <!-- ===== Bilder: Startbild und Bild je Stadtteil ===== -->
+                        <section x-show="tab === 'bilder' && isAdmin">
+                            <p style="font-size:0.9rem;">
+                                Zur Auswahl stehen nur Fotos, die die Website zeigen darf: eigene Fotos oder Fotos mit Lizenzangabe,
+                                an Verlegeorten mit mindestens einem freigegebenen Stein. Ohne Auswahl nimmt die Website bei Stadtteilen
+                                automatisch ein Foto (Hauptbild vor Steinfoto vor ältestem Foto).
+                            </p>
+                            <div x-show="bilderLaden" aria-busy="true" style="height:2rem;"></div>
+
+                            <template x-if="bilder && !bilderLaden">
+                                <div>
+                                    <!-- Startbild -->
+                                    <h3 style="margin-bottom:0.5rem;">Startbild der Website</h3>
+                                    <div class="bild-zeile">
+                                        <template x-if="bilder.startbild_id">
+                                            <img class="bild-vorschau" :src="bildUrl(bilder.startbild_id)" :alt="fotoText(bilder.startbild_id)">
+                                        </template>
+                                        <template x-if="!bilder.startbild_id">
+                                            <span class="bild-vorschau bild-leer">kein Bild</span>
+                                        </template>
+                                        <div style="flex:1;">
+                                            <div x-text="bilder.startbild_id ? fotoText(bilder.startbild_id) : 'Die Startseite zeigt kein großes Bild.'"></div>
+                                            <div style="display:flex; gap:0.5rem; margin-top:0.4rem; flex-wrap:wrap;">
+                                                <button type="button" class="outline" style="width:auto; margin:0; padding:0.25rem 0.7rem; font-size:0.85rem;"
+                                                        @click="auswahlUmschalten('start')" x-text="bildAuswahl === 'start' ? 'Auswahl schließen' : 'Bild wählen'"></button>
+                                                <button type="button" class="outline secondary" style="width:auto; margin:0; padding:0.25rem 0.7rem; font-size:0.85rem;"
+                                                        x-show="bilder.startbild_id" :disabled="!!bildSpeichert" @click="startbildSetzen(null)">Kein Startbild</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <template x-if="bildAuswahl === 'start'">
+                                        <div class="bild-auswahl">
+                                            <template x-for="f in fotosFuer('start')" :key="f.id">
+                                                <button type="button" class="bild-option" :class="{ gewaehlt: f.id === bilder.startbild_id }"
+                                                        :disabled="!!bildSpeichert" @click="startbildSetzen(f.id)" :title="fotoText(f.id)">
+                                                    <img :src="bildUrl(f.id)" alt="" loading="lazy">
+                                                    <span x-text="(f.stadtteil ? f.stadtteil + ' · ' : '') + f.ort"></span>
+                                                </button>
+                                            </template>
+                                            <p x-show="fotosFuer('start').length === 0">Es gibt noch kein Foto, das die Website zeigen darf.</p>
+                                        </div>
+                                    </template>
+
+                                    <!-- Stadtteile -->
+                                    <h3 style="margin:1.5rem 0 0.5rem;">Bild je Stadtteil</h3>
+                                    <template x-for="st in bilder.stadtteile" :key="st.id">
+                                        <div class="bild-block">
+                                            <div class="bild-zeile">
+                                                <template x-if="st.website_foto_id || st.automatisch_foto_id">
+                                                    <img class="bild-vorschau" :src="bildUrl(st.website_foto_id || st.automatisch_foto_id)" alt="">
+                                                </template>
+                                                <template x-if="!st.website_foto_id && !st.automatisch_foto_id">
+                                                    <span class="bild-vorschau bild-leer">kein Foto</span>
+                                                </template>
+                                                <div style="flex:1;">
+                                                    <strong x-text="st.name"></strong>
+                                                    <div style="font-size:0.85rem; color:var(--pico-muted-color);"
+                                                         x-text="st.website_foto_id ? 'Gewählt: ' + fotoText(st.website_foto_id)
+                                                                 : (st.automatisch_foto_id ? 'Automatisch: ' + fotoText(st.automatisch_foto_id) : 'Kein zeigbares Foto in diesem Stadtteil')"></div>
+                                                    <div style="display:flex; gap:0.5rem; margin-top:0.4rem; flex-wrap:wrap;">
+                                                        <button type="button" class="outline" style="width:auto; margin:0; padding:0.25rem 0.7rem; font-size:0.85rem;"
+                                                                x-show="fotosFuer(st.id).length > 0"
+                                                                @click="auswahlUmschalten(st.id)" x-text="bildAuswahl === st.id ? 'Auswahl schließen' : 'Bild wählen'"></button>
+                                                        <button type="button" class="outline secondary" style="width:auto; margin:0; padding:0.25rem 0.7rem; font-size:0.85rem;"
+                                                                x-show="st.website_foto_id" :disabled="!!bildSpeichert" @click="stadtteilFotoSetzen(st, null)">Automatisch wählen</button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <template x-if="bildAuswahl === st.id">
+                                                <div class="bild-auswahl">
+                                                    <template x-for="f in fotosFuer(st.id)" :key="f.id">
+                                                        <button type="button" class="bild-option"
+                                                                :class="{ gewaehlt: f.id === (st.website_foto_id || st.automatisch_foto_id) }"
+                                                                :disabled="!!bildSpeichert" @click="stadtteilFotoSetzen(st, f.id)" :title="fotoText(f.id)">
+                                                            <img :src="bildUrl(f.id)" alt="" loading="lazy">
+                                                            <span x-text="f.ort"></span>
+                                                        </button>
+                                                    </template>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </template>
+                                </div>
+                            </template>
+                        </section>
+
                         <section x-show="tab === 'konfiguration' && isAdmin">
                             <p style="font-size:0.9rem;">Texte und Einstellungen der Website. Felder mit „HTML“ erlauben einfache Auszeichnung (Absätze, Links, Listen).</p>
                             <template x-for="k in konfig" :key="k.schluessel">

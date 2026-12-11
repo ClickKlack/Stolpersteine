@@ -1390,6 +1390,18 @@ Anzeigenamen für Dokumentquellen je Domain. Felder: `domain` (eindeutig), `anze
 ### `PUT /api/website/hinweise/{id}`
 Body: `{ "status": "erledigt" }` bzw. `"neu"`.
 
+### `GET /api/website/bilder`
+Bildauswahl für die Website: `startbild_id`, `stadtteile` (je `id`, `name`, `website_foto_id` = gewählt, `automatisch_foto_id`)
+und `fotos` (alle Verlegeort-Fotos, die die Website zeigen darf, mit `ort`, `stadtteil_id`, `typ`, `hauptbild`).
+
+### `PUT /api/website/startbild` *(nur Admin)*
+Body: `{ "foto_id": 14 }` oder `{ "foto_id": null }` (kein Startbild). Setzt `konfiguration.startseite_ortfoto_id`.
+
+### `PUT /api/website/stadtteile/{id}/foto` *(nur Admin)*
+Body: `{ "foto_id": 14 }` oder `{ "foto_id": null }` (wieder automatisch). Das Foto muss zu einem Verlegeort im Stadtteil gehören.
+
+**Fehler (beide):** `422` – Foto nicht zeigbar (keine Lizenz, kein freigegebener Stein am Ort) oder nicht im Stadtteil · `404` – Stadtteil nicht gefunden
+
 ### `GET /api/website/qrcode/{id}`
 QR-Code (SVG, Download) mit der Adresse `{website_url}/ort/{id}` des Verlegeorts.
 

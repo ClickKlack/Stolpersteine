@@ -1,0 +1,27 @@
+meta {
+  name: Website – Startbild setzen
+  type: http
+  seq: 11
+}
+
+put {
+  url: {{baseUrl}}/website/startbild
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "foto_id": null
+  }
+}
+
+tests {
+  test("Gesetzt", function() {
+    expect(res.status).to.equal(200);
+  });
+}

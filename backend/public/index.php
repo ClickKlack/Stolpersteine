@@ -209,6 +209,9 @@ $router->add('DELETE', '/website/quellen/{id}',  'Stolpersteine\Api\WebsiteHandl
 $router->add('GET',    '/website/hinweise',      'Stolpersteine\Api\WebsiteHandler', 'hinweise');
 $router->add('PUT',    '/website/hinweise/{id}', 'Stolpersteine\Api\WebsiteHandler', 'hinweisStatus');
 $router->add('GET',    '/website/qrcode/{id}',   'Stolpersteine\Api\WebsiteHandler', 'qrcode');
+$router->add('GET',    '/website/bilder',                'Stolpersteine\Api\WebsiteHandler', 'bilder');
+$router->add('PUT',    '/website/startbild',             'Stolpersteine\Api\WebsiteHandler', 'startbildSetzen');
+$router->add('PUT',    '/website/stadtteile/{id}/foto',  'Stolpersteine\Api\WebsiteHandler', 'stadtteilFotoSetzen');
 
 // Auth
 $router->add('POST', '/auth/login',              'Stolpersteine\Api\AuthHandler', 'login');

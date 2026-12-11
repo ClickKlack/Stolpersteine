@@ -1628,3 +1628,15 @@ dialog.bz-dialog > article.bz-artikel {
 .bz-fuss { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; margin-top: 0.7rem; }
 .bz-fuss small { color: var(--pico-muted-color); margin-right: auto; }
 .bz-fuss button { margin: 0; width: auto; padding: 0.3rem 0.9rem; }
+
+/* ----- Website → Bilder: Startbild und Bild je Stadtteil ----- */
+.bild-zeile { display: flex; gap: 1rem; align-items: flex-start; }
+.bild-vorschau { width: 8rem; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 4px; flex-shrink: 0; background: var(--pico-muted-border-color); }
+.bild-leer { display: grid; place-items: center; font-size: 0.8rem; color: var(--pico-muted-color); }
+.bild-block { padding: 0.75rem 0; border-bottom: 1px solid var(--pico-muted-border-color); }
+.bild-auswahl { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.6rem; margin: 0.75rem 0; }
+.bild-option { display: flex; flex-direction: column; gap: 0.3rem; padding: 0.3rem; margin: 0; width: 100%; text-align: left;
+    background: none; color: inherit; border: 2px solid transparent; border-radius: 6px; font-size: 0.75rem; line-height: 1.25; }
+.bild-option img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 4px; }
+.bild-option:hover { border-color: var(--pico-muted-border-color); }
+.bild-option.gewaehlt { border-color: var(--pico-primary); }

@@ -1,10 +1,10 @@
 /**
  * Verwaltung der öffentlichen Website:
- * Prüflisten, Lizenzen nachladen, Quellen, Hinweise von Besuchern, Konfiguration.
+ * Prüflisten, Lizenzen nachladen, Quellen, Hinweise von Besuchern, Bilder, Konfiguration.
  */
 document.addEventListener('alpine:init', () => {
     Alpine.data('websitePage', () => ({
-        tab: 'pruefliste',   // pruefliste | quellen | hinweise | konfiguration
+        tab: 'pruefliste',   // pruefliste | quellen | hinweise | bilder | konfiguration
 
         // ----- Prüfliste ---------------------------------------------------
         pruef: null,
@@ -27,6 +27,12 @@ document.addEventListener('alpine:init', () => {
         hinweisFilter: 'neu',
         hinweiseLaden: false,
 
+        // ----- Bilder (Startbild, Bild je Stadtteil) ------------------------
+        bilder: null,            // { startbild_id, stadtteile: [...], fotos: [...] }
+        bilderLaden: false,
+        bildAuswahl: null,       // 'start' oder Stadtteil-ID, deren Auswahl offen ist
+        bildSpeichert: false,
+
         // ----- Konfiguration -----------------------------------------------
         konfig: [],
         konfigWerte: {},
@@ -44,6 +50,7 @@ document.addEventListener('alpine:init', () => {
             if (tab === 'quellen') this.ladeQuellen();
             if (tab === 'hinweise') this.ladeHinweise();
             if (tab === 'konfiguration') this.ladeKonfig();
+            if (tab === 'bilder') this.ladeBilder();
             if (tab === 'pruefliste') this.ladePruefliste();
         },
 
@@ -109,6 +116,70 @@ document.addEventListener('alpine:init', () => {
                 Alpine.store('notify').success(`${f.aktualisiert} Lizenzen ergänzt, ${f.eigen} eigene Fotos erkannt.`);
             }
             this.ladePruefliste();
+        },
+
+        // ===== Bilder =======================================================
+        async ladeBilder() {
+            this.bilderLaden = true;
+            try {
+                this.bilder = await api.get('/website/bilder');
+            } catch (e) {
+                Alpine.store('notify').error(e.message || 'Bilder konnten nicht geladen werden.');
+            } finally {
+                this.bilderLaden = false;
+            }
+        },
+
+        bildUrl(id, groesse = 320) {
+            return this.websiteBase + '/bild/ortfoto/' + id + '/' + groesse;
+        },
+
+        foto(id) {
+            return this.bilder?.fotos.find(f => f.id === id) || null;
+        },
+
+        fotoText(id) {
+            const f = this.foto(id);
+            if (!f) return 'Foto ' + id + ' (nicht mehr zeigbar)';
+            const typ = { steine: 'Steine', lage: 'Lage', umgebung: 'Umgebung', sonstig: 'Sonstiges' }[f.typ] || f.typ;
+            return f.ort + ' · ' + typ + (f.hauptbild ? ' · Hauptbild' : '') + ' · Foto ' + f.id;
+        },
+
+        fotosFuer(stadtteilId) {
+            if (!this.bilder) return [];
+            return stadtteilId === 'start' ? this.bilder.fotos : this.bilder.fotos.filter(f => f.stadtteil_id === stadtteilId);
+        },
+
+        auswahlUmschalten(schluessel) {
+            this.bildAuswahl = this.bildAuswahl === schluessel ? null : schluessel;
+        },
+
+        async startbildSetzen(fotoId) {
+            this.bildSpeichert = true;
+            try {
+                await api.put('/website/startbild', { foto_id: fotoId });
+                this.bilder.startbild_id = fotoId;
+                this.bildAuswahl = null;
+                Alpine.store('notify').success(fotoId ? 'Startbild gesetzt.' : 'Startbild entfernt.');
+            } catch (e) {
+                Alpine.store('notify').error(e.message || 'Speichern fehlgeschlagen.');
+            } finally {
+                this.bildSpeichert = false;
+            }
+        },
+
+        async stadtteilFotoSetzen(st, fotoId) {
+            this.bildSpeichert = true;
+            try {
+                await api.put('/website/stadtteile/' + st.id + '/foto', { foto_id: fotoId });
+                st.website_foto_id = fotoId;
+                this.bildAuswahl = null;
+                Alpine.store('notify').success(fotoId ? 'Bild für ' + st.name + ' gesetzt.' : st.name + ': Bild wird wieder automatisch gewählt.');
+            } catch (e) {
+                Alpine.store('notify').error(e.message || 'Speichern fehlgeschlagen.');
+            } finally {
+                this.bildSpeichert = false;
+            }
         },
 
         // ===== Quellen ======================================================

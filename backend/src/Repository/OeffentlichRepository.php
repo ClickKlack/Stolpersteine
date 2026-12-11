@@ -114,7 +114,14 @@ class OeffentlichRepository
                 COALESCE((SELECT MAX(extrahiert_am) FROM dokument_texte), '1970-01-01')
              ) AS stand"
         )->fetchColumn();
-        return (string) $werte;
+        // Anzahlen erfassen Löschungen, die das Änderungsdatum nicht verschieben
+        $anzahlen = $this->pdo->query(
+            'SELECT CONCAT_WS(\',\',
+                (SELECT COUNT(*) FROM stolpersteine), (SELECT COUNT(*) FROM personen), (SELECT COUNT(*) FROM verlegeorte),
+                (SELECT COUNT(*) FROM dokumente), (SELECT COUNT(*) FROM dokument_personen), (SELECT COUNT(*) FROM verlegeort_fotos),
+                (SELECT COUNT(*) FROM verlegeort_foto_zuschnitte))'
+        )->fetchColumn();
+        return (string) $werte . '#' . (string) $anzahlen;
     }
 
     /** Prüfsumme über Konfiguration und Quellen (ändern sich ohne geaendert_am) */
@@ -122,7 +129,9 @@ class OeffentlichRepository
     {
         $k = $this->pdo->query("SELECT GROUP_CONCAT(CONCAT(schluessel, '=', COALESCE(wert, '')) ORDER BY schluessel SEPARATOR '|') FROM konfiguration")->fetchColumn();
         $q = $this->pdo->query("SELECT GROUP_CONCAT(CONCAT(domain, '=', anzeigename, '=', COALESCE(url, '')) ORDER BY domain SEPARATOR '|') FROM quellen")->fetchColumn();
-        return md5((string) $k . '#' . (string) $q);
+        // Stadtteile haben kein Änderungsdatum; Name und gewähltes Bild direkt einbeziehen (wenige Zeilen)
+        $st = $this->pdo->query("SELECT GROUP_CONCAT(CONCAT(id, '=', name, '=', COALESCE(website_foto_id, '')) ORDER BY id SEPARATOR '|') FROM stadtteile")->fetchColumn();
+        return md5((string) $k . '#' . (string) $q . '#' . (string) $st);
     }
 
     // =========================================================================
@@ -138,12 +147,13 @@ class OeffentlichRepository
                     COUNT(DISTINCT v.id) AS orte,
                     COUNT(DISTINCT CASE WHEN s.zustand <> 'kein_stein' THEN s.id END) AS steine,
                     COUNT(DISTINCT s.person_id) AS personen,
-                    (SELECT f.id FROM verlegeort_fotos f
-                       JOIN verlegeorte v2 ON v2.id = f.verlegeort_id
-                       JOIN adress_lokationen al2 ON al2.id = v2.adress_lokation_id
-                      WHERE al2.stadtteil_id = st.id AND $erlaubt
-                        AND EXISTS (SELECT 1 FROM stolpersteine s3 WHERE s3.verlegeort_id = v2.id AND s3.status = 'freigegeben')
-                      ORDER BY f.hauptbild DESC, f.typ = 'steine' DESC, f.id LIMIT 1) AS ortfoto_id
+                    -- Gewähltes Foto (Verwaltung → Website → Bilder), sonst automatisch
+                    COALESCE(
+                        (SELECT f.id FROM verlegeort_fotos f
+                          WHERE f.id = st.website_foto_id AND $erlaubt
+                            AND EXISTS (SELECT 1 FROM stolpersteine s3 WHERE s3.verlegeort_id = f.verlegeort_id AND s3.status = 'freigegeben')),
+                        " . self::stadtteilFotoAutomatisch('st.id') . "
+                    ) AS ortfoto_id
              FROM stadtteile st
              JOIN adress_lokationen al ON al.stadtteil_id = st.id
              JOIN verlegeorte v ON v.adress_lokation_id = al.id
@@ -170,6 +180,54 @@ class OeffentlichRepository
         }
         unset($r);
         return $zeilen;
+    }
+
+    /**
+     * SQL-Ausdruck: automatisch gewähltes Foto eines Stadtteils.
+     * Hauptbild vor Typ „steine“ vor ältestem Foto; nur zeigbare Fotos an Orten mit freigegebenem Stein.
+     */
+    public static function stadtteilFotoAutomatisch(string $stadtteilSpalte): string
+    {
+        $erlaubt = self::fotoErlaubt('fa');
+        return "(SELECT fa.id FROM verlegeort_fotos fa
+                   JOIN verlegeorte va ON va.id = fa.verlegeort_id
+                   JOIN adress_lokationen ala ON ala.id = va.adress_lokation_id
+                  WHERE ala.stadtteil_id = $stadtteilSpalte AND $erlaubt
+                    AND EXISTS (SELECT 1 FROM stolpersteine sa WHERE sa.verlegeort_id = va.id AND sa.status = 'freigegeben')
+                  ORDER BY fa.hauptbild DESC, fa.typ = 'steine' DESC, fa.id LIMIT 1)";
+    }
+
+    /** Alle Fotos, die die Website zeigen darf (Auswahl für Startbild und Stadtteilbilder) */
+    public function zeigbareOrtfotos(): array
+    {
+        return $this->pdo->query(
+            "SELECT f.id, f.typ, f.hauptbild, f.beschreibung, f.verlegeort_id,
+                    CONCAT_WS(' ', str.name, v.hausnummer_aktuell) AS ort,
+                    st.id AS stadtteil_id, st.name AS stadtteil
+             FROM verlegeort_fotos f
+             JOIN verlegeorte v ON v.id = f.verlegeort_id
+             LEFT JOIN adress_lokationen al ON al.id = v.adress_lokation_id
+             LEFT JOIN strassen str ON str.id = al.strasse_id
+             LEFT JOIN stadtteile st ON st.id = al.stadtteil_id
+             WHERE " . self::fotoErlaubt('f') . "
+               AND EXISTS (SELECT 1 FROM stolpersteine s WHERE s.verlegeort_id = v.id AND s.status = 'freigegeben')
+             ORDER BY st.name, ort, f.hauptbild DESC, f.typ = 'steine' DESC, f.id"
+        )->fetchAll();
+    }
+
+    /** Stadtteile mit freigegebenen Steinen: gewähltes und automatisches Foto */
+    public function stadtteilBilder(): array
+    {
+        return $this->pdo->query(
+            "SELECT st.id, st.name, st.website_foto_id,
+                    " . self::stadtteilFotoAutomatisch('st.id') . " AS automatisch_foto_id
+             FROM stadtteile st
+             WHERE EXISTS (SELECT 1 FROM stolpersteine s
+                             JOIN verlegeorte v ON v.id = s.verlegeort_id
+                             JOIN adress_lokationen al ON al.id = v.adress_lokation_id
+                            WHERE al.stadtteil_id = st.id AND s.status = 'freigegeben')
+             ORDER BY st.name"
+        )->fetchAll();
     }
 
     // =========================================================================

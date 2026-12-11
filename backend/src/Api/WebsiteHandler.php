@@ -13,11 +13,12 @@ use Stolpersteine\Config\Config;
 use Stolpersteine\Config\Database;
 use Stolpersteine\Config\Logger;
 use Stolpersteine\Repository\AuditRepository;
+use Stolpersteine\Repository\OeffentlichRepository;
 use Stolpersteine\Service\FotoException;
 use Stolpersteine\Service\LizenzService;
 
 /**
- * Verwaltung der öffentlichen Website: Prüflisten, Lizenzen, Quellen, Hinweise, QR-Codes.
+ * Verwaltung der öffentlichen Website: Prüflisten, Lizenzen, Quellen, Hinweise, Bilder, QR-Codes.
  */
 class WebsiteHandler extends BaseHandler
 {
@@ -255,6 +256,85 @@ class WebsiteHandler extends BaseHandler
         AuditRepository::log($user['benutzername'], 'UPDATE', 'hinweise', $id, null, ['status' => $status]);
         Logger::get()->info('Hinweis-Status geändert', ['id' => $id, 'status' => $status]);
         Response::success(['id' => $id, 'status' => $status]);
+    }
+
+    // GET /website/bilder — Startbild, Bild je Stadtteil und alle zeigbaren Fotos zur Auswahl
+    public function bilder(array $params): void
+    {
+        Auth::required();
+        $repo  = new OeffentlichRepository();
+        $start = $this->pdo->query("SELECT wert FROM konfiguration WHERE schluessel = 'startseite_ortfoto_id'")->fetchColumn();
+        $daten = [
+            'startbild_id' => $start !== false && $start !== null && $start !== '' ? (int) $start : null,
+            'stadtteile'   => array_map(fn($r) => [
+                'id'                  => (int) $r['id'],
+                'name'                => $r['name'],
+                'website_foto_id'     => $r['website_foto_id'] !== null ? (int) $r['website_foto_id'] : null,
+                'automatisch_foto_id' => $r['automatisch_foto_id'] !== null ? (int) $r['automatisch_foto_id'] : null,
+            ], $repo->stadtteilBilder()),
+            'fotos'        => array_map(fn($f) => $f + ['id' => (int) $f['id']], $repo->zeigbareOrtfotos()),
+        ];
+        Logger::get()->debug('Website-Bilder geladen', ['fotos' => count($daten['fotos']), 'stadtteile' => count($daten['stadtteile'])]);
+        Response::success($daten);
+    }
+
+    // PUT /website/startbild  {foto_id: 14 | null}
+    public function startbildSetzen(array $params): void
+    {
+        $user   = Auth::requireAdmin();
+        $fotoId = $this->fotoIdAusBody();
+        $alt    = $this->pdo->query("SELECT wert FROM konfiguration WHERE schluessel = 'startseite_ortfoto_id'")->fetchColumn();
+
+        $this->pdo->prepare("UPDATE konfiguration SET wert = ? WHERE schluessel = 'startseite_ortfoto_id'")
+            ->execute([$fotoId !== null ? (string) $fotoId : null]);
+        AuditRepository::log($user['benutzername'], 'UPDATE', 'konfiguration', 0,
+            ['startseite_ortfoto_id' => $alt], ['startseite_ortfoto_id' => $fotoId]);
+        Logger::get()->info('Startbild der Website geändert', ['foto_id' => $fotoId, 'benutzer' => $user['benutzername']]);
+        Response::success(['startbild_id' => $fotoId]);
+    }
+
+    // PUT /website/stadtteile/{id}/foto  {foto_id: 14 | null}  — null = automatisch
+    public function stadtteilFotoSetzen(array $params): void
+    {
+        $user = Auth::requireAdmin();
+        $id   = $this->intParam($params, 'id');
+        $stmt = $this->pdo->prepare('SELECT website_foto_id FROM stadtteile WHERE id = ?');
+        $stmt->execute([$id]);
+        $alt = $stmt->fetch();
+        if ($alt === false) {
+            Response::error('Stadtteil nicht gefunden.', 404);
+        }
+        $fotoId = $this->fotoIdAusBody($id);
+
+        $this->pdo->prepare('UPDATE stadtteile SET website_foto_id = ? WHERE id = ?')->execute([$fotoId, $id]);
+        AuditRepository::log($user['benutzername'], 'UPDATE', 'stadtteile', $id, $alt, ['website_foto_id' => $fotoId]);
+        Logger::get()->info('Stadtteil-Bild der Website geändert', ['stadtteil_id' => $id, 'foto_id' => $fotoId, 'benutzer' => $user['benutzername']]);
+        Response::success(['id' => $id, 'website_foto_id' => $fotoId]);
+    }
+
+    /**
+     * foto_id aus dem Body: null erlaubt, sonst muss die Website das Foto zeigen dürfen
+     * (eigenes Foto oder Lizenz, Ort mit freigegebenem Stein) und es im Stadtteil liegen.
+     */
+    private function fotoIdAusBody(?int $stadtteilId = null): ?int
+    {
+        $body = $this->jsonBody();
+        if (!array_key_exists('foto_id', $body)) {
+            Response::error('foto_id fehlt (Zahl oder null).', 422);
+        }
+        if ($body['foto_id'] === null || $body['foto_id'] === '') {
+            return null;
+        }
+        $fotoId = (int) $body['foto_id'];
+        $passend = array_filter((new OeffentlichRepository())->zeigbareOrtfotos(), fn($f) => (int) $f['id'] === $fotoId
+            && ($stadtteilId === null || (int) $f['stadtteil_id'] === $stadtteilId));
+        if ($passend === []) {
+            Logger::get()->warning('Website-Bild abgelehnt', ['foto_id' => $fotoId, 'stadtteil_id' => $stadtteilId]);
+            Response::error($stadtteilId === null
+                ? 'Dieses Foto kann die Website nicht zeigen (keine Lizenzangabe oder kein freigegebener Stein am Ort).'
+                : 'Dieses Foto gehört nicht zu einem Verlegeort im Stadtteil oder kann nicht gezeigt werden.', 422);
+        }
+        return $fotoId;
     }
 
     // GET /website/qrcode/{id} — QR-Code (SVG) für die Verlegeort-Seite

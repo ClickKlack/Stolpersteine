@@ -481,4 +481,15 @@ CREATE TABLE IF NOT EXISTS hinweise (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
+-- ------------------------------------------------------------
+-- Bild je Stadtteil für die öffentliche Website (Migration 013)
+-- Steht hier, weil verlegeort_fotos erst nach stadtteile angelegt wird.
+-- ------------------------------------------------------------
+
+ALTER TABLE stadtteile
+    ADD COLUMN IF NOT EXISTS website_foto_id INT NULL
+        COMMENT 'Gewähltes Verlegeort-Foto für die Stadtteil-Kachel der Website (NULL = automatisch)'
+        AFTER wikipedia_stolpersteine,
+    ADD CONSTRAINT fk_stadtteil_website_foto FOREIGN KEY IF NOT EXISTS (website_foto_id) REFERENCES verlegeort_fotos(id) ON DELETE SET NULL;
+
 -- Standard-Templates werden über backend/db/templates.sql eingespielt.

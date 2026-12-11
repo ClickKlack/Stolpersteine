@@ -547,7 +547,8 @@ Ausstehend: –
 - Suche: einfach, erweitert, Volltext in Dokumenttexten (`dokument_texte`); PDFs werden nur verlinkt, nie ausgeliefert
 - Bilder über `/bild/…` mit Bildnachweis; Commons-Bilder ohne Lizenzdaten werden nicht gezeigt
 - Verwaltungsseite *Website*: Prüflisten, Lizenzen nachladen, Quellen, Hinweise, Konfiguration, QR-Codes
-- Migrationen 010 (Quellen, Konfiguration), 011 (Dokumenttexte), 012 (Hinweise)
+- Verwaltung → Website → Bilder: Startbild und Bild je Stadtteil wählbar (sonst automatisch)
+- Migrationen 010 (Quellen, Konfiguration), 011 (Dokumenttexte), 012 (Hinweise), 013 (Bild je Stadtteil)
 
 ### ✅ Phase 9: Benutzerverwaltung & Passwort-Reset
 - Admin-CRUD für Benutzer: Liste (Filter), Anlegen, Bearbeiten, Löschen
