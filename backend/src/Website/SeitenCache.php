@@ -27,7 +27,9 @@ final class SeitenCache
 
     private function datei(string $uri): string
     {
-        $schluessel = md5(self::VERSION . '|' . $this->stand . '|' . $uri);
+        // Die Basis-URL gehört in den Schlüssel: Ohne app.website_url stammt sie aus dem Host-Header,
+        // und eine Anfrage mit gefälschtem Host darf keine Seite mit fremden Links für alle cachen.
+        $schluessel = md5(self::VERSION . '|' . $this->stand . '|' . Links::basis() . '|' . $uri);
         return $this->verzeichnis . '/' . substr($schluessel, 0, 2) . '/' . $schluessel . '.json';
     }
 
