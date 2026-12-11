@@ -1,0 +1,17 @@
+meta {
+  name: Website – Hinweise (neu)
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/website/hinweise?status=neu
+  body: none
+  auth: none
+}
+
+tests {
+  test("Status 200", function() {
+    expect(res.status).to.equal(200);
+  });
+}

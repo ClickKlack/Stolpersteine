@@ -1,0 +1,18 @@
+meta {
+  name: Website – QR-Code Verlegeort
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/website/qrcode/{{verlegeortId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("SVG", function() {
+    expect(res.status).to.equal(200);
+    expect(res.headers["content-type"]).to.contain("image/svg+xml");
+  });
+}

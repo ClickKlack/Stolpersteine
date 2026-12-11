@@ -117,6 +117,7 @@ $richtung = $lageplan->obenRichtung();
                 </li>
             <?php endforeach; ?>
         </ol>
+        <?= $view->teil('teile/nachweisliste', ['steine' => $steine]) ?>
     </section>
 
     <?php if (!empty($ort['bemerkung_historisch'])): ?>

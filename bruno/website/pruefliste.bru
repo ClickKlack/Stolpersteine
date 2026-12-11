@@ -1,0 +1,20 @@
+meta {
+  name: Website – Prüflisten
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/website/pruefliste
+  body: none
+  auth: none
+}
+
+tests {
+  test("Prüflisten vorhanden", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.data).to.have.property("bilder_ohne_lizenz");
+    expect(res.body.data).to.have.property("dokumente_ohne_text");
+    expect(res.body.data).to.have.property("hinweise_neu");
+  });
+}

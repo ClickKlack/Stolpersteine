@@ -17,5 +17,9 @@ tests {
     expect(res.body.data).to.have.property("personen");
     expect(res.body.data).to.have.property("strassen");
     expect(res.body.data).to.have.property("stadtteile");
+    expect(res.body.data).to.have.property("verlegeorte");
+    expect(res.body.data).to.have.property("biografien");
+    expect(res.body.data).to.have.property("erste_verlegung");
+    expect(res.body.data).to.have.property("letzte_verlegung");
   });
 }

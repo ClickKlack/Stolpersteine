@@ -1,0 +1,18 @@
+meta {
+  name: Website – Fotos ohne Lizenz
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/website/lizenzen
+  body: none
+  auth: none
+}
+
+tests {
+  test("Status 200", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.data).to.be.an("array");
+  });
+}

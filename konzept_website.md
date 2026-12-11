@@ -1,6 +1,6 @@
 # Öffentliche Website – Gesamtkonzept
 
-Stand: 11.12.2026 · ergänzt [projekt_solptersteine.md](projekt_solptersteine.md)
+Stand: 11.12.2026 · ergänzt [projekt_solptersteine.md](projekt_solptersteine.md) · umgesetzt im Branch `feature/website-neu` (Abschnitt 13)
 
 ## 0. Ausgangslage
 
@@ -175,8 +175,12 @@ aus `verlegeort_foto_zuschnitte`), sonst eine Inschrift-Kachel (siehe 7.3). Klic
 wird angezeigt, wo die Hauswand liegt, damit man sich vor Ort zurechtfindet. Ohne Rasterdaten wird stattdessen eine einfache Reihe gezeigt.
 Die Kacheln sind Links mit Alternativtext; der Lageplan ist also auch ohne Bilder bedienbar.
 
-**Nicht freigegebene Steine am selben Ort:** Sie erscheinen im Lageplan als neutrale, namenlose Zelle („weiterer Stein, Angaben in Bearbeitung“).
-So stimmt das Bild mit der Wirklichkeit vor Ort überein, ohne ungeprüfte Daten zu zeigen. *(Entscheidung offen, siehe Abschnitt 11.)*
+**Nicht freigegebene Steine am selben Ort:** Sie werden **ganz ausgeblendet** (Entscheidung 11.12.2026). Der Lageplan wird dabei verdichtet:
+Zeilen und Spalten, in denen danach kein freigegebener Stein mehr liegt, entfallen; die relative Anordnung der übrigen Steine bleibt erhalten.
+Ein Ort ohne freigegebenen Stein ist öffentlich nicht vorhanden (404).
+
+**Ausrichtung:** `lageplan_drehung` ist die Peilung (Grad) der Oberkante des Rasters. Daraus werden ein Nordpfeil und ein Satz
+wie „Oben im Plan ist Nordosten“ abgeleitet.
 
 **Reihenfolge der Personen:** nach Rasterposition (Zeile, Spalte), sonst nach Geburtsdatum. Familien erscheinen so zusammen, wie sie verlegt wurden.
 
@@ -394,26 +398,27 @@ Eine Hash-SPA wird schlecht indexiert, lädt langsamer und funktioniert ohne Jav
 - Alpine.js für: Live-Vorschläge der Suche, Ausklappen der erweiterten Suche, Lageplan-Interaktion, Bildvergrößerung.
 - Leaflet nur auf Karten-, Orts- und Stadtteilseiten.
 - Alle Bibliotheken und Schriften **selbst gehostet** (kein unpkg, kein Google Fonts).
-- Seiten-Cache als Datei (z. B. 10 Minuten), geleert bei Änderungen an freigegebenen Datensätzen.
+- Seiten-Cache als Datei (`storage/cache/seiten`). Der Schlüssel enthält Datenstand, Konfigurationsstand und Codestand, ein Leeren ist darum nie nötig. Suche und Formulare werden nicht gecacht.
 
 Alternative: SPA behalten und auf History-Routing umstellen. Das braucht trotzdem serverseitige Meta-Daten für Vorschauen und Suchmaschinen
 und spart darum kaum Aufwand.
 
-### 10.2 Öffentliche API (für Karte, Suche, Vorschläge)
+### 10.2 Datenrouten der Website und öffentliche API
 
-| Endpunkt | Zweck |
+Die Website rendert alle Seiten selbst und liest direkt über `OeffentlichRepository`. Für die wenigen JavaScript-Teile liefert sie
+eigene Datenrouten unter derselben Domain (kein CORS, gemeinsamer Cache):
+
+| Route | Zweck |
 |---|---|
-| `GET /public/statistiken` | erweitert um `verlegeorte`, `biografien`, `erste_verlegung`, `letzte_verlegung` |
-| `GET /public/karte` | kompakte Liste der Verlegeorte (id, lat, lon, Adresse, Anzahl) für Leaflet |
-| `GET /public/stadtteile` · `/public/stadtteile/{slug}` | Listen und Stadtteilseiten |
-| `GET /public/verlegeorte` · `/public/verlegeorte/{id}` | Ort inkl. Fotos, Raster, Steine, Bildnachweisen |
-| `GET /public/stolpersteine/{id}` | erweitert um Bildnachweis, Rasterposition, Nachbarsteine, weitere Dokumente, Quellenname |
-| `GET /public/suche` | Parameter der erweiterten Suche + `dok=1`, gruppierte Treffer, Textausschnitte |
-| `GET /public/vorschlaege?q=` | Live-Vorschläge |
-| `GET /public/bilder/{typ}/{id}/{groesse}` | Bildauslieferung (siehe 7.4) |
-| `GET /public/naehe?lat=&lon=` | nächstgelegene Verlegeorte |
+| `GET /daten/karte.json` | kompakte Liste der Verlegeorte (id, lat, lon, Adresse, Anzahl) für Leaflet |
+| `GET /daten/vorschlaege?q=` | Live-Vorschläge ab 3 Zeichen, max. 60 Anfragen/Minute je IP |
+| `GET /daten/naehe?lat=&lon=` | nächstgelegene Verlegeorte, max. 30 Anfragen/Minute je IP |
+| `GET /bild/{typ}/{id}/{groesse}` | Bildauslieferung (siehe 7.4) |
+| `GET /qr/ort/{id}.svg` | QR-Code für die Druckansicht |
+| `GET /sitemap.xml`, `/robots.txt` | Auffindbarkeit |
 
-Alle mit Logging nach Projektkonvention, `Cache-Control` und `ETag`, Begrenzung der Anfragen pro IP für Suche und Vorschläge.
+Die JSON-API unter `/api/public/*` bleibt für Dritte unverändert erhalten; `statistiken` ist um `verlegeorte`, `biografien`,
+`erste_verlegung` und `letzte_verlegung` erweitert.
 
 ### 10.3 Auffindbarkeit
 
@@ -433,21 +438,24 @@ Alle mit Logging nach Projektkonvention, `Cache-Control` und `ETag`, Begrenzung 
 
 - Keine Cookies, kein Tracking. Optional serverseitige, anonyme Zugriffszahlen.
 - Kartenkacheln: eigener Kachel-Proxy oder Hinweis in der Datenschutzerklärung (OSM-Server erhalten IP-Adressen).
-- Fehlermeldeformular ohne Pflichtangabe von E-Mail; mit Honeypot statt Captcha.
+- Fehlermeldeformular ohne Pflichtangabe von E-Mail; mit Honeypot und signierter Zeitmarke statt Captcha, höchstens 5 Hinweise pro Stunde je IP (nur als Hash gespeichert). Eingänge erscheinen in der Verwaltung (Seite *Website*), eine Mail-Benachrichtigung gibt es nicht.
 
 ---
 
-## 11. Offene Entscheidungen
+## 11. Entscheidungen
 
-| # | Frage | Vorschlag |
+Am 11.12.2026 entschieden:
+
+| # | Frage | Entscheidung |
 |---|---|---|
-| 1 | Serverseitiges Rendering oder SPA beibehalten? | Serverseitig (10.1) |
-| 2 | Nicht freigegebene Steine am Ort im Lageplan zeigen? | Ja, als namenlose Zelle |
-| 3 | Eigene Fotos: Projekt-Nachweis zeigen, obwohl `foto_eigenes` das bisher abschaltet? | Ja, kurz und einheitlich |
-| 4 | Quelle der Kurzbiografien – woher stammen die Texte? | Feld `biografie_quelle`, Bestand einmalig befüllen |
-| 5 | „An diesem Tag“ auf der Startseite? | Ja, zurückhaltend formuliert |
-| 6 | Fehlermeldung per Formular oder `mailto:`? | Formular, Eingänge in der Verwaltung |
-| 7 | Englische Fassung? | Später: Oberfläche zweisprachig, Biografien nur deutsch |
+| 1 | Serverseitiges Rendering oder SPA beibehalten? | Serverseitig in PHP (10.1) |
+| 2 | Nicht freigegebene Steine am Ort im Lageplan zeigen? | Nein, ganz ausblenden und Raster verdichten (4) |
+| 3 | Eigene Fotos: Projekt-Nachweis zeigen? | Ja, kurz und einheitlich aus `konfiguration` |
+| 4 | Commons-Fotos ohne Lizenzdaten? | Erst nachladen; ohne Lizenzdaten wird kein Bild gezeigt |
+| 5 | Quelle der Kurzbiografien | Feld `biografie_quelle`, sonst `biografie_quelle_standard` |
+| 6 | „An diesem Tag“ auf der Startseite? | Ja, zurückhaltend formuliert, nur bei tagesgenauen Daten |
+| 7 | Fehlermeldung per Formular oder `mailto:`? | Formular, Eingänge in der Verwaltung, ohne Mail |
+| 8 | Englische Fassung? | Später, nicht Teil dieses Umbaus |
 
 ---
 
@@ -475,3 +483,18 @@ Alle mit Logging nach Projektkonvention, `Cache-Control` und `ETag`, Begrenzung 
 
 **Phase 5 – Feinschliff**
 11. SEO (Sitemap, strukturierte Daten), Seiten-Cache, Barrierefreiheitsprüfung, `/quellen`, Fehlermeldeformular, „An diesem Tag“
+
+---
+
+## 13. Stand der Umsetzung
+
+Alle Phasen 0–5 sind im Branch `feature/website-neu` umgesetzt.
+
+- **Code:** `backend/src/Website/` (Front-Controller, Seiten, Bilder, Suche, Cache), `backend/src/Repository/OeffentlichRepository.php`
+  (alle öffentlichen Abfragen), `website/index.php`, `website/templates/`, `website/assets/`.
+- **Entwicklung:** `./dev.sh` startet die Website mit `website/router.php` auf `localhost:8002`.
+- **Prüfung:** `scripts/check-website.sh [Basis-URL]` ruft alle Seitentypen auf und prüft Status, Slug-Umleitungen,
+  404 für nicht Freigegebenes und dass keine Antwort auf gespiegelte PDFs verweist.
+- **Produktion:** Migrationen 010–012 einspielen, `vendor/` mitdeployen, optional `website_url` in `config.php` setzen
+  (sonst wird die Basis-URL aus der Anfrage abgeleitet). Fehlt `pdftotext` auf dem Server, extrahiert `smalot/pdfparser`;
+  alternativ `dokument_texte` aus der lokalen Datenbank übertragen.

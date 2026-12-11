@@ -58,6 +58,7 @@ $query = fn(array $neu) => '/steine?' . http_build_query(array_filter(array_merg
     </tbody>
 </table>
 </div>
+<?= $view->teil('teile/nachweisliste', ['steine' => $steine]) ?>
 
 <?php if ($seiten > 1): ?>
 <nav class="seitenwahl" aria-label="Seiten">
