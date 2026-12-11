@@ -476,7 +476,7 @@ final class Seiten
 
     public function ueber(array $p): Antwort
     {
-        return $this->infoSeite('ueber', 'Über das Projekt', 'ueber_html');
+        return $this->infoSeite('ueber', 'Über diese Website', 'ueber_html');
     }
 
     public function impressum(array $p): Antwort

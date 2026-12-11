@@ -111,7 +111,7 @@ $assetVersion = '1';
     <div class="fuss-innen">
         <nav aria-label="Weitere Seiten">
             <ul>
-                <li><a href="/ueber">Über das Projekt</a></li>
+                <li><a href="/ueber">Über diese Website</a></li>
                 <li><a href="/quellen">Quellen &amp; Bildnachweise</a></li>
                 <li><a href="/hinweis">Fehler melden</a></li>
                 <li><a href="/impressum">Impressum</a></li>

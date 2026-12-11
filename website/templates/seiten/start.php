@@ -112,5 +112,5 @@ $kacheln = [
     <p>Stolpersteine sind kleine Gedenktafeln aus Messing, die vor dem letzten frei gewählten Wohnort von Menschen in den Gehweg eingelassen werden,
        die in der Zeit des Nationalsozialismus verfolgt, vertrieben, deportiert oder ermordet wurden. Jeder Stein nennt einen Namen
        und erzählt in wenigen Worten ein Schicksal.</p>
-    <p><a href="/ueber">Mehr über das Projekt</a></p>
+    <p><a href="/ueber">Mehr über diese Website</a></p>
 </section>
