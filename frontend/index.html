@@ -19,6 +19,7 @@
 <script src="js/icons.js"></script>
 <script src="js/api.js"></script>
 <script src="js/commons-abgleich.js"></script>
+<script src="js/bild-zuschnitt.js"></script>
 <script src="js/pages/login.js"></script>
 <script src="js/pages/dashboard.js"></script>
 <script src="js/pages/personen.js"></script>
@@ -1217,6 +1218,9 @@
                                                         <button type="button" class="btn-icon btn-outlined"
                                                                 :disabled="fotoLaden" @click="fotoDrehen(90)"
                                                                 title="90° nach rechts drehen" aria-label="Nach rechts drehen">⟳</button>
+                                                        <button type="button" class="btn-icon btn-outlined"
+                                                                :disabled="fotoLaden" @click="fotoZuschneiden()"
+                                                                title="Foto zuschneiden" aria-label="Zuschneiden">⛶</button>
                                                     </span>
                                                 </template>
                                                 <template x-if="editId !== null && form.foto_pfad">
@@ -1988,6 +1992,8 @@
                                                                         @click="fotoDrehen(foto, 270)" title="90° nach links drehen" aria-label="Nach links drehen">⟲</button>
                                                                 <button type="button" class="outline vfoto-dreh" :disabled="!!fotoBusy[foto.id]"
                                                                         @click="fotoDrehen(foto, 90)" title="90° nach rechts drehen" aria-label="Nach rechts drehen">⟳</button>
+                                                                <button type="button" class="outline vfoto-dreh" :disabled="!!fotoBusy[foto.id]"
+                                                                        @click="fotoZuschneiden(foto)" title="Foto zuschneiden" aria-label="Zuschneiden">⛶</button>
                                                             </span>
                                                         </template>
                                                         <button type="button" class="outline" :disabled="!!fotoBusy[foto.id]"
@@ -5049,6 +5055,61 @@
 
             </main>
         </div>
+    </template>
+
+    <!-- ----------------------------------------------------------------
+         BILD ZUSCHNEIDEN (Stein- und Verlegeort-Fotos)
+         ---------------------------------------------------------------- -->
+    <template x-if="$store.bildZuschnitt.offen">
+        <dialog open class="bz-dialog" @keydown.escape.stop.prevent="$store.bildZuschnitt.schliessen()">
+            <article class="bz-artikel" x-data x-init="$nextTick(() => $el.querySelector('.bz-zu')?.focus())">
+                <header class="bz-kopf">
+                    <div>
+                        <strong>Foto zuschneiden</strong>
+                        <small x-show="$store.bildZuschnitt.titel" x-text="$store.bildZuschnitt.titel"></small>
+                    </div>
+                    <button type="button" class="btn-icon btn-outlined bz-zu" @click="$store.bildZuschnitt.schliessen()"
+                            :disabled="!!$store.bildZuschnitt.laeuft" aria-label="Schließen">✕</button>
+                </header>
+
+                <div class="bz-leiste">
+                    <span class="bz-label">Seitenverhältnis</span>
+                    <template x-for="v in $store.bildZuschnitt.verhaeltnisse" :key="v.label">
+                        <button type="button" class="outline secondary"
+                                :class="$store.bildZuschnitt.verhaeltnis === v.wert && 'bz-aktiv'"
+                                @click="$store.bildZuschnitt.verhaeltnisSetzen(v.wert)" x-text="v.label"></button>
+                    </template>
+                    <button type="button" class="outline secondary" @click="$store.bildZuschnitt.ganz()" title="Ausschnitt auf das ganze Bild setzen">Ganzes Bild</button>
+                    <span class="bz-masse" x-show="$store.bildZuschnitt.natur.w"
+                          x-text="$store.bildZuschnitt.pixel.w + ' × ' + $store.bildZuschnitt.pixel.h + ' px  (von ' + $store.bildZuschnitt.natur.w + ' × ' + $store.bildZuschnitt.natur.h + ')'"></span>
+                </div>
+
+                <div class="bz-buehne">
+                    <div class="bz-flaeche">
+                        <img :src="$store.bildZuschnitt.url" alt="" draggable="false" @load="$store.bildZuschnitt.geladen($event.target)">
+                        <div class="bz-auswahl"
+                             :style="'left:' + ($store.bildZuschnitt.rahmen.x * 100) + '%; top:' + ($store.bildZuschnitt.rahmen.y * 100) + '%; width:' + ($store.bildZuschnitt.rahmen.w * 100) + '%; height:' + ($store.bildZuschnitt.rahmen.h * 100) + '%'"
+                             @pointerdown="$store.bildZuschnitt.start($event, 'move', $el)">
+                            <span class="bz-drittel"></span>
+                            <template x-for="g in ($store.bildZuschnitt.verhaeltnis ? ['nw','ne','sw','se'] : ['nw','n','ne','e','se','s','sw','w'])" :key="g">
+                                <span class="bz-griff" :class="'bz-' + g" @pointerdown.stop="$store.bildZuschnitt.start($event, g, $el)"></span>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+
+                <template x-if="$store.bildZuschnitt.fehler">
+                    <p style="color:var(--pico-del-color); margin:0.5rem 0 0;" x-text="$store.bildZuschnitt.fehler"></p>
+                </template>
+
+                <footer class="bz-fuss">
+                    <small>Die lokale Datei wird durch den Ausschnitt ersetzt – das lässt sich nicht rückgängig machen.</small>
+                    <button type="button" class="outline" @click="$store.bildZuschnitt.schliessen()" :disabled="!!$store.bildZuschnitt.laeuft">Abbrechen</button>
+                    <button type="button" @click="$store.bildZuschnitt.zuschneiden()" :aria-busy="$store.bildZuschnitt.laeuft"
+                            :disabled="!!($store.bildZuschnitt.laeuft || $store.bildZuschnitt.ganzesBild || !$store.bildZuschnitt.natur.w)">Zuschneiden</button>
+                </footer>
+            </article>
+        </dialog>
     </template>
 
     <!-- ----------------------------------------------------------------

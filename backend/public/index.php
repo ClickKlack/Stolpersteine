@@ -87,6 +87,7 @@ $router->add('DELETE', '/verlegeort-fotos/{id}/datei',         'Stolpersteine\Ap
 $router->add('POST',   '/verlegeort-fotos/{id}/commons-import','Stolpersteine\Api\VerlegeortFotoHandler', 'commonsImport');
 $router->add('GET',    '/verlegeort-fotos/{id}/vergleich',     'Stolpersteine\Api\VerlegeortFotoHandler', 'vergleich');
 $router->add('POST',   '/verlegeort-fotos/{id}/drehen',        'Stolpersteine\Api\VerlegeortFotoHandler', 'drehen');
+$router->add('POST',   '/verlegeort-fotos/{id}/zuschneiden',   'Stolpersteine\Api\VerlegeortFotoHandler', 'zuschneiden');
 
 // Stein-Extraktion aus einem Verlegeort-Foto
 $router->add('GET',    '/verlegeort-fotos/{id}/erfassung',      'Stolpersteine\Api\ZuschnittHandler', 'erfassung');
@@ -118,6 +119,7 @@ $router->add('POST',   '/stolpersteine/{id}/foto/upload',         'Stolpersteine
 $router->add('POST',   '/stolpersteine/{id}/foto/commons-import', 'Stolpersteine\Api\FotoHandler', 'commonsImport');
 $router->add('DELETE', '/stolpersteine/{id}/foto',                'Stolpersteine\Api\FotoHandler', 'delete');
 $router->add('POST',   '/stolpersteine/{id}/foto/drehen',         'Stolpersteine\Api\FotoHandler', 'drehen');
+$router->add('POST',   '/stolpersteine/{id}/foto/zuschneiden',    'Stolpersteine\Api\FotoHandler', 'zuschneiden');
 
 // Dokumente (Literal-Pfade vor {id} registrieren)
 $router->add('GET',    '/dokumente',              'Stolpersteine\Api\DokumenteHandler', 'index');

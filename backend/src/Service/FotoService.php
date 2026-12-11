@@ -314,6 +314,80 @@ class FotoService
             throw new FotoException('Ungültiger Drehwinkel.', 422);
         }
 
+        [$bild, $mime, $datei] = $this->bildLaden($fotoPfad, 'gedreht');
+        $altBreite = imagesx($bild);
+        $altHoehe  = imagesy($bild);
+
+        // imagerotate dreht gegen den Uhrzeigersinn
+        $gedreht = imagerotate($bild, 360 - $grad, 0);
+        imagedestroy($bild);
+        if ($gedreht === false) {
+            throw new FotoException('Drehen fehlgeschlagen.', 500);
+        }
+
+        $ergebnis = $this->bildSpeichern($gedreht, $mime, $fotoPfad, $datei, 'Gedrehtes');
+        Logger::get()->info('Bild gedreht', ['alt' => $fotoPfad, 'neu' => $ergebnis['dateipfad'], 'grad' => $grad]);
+
+        return $ergebnis + ['alt_breite' => $altBreite, 'alt_hoehe' => $altHoehe];
+    }
+
+    /**
+     * Schneidet eine lokale Bilddatei auf ein Rechteck zu.
+     *
+     * Das Rechteck wird relativ zur angezeigten Ausrichtung angegeben (EXIF-Orientierung
+     * wird vorher angewendet), als Anteile 0–1 von Breite und Höhe. Die neue Datei bekommt
+     * einen neuen Namen (Hash-Präfix); die alte wird gelöscht.
+     *
+     * @return array{dateipfad: string, hash: string, breite: int, hoehe: int,
+     *               alt_breite: int, alt_hoehe: int, versatz_x: int, versatz_y: int}
+     */
+    public function zuschneiden(string $fotoPfad, float $x, float $y, float $b, float $h): array
+    {
+        foreach ([$x, $y, $b, $h] as $wert) {
+            if (!is_finite($wert) || $wert < 0 || $wert > 1) {
+                throw new FotoException('Ungültiger Ausschnitt.', 422);
+            }
+        }
+
+        [$bild, $mime, $datei] = $this->bildLaden($fotoPfad, 'zugeschnitten');
+        $altBreite = imagesx($bild);
+        $altHoehe  = imagesy($bild);
+
+        $px = (int) round($x * $altBreite);
+        $py = (int) round($y * $altHoehe);
+        $pb = (int) round(min($b, 1 - $x) * $altBreite);
+        $ph = (int) round(min($h, 1 - $y) * $altHoehe);
+        if ($pb < 20 || $ph < 20) {
+            imagedestroy($bild);
+            throw new FotoException('Der Ausschnitt ist zu klein.', 422);
+        }
+        if ($px === 0 && $py === 0 && $pb >= $altBreite && $ph >= $altHoehe) {
+            imagedestroy($bild);
+            throw new FotoException('Der Ausschnitt umfasst das ganze Bild – nichts zu tun.', 422);
+        }
+
+        $zugeschnitten = imagecrop($bild, ['x' => $px, 'y' => $py, 'width' => $pb, 'height' => $ph]);
+        imagedestroy($bild);
+        if ($zugeschnitten === false) {
+            throw new FotoException('Zuschneiden fehlgeschlagen.', 500);
+        }
+
+        $ergebnis = $this->bildSpeichern($zugeschnitten, $mime, $fotoPfad, $datei, 'Zugeschnittenes');
+        Logger::get()->info('Bild zugeschnitten', [
+            'alt' => $fotoPfad, 'neu' => $ergebnis['dateipfad'],
+            'ausschnitt' => [$px, $py, $pb, $ph], 'vorher' => [$altBreite, $altHoehe],
+        ]);
+
+        return $ergebnis + ['alt_breite' => $altBreite, 'alt_hoehe' => $altHoehe, 'versatz_x' => $px, 'versatz_y' => $py];
+    }
+
+    /**
+     * Lädt eine lokale Bilddatei als GD-Bild, mit angewendeter EXIF-Orientierung.
+     *
+     * @return array{0: \GdImage, 1: string, 2: string}  Bild, MIME-Typ, absoluter Pfad
+     */
+    private function bildLaden(string $fotoPfad, string $wozu): array
+    {
         $datei = $this->uploadDir . '/' . $fotoPfad;
         if (!is_file($datei)) {
             throw new FotoException('Lokale Datei nicht gefunden.', 404);
@@ -326,7 +400,7 @@ class FotoService
             'image/webp' => 'imagecreatefromwebp',
         ];
         if (!isset($laden[$mime])) {
-            throw new FotoException('Dieses Bildformat kann nicht gedreht werden (nur JPEG, PNG, WebP).', 422);
+            throw new FotoException("Dieses Bildformat kann nicht $wozu werden (nur JPEG, PNG, WebP).", 422);
         }
 
         // Große Handyfotos brauchen als GD-Bild mehrere hundert MB
@@ -334,41 +408,41 @@ class FotoService
 
         $bild = @$laden[$mime]($datei);
         if ($bild === false) {
-            Logger::get()->error('Bild zum Drehen nicht lesbar', ['pfad' => $fotoPfad]);
+            Logger::get()->error('Bild nicht lesbar', ['pfad' => $fotoPfad, 'wozu' => $wozu]);
             throw new FotoException('Bild konnte nicht gelesen werden.', 422);
         }
 
-        // EXIF-Orientierung einbacken, damit "rechts" auch rechts ist
+        // EXIF-Orientierung einbacken, damit sich alles auf die angezeigte Ausrichtung bezieht
         if ($mime === 'image/jpeg' && function_exists('exif_read_data')) {
             $orientierung = (int) ((@exif_read_data($datei))['Orientation'] ?? 1);
             $bild = $this->exifOrientierungAnwenden($bild, $orientierung);
         }
-        $altBreite = imagesx($bild);
-        $altHoehe  = imagesy($bild);
+        return [$bild, $mime, $datei];
+    }
 
-        // imagerotate dreht gegen den Uhrzeigersinn
-        $gedreht = imagerotate($bild, 360 - $grad, 0);
-        imagedestroy($bild);
-        if ($gedreht === false) {
-            throw new FotoException('Drehen fehlgeschlagen.', 500);
-        }
-
-        $tmp = tempnam(sys_get_temp_dir(), 'dreh_');
+    /**
+     * Speichert ein bearbeitetes GD-Bild unter neuem Namen (Hash-Präfix, damit Browser-Caches
+     * nicht das alte Bild zeigen) und löscht die alte Datei. Gibt das GD-Bild frei.
+     *
+     * @return array{dateipfad: string, hash: string, breite: int, hoehe: int}
+     */
+    private function bildSpeichern(\GdImage $bild, string $mime, string $fotoPfad, string $datei, string $was): array
+    {
+        $tmp = tempnam(sys_get_temp_dir(), 'bild_');
         $ok  = match ($mime) {
-            'image/jpeg' => imagejpeg($gedreht, $tmp, 92),
-            'image/png'  => imagepng($gedreht, $tmp, 6),
-            'image/webp' => imagewebp($gedreht, $tmp, 90),
+            'image/jpeg' => imagejpeg($bild, $tmp, 92),
+            'image/png'  => imagepng($bild, $tmp, 6),
+            'image/webp' => imagewebp($bild, $tmp, 90),
         };
-        $breite = imagesx($gedreht);
-        $hoehe  = imagesy($gedreht);
-        imagedestroy($gedreht);
+        $breite = imagesx($bild);
+        $hoehe  = imagesy($bild);
+        imagedestroy($bild);
 
         if (!$ok) {
             @unlink($tmp);
-            throw new FotoException('Gedrehtes Bild konnte nicht gespeichert werden.', 500);
+            throw new FotoException("$was Bild konnte nicht gespeichert werden.", 500);
         }
 
-        // Neuer Dateiname: Hash-Präfix austauschen, damit Browser-Caches nicht das alte Bild zeigen
         $hash      = hash_file('sha256', $tmp);
         $verz      = dirname($fotoPfad);
         $name      = preg_replace('/^[0-9a-f]{8}_/', '', basename($fotoPfad));
@@ -376,23 +450,14 @@ class FotoService
 
         if (!rename($tmp, $this->uploadDir . '/' . $neuerPfad)) {
             @unlink($tmp);
-            throw new FotoException('Gedrehtes Bild konnte nicht gespeichert werden.', 500);
+            throw new FotoException("$was Bild konnte nicht gespeichert werden.", 500);
         }
         chmod($this->uploadDir . '/' . $neuerPfad, 0644);
         if ($neuerPfad !== $fotoPfad) {
             @unlink($datei);
         }
 
-        Logger::get()->info('Bild gedreht', ['alt' => $fotoPfad, 'neu' => $neuerPfad, 'grad' => $grad]);
-
-        return [
-            'dateipfad'  => $neuerPfad,
-            'hash'       => $hash,
-            'breite'     => $breite,
-            'hoehe'      => $hoehe,
-            'alt_breite' => $altBreite,
-            'alt_hoehe'  => $altHoehe,
-        ];
+        return ['dateipfad' => $neuerPfad, 'hash' => $hash, 'breite' => $breite, 'hoehe' => $hoehe];
     }
 
     /** Wendet einen EXIF-Orientation-Wert (1–8) auf ein GD-Bild an */

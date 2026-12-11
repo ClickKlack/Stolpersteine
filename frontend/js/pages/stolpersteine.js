@@ -561,6 +561,21 @@ document.addEventListener('alpine:init', () => {
             }
         },
 
+        // Zuschnitt-Dialog für das lokale Stein-Foto; ersetzt die Datei durch den Ausschnitt
+        fotoZuschneiden() {
+            if (this.editId === null || !this.form.foto_pfad) return;
+            Alpine.store('bildZuschnitt').oeffnen({
+                url: this.fotoUrl(this.form.foto_pfad),
+                titel: [this.form.vorname, this.form.nachname].filter(Boolean).join(' '),
+                speichern: async (ausschnitt) => {
+                    const result = await api.post('/stolpersteine/' + this.editId + '/foto/zuschneiden', ausschnitt);
+                    this.form.foto_pfad = result.foto_pfad ?? '';
+                    Alpine.store('notify').success('Foto zugeschnitten.');
+                    if (this.form.wikimedia_commons) this.fotoVergleichen();
+                },
+            });
+        },
+
         // ----- Commons-Import ----------------------------------------------
         // Commons-Abgleich (Prüfsumme, Namenssuche) – setzt bei Übernahme Datei und Lizenz direkt am Stein
         commonsAbgleichOeffnen() {

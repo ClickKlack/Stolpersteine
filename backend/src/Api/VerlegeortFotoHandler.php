@@ -284,6 +284,50 @@ class VerlegeortFotoHandler extends BaseHandler
         Response::success($neu);
     }
 
+    // POST /verlegeort-fotos/{id}/zuschneiden  (JSON: x, y, breite, hoehe – Anteile 0–1 der angezeigten Ausrichtung)
+    public function zuschneiden(array $params): void
+    {
+        $user = Auth::required();
+        $id   = $this->intParam($params, 'id');
+        $alt  = $this->fotoOder404($id);
+        $body = $this->jsonBody();
+
+        if (empty($alt['foto_pfad'])) {
+            Response::error('Nur Fotos mit lokaler Datei können zugeschnitten werden.', 422);
+        }
+
+        try {
+            $ergebnis = $this->fotoService->zuschneiden(
+                $alt['foto_pfad'],
+                (float) ($body['x'] ?? -1), (float) ($body['y'] ?? -1),
+                (float) ($body['breite'] ?? -1), (float) ($body['hoehe'] ?? -1)
+            );
+        } catch (FotoException $e) {
+            Logger::get()->warning('Verlegeort-Foto nicht zugeschnitten', ['id' => $id, 'grund' => $e->getMessage()]);
+            Response::error($e->getMessage(), $e->getCode() ?: 500);
+        }
+
+        $this->repo->update($id, [
+            'foto_pfad' => $ergebnis['dateipfad'],
+            'hash'      => $ergebnis['hash'],
+        ], $user['benutzername']);
+
+        // Bereits gespeicherte Zuschnitt-Ecken (Stein-Extraktion) um den Ausschnitt verschieben
+        $dx = $ergebnis['versatz_x'];
+        $dy = $ergebnis['versatz_y'];
+        $zuschnitte = $this->repo->zuschnittEckenUmrechnen($id, fn(float $x, float $y) => [$x - $dx, $y - $dy]);
+
+        $neu = $this->repo->findById($id);
+        AuditRepository::log($user['benutzername'], 'UPDATE', 'verlegeort_fotos', $id, $alt, $neu);
+        Logger::get()->info('Verlegeort-Foto zugeschnitten', [
+            'id' => $id, 'groesse' => $ergebnis['breite'] . '×' . $ergebnis['hoehe'],
+            'vorher' => $ergebnis['alt_breite'] . '×' . $ergebnis['alt_hoehe'],
+            'zuschnitte' => $zuschnitte, 'von' => $user['benutzername'],
+        ]);
+
+        Response::success($neu);
+    }
+
     // GET /verlegeort-fotos/{id}/vergleich
     public function vergleich(array $params): void
     {

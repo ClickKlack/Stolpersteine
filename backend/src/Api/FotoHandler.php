@@ -164,6 +164,41 @@ class FotoHandler extends BaseHandler
         Response::success($neu);
     }
 
+    // POST /stolpersteine/{id}/foto/zuschneiden  (JSON: x, y, breite, hoehe – Anteile 0–1 der angezeigten Ausrichtung)
+    public function zuschneiden(array $params): void
+    {
+        $user  = Auth::required();
+        $id    = $this->intParam($params, 'id');
+        $stein = $this->steinOder404($id);
+        $body  = $this->jsonBody();
+
+        if (empty($stein['foto_pfad'])) {
+            Response::error('Kein lokales Foto vorhanden.', 422);
+        }
+
+        try {
+            $ergebnis = $this->fotoService->zuschneiden(
+                $stein['foto_pfad'],
+                (float) ($body['x'] ?? -1), (float) ($body['y'] ?? -1),
+                (float) ($body['breite'] ?? -1), (float) ($body['hoehe'] ?? -1)
+            );
+        } catch (FotoException $e) {
+            Logger::get()->warning('Stein-Foto nicht zugeschnitten', ['stein_id' => $id, 'grund' => $e->getMessage()]);
+            Response::error($e->getMessage(), $e->getCode() ?: 500);
+        }
+
+        $this->repo->updateFoto($id, ['foto_pfad' => $ergebnis['dateipfad']], $user['benutzername']);
+
+        $neu = $this->repo->findById($id);
+        AuditRepository::log($user['benutzername'], 'UPDATE', 'stolpersteine', $id, $stein, $neu);
+        Logger::get()->info('Stein-Foto zugeschnitten', [
+            'stein_id' => $id, 'groesse' => $ergebnis['breite'] . '×' . $ergebnis['hoehe'],
+            'vorher' => $ergebnis['alt_breite'] . '×' . $ergebnis['alt_hoehe'], 'von' => $user['benutzername'],
+        ]);
+
+        Response::success($neu);
+    }
+
     // GET /stolpersteine/{id}/foto/vergleich
     public function vergleich(array $params): void
     {

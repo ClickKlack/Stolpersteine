@@ -1569,3 +1569,62 @@ tr.tr-clickable:hover td {
 .ca-manuell-zeile { display: flex; gap: 0.5rem; align-items: flex-start; margin-top: 0.2rem; }
 .ca-manuell-zeile code { flex: 1; white-space: pre-wrap; word-break: break-all; font-size: 0.78rem; padding: 0.3rem 0.5rem; }
 .ca-manuell-zeile button { margin: 0; padding: 0.2rem 0.6rem; font-size: 0.8rem; width: auto; }
+
+/* ----- Bild zuschneiden ---------------------------------------------- */
+dialog.bz-dialog { z-index: 1100; }
+dialog.bz-dialog > article.bz-artikel {
+    width: min(96vw, 1300px);
+    max-width: none;
+    max-height: 96vh;
+    display: flex;
+    flex-direction: column;
+    padding: 1rem 1.2rem;
+}
+.bz-kopf { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.5rem; }
+.bz-kopf small { color: var(--pico-muted-color); margin-left: 0.5rem; }
+.bz-leiste { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; margin-bottom: 0.6rem; }
+.bz-leiste button { margin: 0; width: auto; padding: 0.2rem 0.6rem; font-size: 0.8rem; }
+.bz-leiste button.bz-aktiv { background: var(--pico-primary); border-color: var(--pico-primary); color: var(--pico-primary-inverse); }
+.bz-label { font-size: 0.8rem; color: var(--pico-muted-color); margin-right: 0.2rem; }
+.bz-masse { font-size: 0.8rem; color: var(--pico-muted-color); margin-left: auto; }
+.bz-buehne { flex: 1; min-height: 0; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+.bz-flaeche { position: relative; display: inline-block; line-height: 0; touch-action: none; user-select: none; }
+.bz-flaeche img { display: block; max-width: 100%; max-height: calc(96vh - 13rem); width: auto; height: auto; }
+.bz-auswahl {
+    position: absolute;
+    box-sizing: border-box;
+    border: 2px solid #fff;
+    outline: 1px solid rgba(0, 0, 0, 0.6);
+    box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.55);
+    cursor: move;
+}
+.bz-drittel {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+        linear-gradient(to right, transparent 33.1%, rgba(255,255,255,0.45) 33.1%, rgba(255,255,255,0.45) 33.5%, transparent 33.5%,
+                                  transparent 66.5%, rgba(255,255,255,0.45) 66.5%, rgba(255,255,255,0.45) 66.9%, transparent 66.9%),
+        linear-gradient(to bottom, transparent 33.1%, rgba(255,255,255,0.45) 33.1%, rgba(255,255,255,0.45) 33.5%, transparent 33.5%,
+                                   transparent 66.5%, rgba(255,255,255,0.45) 66.5%, rgba(255,255,255,0.45) 66.9%, transparent 66.9%);
+}
+.bz-griff {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    background: #fff;
+    border: 1px solid rgba(0, 0, 0, 0.6);
+    border-radius: 2px;
+    transform: translate(-50%, -50%);
+}
+.bz-nw { left: 0;    top: 0;    cursor: nwse-resize; }
+.bz-se { left: 100%; top: 100%; cursor: nwse-resize; }
+.bz-ne { left: 100%; top: 0;    cursor: nesw-resize; }
+.bz-sw { left: 0;    top: 100%; cursor: nesw-resize; }
+.bz-n  { left: 50%;  top: 0;    cursor: ns-resize; }
+.bz-s  { left: 50%;  top: 100%; cursor: ns-resize; }
+.bz-e  { left: 100%; top: 50%;  cursor: ew-resize; }
+.bz-w  { left: 0;    top: 50%;  cursor: ew-resize; }
+.bz-fuss { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; margin-top: 0.7rem; }
+.bz-fuss small { color: var(--pico-muted-color); margin-right: auto; }
+.bz-fuss button { margin: 0; width: auto; padding: 0.3rem 0.9rem; }

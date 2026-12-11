@@ -889,6 +889,22 @@ document.addEventListener('alpine:init', () => {
             if (neu && foto.wikimedia_commons && this.fotoVergleich[foto.id]) this.fotoVergleichen(neu);
         },
 
+        // Zuschnitt-Dialog für die lokale Datei; ersetzt sie durch den Ausschnitt
+        fotoZuschneiden(foto) {
+            if (!foto.foto_pfad) return;
+            const typ = this.fotoTypen.find(t => t.wert === foto.typ)?.label || '';
+            Alpine.store('bildZuschnitt').oeffnen({
+                url: this.fotoBildUrl(foto),
+                titel: [typ, foto.beschreibung].filter(Boolean).join(' – '),
+                speichern: async (ausschnitt) => {
+                    const neu = await api.post('/verlegeort-fotos/' + foto.id + '/zuschneiden', ausschnitt);
+                    this.fotos = this.fotos.map(f => f.id === neu.id ? { ...f, ...neu } : f);
+                    Alpine.store('notify').success('Foto zugeschnitten.');
+                    if (neu.wikimedia_commons && this.fotoVergleich[neu.id]) this.fotoVergleichen(neu);
+                },
+            });
+        },
+
         async fotoCommonsImport(foto) {
             const neu = await this._fotoAktion(foto, () => api.post('/verlegeort-fotos/' + foto.id + '/commons-import', {}), 'Bild von Commons heruntergeladen.');
             if (neu) this.fotoVergleichen(neu);
