@@ -50,7 +50,18 @@ INSERT INTO konfiguration (schluessel, wert, beschreibung) VALUES
     ('stadt_land',      'Deutschland',  'Land'),
     ('osm_city_id',     NULL,           'OSM-Relation-ID der Stadt'),
     ('wikidata_city_id',NULL,           'Wikidata-ID der Stadt (z.B. Q1733)'),
-    ('wikipedia_seite', NULL,           'Titel der Wikipedia-Listenseite');
+    ('wikipedia_seite', NULL,           'Titel der Wikipedia-Listenseite'),
+    ('website_titel',                 'Stolpersteine in Magdeburg', 'Titel der öffentlichen Website'),
+    ('website_untertitel',            'Erinnerung an Menschen, die im Nationalsozialismus verfolgt, deportiert und ermordet wurden.', 'Untertitel auf der Startseite'),
+    ('bildnachweis_eigen',            'Stolpersteine Magdeburg', 'Bildnachweis für eigene Fotos'),
+    ('bildnachweis_eigen_lizenz',     NULL, 'Lizenz eigener Fotos (z. B. CC BY-SA 4.0)'),
+    ('bildnachweis_eigen_lizenz_url', NULL, 'Link zur Lizenz eigener Fotos'),
+    ('biografie_quelle_standard',     'Redaktion Stolpersteine Magdeburg', 'Quelle für Kurzbiografien ohne eigene Angabe'),
+    ('startseite_ortfoto_id',         NULL, 'ID eines Verlegeort-Fotos als Bild der Startseite'),
+    ('ueber_html',                    NULL, 'Seite „Über das Projekt“ (HTML)'),
+    ('impressum_html',                NULL, 'Impressum (HTML)'),
+    ('datenschutz_html',              NULL, 'Datenschutzerklärung (HTML)'),
+    ('hinweis_email',                 NULL, 'E-Mail-Adresse für Benachrichtigung über neue Hinweise');
 
 
 -- ------------------------------------------------------------
@@ -68,6 +79,7 @@ CREATE TABLE IF NOT EXISTS personen (
     sterbedatum                 DATE,
     sterbedatum_genauigkeit     ENUM('tag', 'monat', 'jahr'),
     biografie_kurz          TEXT,
+    biografie_quelle        VARCHAR(255)    COMMENT 'Quellenangabe zur Kurzbiografie',
     bemerkung               TEXT            COMMENT 'Freies internes Bemerkungsfeld',
     biografie_dokument_id   INT NULL    COMMENT 'Biografie-Dokument (max. 1 je Person)',
     wikipedia_name          VARCHAR(255),
@@ -406,6 +418,67 @@ CREATE TABLE IF NOT EXISTS validierungen (
     PRIMARY KEY (id),
     CONSTRAINT fk_val_stein FOREIGN KEY (stolperstein_id) REFERENCES stolpersteine(id) ON DELETE CASCADE ON UPDATE CASCADE,
     INDEX idx_stein_system (stolperstein_id, system)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ------------------------------------------------------------
+-- Quellen (Anzeigenamen für Dokument-Domains, öffentliche Website)
+-- ------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS quellen (
+    id              INT             NOT NULL AUTO_INCREMENT,
+    domain          VARCHAR(191)    NOT NULL COMMENT 'z. B. magdeburg.de (ohne www.)',
+    anzeigename     VARCHAR(255)    NOT NULL,
+    url             VARCHAR(255)    NULL COMMENT 'Startseite des Anbieters',
+    nutzungshinweis TEXT            NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_quellen_domain (domain)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO quellen (domain, anzeigename, url) VALUES
+    ('magdeburg.de', 'Landeshauptstadt Magdeburg', 'https://www.magdeburg.de');
+
+
+-- ------------------------------------------------------------
+-- Extrahierter Dokumenttext (Volltextsuche, wird nie vollständig ausgeliefert)
+-- ------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS dokument_texte (
+    dokument_id     INT             NOT NULL,
+    text            LONGTEXT        NULL,
+    seiten          INT             NULL,
+    zeichen         INT             NOT NULL DEFAULT 0,
+    methode         VARCHAR(20)     NOT NULL COMMENT 'pdfparser | leer | fehler',
+    meldung         VARCHAR(255)    NULL,
+    quell_hash      CHAR(64)        NULL COMMENT 'SHA-256 der gespiegelten Datei',
+    extrahiert_am   DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (dokument_id),
+    CONSTRAINT fk_dt_dokument FOREIGN KEY (dokument_id) REFERENCES dokumente(id) ON DELETE CASCADE,
+    FULLTEXT INDEX ft_dokument_text (text)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ------------------------------------------------------------
+-- Hinweise von Besuchern der öffentlichen Website
+-- ------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS hinweise (
+    id              INT             NOT NULL AUTO_INCREMENT,
+    stolperstein_id INT             NULL,
+    verlegeort_id   INT             NULL,
+    seite           VARCHAR(255)    NULL COMMENT 'URL, von der aus der Hinweis gesendet wurde',
+    text            TEXT            NOT NULL,
+    name            VARCHAR(255)    NULL,
+    email           VARCHAR(255)    NULL,
+    status          ENUM('neu','erledigt') NOT NULL DEFAULT 'neu',
+    ip_hash         CHAR(64)        NULL,
+    erstellt_am     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    erledigt_am     DATETIME        NULL,
+    erledigt_von    VARCHAR(100)    NULL,
+    PRIMARY KEY (id),
+    INDEX idx_hinweise_status (status),
+    CONSTRAINT fk_hw_stein FOREIGN KEY (stolperstein_id) REFERENCES stolpersteine(id) ON DELETE SET NULL,
+    CONSTRAINT fk_hw_ort   FOREIGN KEY (verlegeort_id)   REFERENCES verlegeorte(id)   ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 

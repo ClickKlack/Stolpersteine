@@ -52,6 +52,8 @@ document.addEventListener('alpine:init', () => {
         downloadAllProgress: { done: 0, total: 0, errors: 0 },
         refreshingDateinamen: false,
         refreshDateinamenProgress: { done: 0, total: 0 },
+        extractingAll: false,
+        extractAllProgress: { done: 0, total: 0, errors: 0 },
 
         // ----- Löschen -------------------------------------------------------
         deleteId: null,
@@ -432,6 +434,48 @@ document.addEventListener('alpine:init', () => {
                 Alpine.store('notify').success(`${done} Dokument(e) heruntergeladen.`);
             } else {
                 Alpine.store('notify').error(`${done - errors} von ${done} heruntergeladen, ${errors} Fehler.`);
+            }
+        },
+
+        // ----- Volltext für die Website -------------------------------------
+        textStatusLabel(dok) {
+            if (!dok.spiegel_pfad) return '–';
+            if (!dok.text_methode) return 'offen';
+            if (dok.text_methode === 'leer') return 'kein Text';
+            if (dok.text_methode === 'fehler') return 'Fehler';
+            return '✓';
+        },
+
+        textStatusClass(dok) {
+            if (!dok.text_methode) return '';
+            return ['leer', 'fehler'].includes(dok.text_methode) ? 'color-error' : 'color-ok';
+        },
+
+        async extractAllTexts() {
+            const candidates = this.dokumente.filter(d => d.spiegel_pfad);
+            if (candidates.length === 0) return;
+            this.extractingAll = true;
+            this.extractAllProgress = { done: 0, total: candidates.length, errors: 0 };
+            for (const dok of candidates) {
+                try {
+                    const r = await api.post('/dokumente/' + dok.id + '/text', {});
+                    const idx = this.dokumente.findIndex(d => d.id === dok.id);
+                    if (idx !== -1) {
+                        this.dokumente[idx] = { ...this.dokumente[idx], text_methode: r.methode, text_zeichen: r.zeichen };
+                    }
+                    if (['leer', 'fehler'].includes(r.methode)) this.extractAllProgress.errors++;
+                } catch (e) {
+                    this.extractAllProgress.errors++;
+                } finally {
+                    this.extractAllProgress.done++;
+                }
+            }
+            this.extractingAll = false;
+            const { done, errors } = this.extractAllProgress;
+            if (errors === 0) {
+                Alpine.store('notify').success(`Text aus ${done} Dokument(en) extrahiert.`);
+            } else {
+                Alpine.store('notify').error(`${done - errors} von ${done} mit Text, ${errors} ohne Text oder mit Fehler.`);
             }
         },
 

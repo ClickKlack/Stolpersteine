@@ -22,6 +22,8 @@ return [
         'log_dir'      => __DIR__ . '/../storage/logs',     // Lokal: neben config.php; Produktion: stst/storage/logs
         'spiegel_dir'  => __DIR__ . '/../storage/spiegel',  // lokale PDF-Spiegelung, nicht web-zugänglich
         'base_url'         => 'https://example.com',
+        // Öffentliche Adresse der Website (für QR-Codes aus der Verwaltung). Ohne Angabe: Schema + Host von base_url.
+        // 'website_url'  => 'https://example.com',
         // Kennung dieser Installation für Export/Import-Dateien (z. B. Zuschnitt-ZIP ↔ inschriften.json).
         // Leer lassen: wird automatisch in storage/instanz-id erzeugt. instanz_name erscheint in Fehlermeldungen.
         // 'instanz_id'   => '',
