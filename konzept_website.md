@@ -412,7 +412,7 @@ eigene Datenrouten unter derselben Domain (kein CORS, gemeinsamer Cache):
 |---|---|
 | `GET /daten/karte.json` | kompakte Liste der Verlegeorte (id, lat, lon, Adresse, Anzahl) für Leaflet |
 | `GET /daten/vorschlaege?q=` | Live-Vorschläge ab 3 Zeichen, max. 60 Anfragen/Minute je IP |
-| `GET /daten/naehe?lat=&lon=` | nächstgelegene Verlegeorte, max. 30 Anfragen/Minute je IP |
+| `POST /daten/naehe` | nächstgelegene Verlegeorte, max. 30 Anfragen/Minute je IP; Standort im Body, nicht in der URL |
 | `GET /bild/{typ}/{id}/{groesse}` | Bildauslieferung (siehe 7.4) |
 | `GET /qr/ort/{id}.svg` | QR-Code für die Druckansicht |
 | `GET /sitemap.xml`, `/robots.txt` | Auffindbarkeit |

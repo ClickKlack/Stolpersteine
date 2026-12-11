@@ -131,7 +131,11 @@ document.addEventListener('alpine:init', () => {
             navigator.geolocation.getCurrentPosition(async pos => {
                 try {
                     const { latitude, longitude } = pos.coords;
-                    const res = await fetch(`/daten/naehe?lat=${latitude.toFixed(5)}&lon=${longitude.toFixed(5)}`);
+                    // POST, damit der Standort nicht in der URL (und damit in Server-Protokollen) steht
+                    const res = await fetch('/daten/naehe', {
+                        method: 'POST',
+                        body: new URLSearchParams({ lat: latitude.toFixed(4), lon: longitude.toFixed(4) }),
+                    });
                     if (!res.ok) throw new Error();
                     this.orte = await res.json();
                     if (!this.orte.length) this.fehler = 'In Ihrer Nähe (20 km) liegen keine Stolpersteine.';

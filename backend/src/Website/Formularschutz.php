@@ -68,4 +68,19 @@ final class Formularschutz
         }
         return $anzahl <= $max;
     }
+
+    /**
+     * Speicherfristen der Hinweise (Datenschutzerklärung):
+     * IP-Hash nach 24 Stunden entfernen (nur für den Spamschutz innerhalb einer Stunde nötig),
+     * erledigte Hinweise nach 12 Monaten löschen.
+     * Läuft beim Absenden eines Hinweises und beim Öffnen der Hinweise in der Verwaltung.
+     */
+    public static function hinweiseAufraeumen(\PDO $pdo): void
+    {
+        $ohneHash = $pdo->exec('UPDATE hinweise SET ip_hash = NULL WHERE ip_hash IS NOT NULL AND erstellt_am < NOW() - INTERVAL 1 DAY');
+        $geloescht = $pdo->exec("DELETE FROM hinweise WHERE status = 'erledigt' AND erledigt_am < NOW() - INTERVAL 12 MONTH");
+        if ($ohneHash || $geloescht) {
+            \Stolpersteine\Config\Logger::get()->info('Hinweise aufgeräumt', ['ip_hash_entfernt' => $ohneHash, 'geloescht' => $geloescht]);
+        }
+    }
 }

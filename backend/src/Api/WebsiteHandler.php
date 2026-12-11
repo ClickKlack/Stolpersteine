@@ -210,6 +210,7 @@ class WebsiteHandler extends BaseHandler
     public function hinweise(array $params): void
     {
         Auth::required();
+        \Stolpersteine\Website\Formularschutz::hinweiseAufraeumen($this->pdo);
         $status = $this->queryParam('status');
         $sql = "SELECT h.*, CONCAT_WS(' ', p.vorname, p.nachname) AS person, CONCAT_WS(' ', str.name, v.hausnummer_aktuell) AS ort
                 FROM hinweise h

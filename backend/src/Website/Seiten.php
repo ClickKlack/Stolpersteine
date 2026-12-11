@@ -604,6 +604,7 @@ final class Seiten
 
         $ipHash = Formularschutz::ipHash();
         $pdo    = Database::connection();
+        Formularschutz::hinweiseAufraeumen($pdo);
         $stmt   = $pdo->prepare("SELECT COUNT(*) FROM hinweise WHERE ip_hash = ? AND erstellt_am > NOW() - INTERVAL 1 HOUR");
         $stmt->execute([$ipHash]);
         if ((int) $stmt->fetchColumn() >= 5) {

@@ -76,8 +76,9 @@ final class Daten
         if (!Formularschutz::rate('naehe', 30)) {
             return new Antwort(429, '{"fehler":"Zu viele Anfragen"}', ['Content-Type' => 'application/json; charset=utf-8', 'Retry-After' => '60'], false);
         }
-        $lat = filter_var($_GET['lat'] ?? null, FILTER_VALIDATE_FLOAT);
-        $lon = filter_var($_GET['lon'] ?? null, FILTER_VALIDATE_FLOAT);
+        // Standort kommt per POST und wird weder gespeichert noch protokolliert
+        $lat = filter_var($_POST['lat'] ?? null, FILTER_VALIDATE_FLOAT);
+        $lon = filter_var($_POST['lon'] ?? null, FILTER_VALIDATE_FLOAT);
         if ($lat === false || $lon === false || abs($lat) > 90 || abs($lon) > 180) {
             return new Antwort(422, '{"fehler":"Ungültige Koordinaten"}', ['Content-Type' => 'application/json; charset=utf-8'], false);
         }

@@ -1492,7 +1492,7 @@ Die Website (`website/index.php`, Code unter `backend/src/Website/`) rendert ihr
 |---|---|
 | `GET /daten/karte.json` | Verlegeorte mit `id`, `lat`, `lon`, Adresse, Anzahl, Link |
 | `GET /daten/vorschlaege?q=` | Live-Vorschläge (ab 3 Zeichen, max. 60/min je IP) |
-| `GET /daten/naehe?lat=&lon=` | nächste Verlegeorte mit Entfernung (max. 30/min je IP) |
+| `POST /daten/naehe` (`lat`, `lon` als Formularfelder) | nächste Verlegeorte mit Entfernung (max. 30/min je IP); POST, damit der Standort nicht in Server-Protokollen steht |
 | `GET /bild/{stein\|zuschnitt\|ortfoto}/{id}/{320\|800\|1600}` | Bild, nur freigegeben und mit Lizenz/eigenem Foto |
 | `GET /qr/ort/{id}.svg` | QR-Code für die Druckansicht |
 | `GET /sitemap.xml`, `/robots.txt` | |

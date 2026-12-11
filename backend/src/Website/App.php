@@ -43,7 +43,8 @@ final class App
             ['GET',  '#^/bild/(?P<typ>stein|zuschnitt|ortfoto)/(?P<id>\d+)/(?P<groesse>\d+)$#', [Daten::class, 'bild']],
             ['GET',  '#^/daten/karte\.json$#',                  [Daten::class, 'karte']],
             ['GET',  '#^/daten/vorschlaege$#',                  [Daten::class, 'vorschlaege']],
-            ['GET',  '#^/daten/naehe$#',                        [Daten::class, 'naehe']],
+            // POST: Standort nicht in der URL, damit er nicht in Zugriffsprotokollen des Webservers landet
+            ['POST', '#^/daten/naehe$#',                        [Daten::class, 'naehe']],
             ['GET',  '#^/sitemap\.xml$#',                       [Daten::class, 'sitemap']],
             ['GET',  '#^/robots\.txt$#',                        [Daten::class, 'robots']],
             ['GET',  '#^/qr/ort/(?P<id>\d+)\.svg$#',            [Daten::class, 'qrOrt']],
