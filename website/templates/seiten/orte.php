@@ -20,9 +20,9 @@ use Stolpersteine\Website\Links;
                 <li>
                     <a href="<?= e(Links::ort($o)) ?>">
                         <span class="ortsliste-adresse"><?= e(Format::adresse($o)) ?></span>
-                        <?php if ($nach === 'strasse' && $o['stadtteil']): ?><span class="gedaempft"><?= e($o['stadtteil']) ?></span><?php endif; ?>
                         <span class="ortsliste-namen"><?= e($o['familien']) ?></span>
                         <span class="gedaempft"><?= mz((int) $o['eintraege'], 'Stein', 'Steine') ?></span>
+                        <?php if ($nach === 'strasse' && $o['stadtteil']): ?><span class="gedaempft ortsliste-zweit"><?= e($o['stadtteil']) ?></span><?php endif; ?>
                     </a>
                 </li>
             <?php endforeach; ?>
