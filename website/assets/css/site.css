@@ -112,7 +112,12 @@ a .icon-extern { width: 0.8em; height: 0.8em; margin-left: 0.2em; vertical-align
 }
 .marke-text { font-size: 1.05rem; line-height: 1.2; }
 
-.kopf-suche { grid-area: suche; position: relative; display: flex; }
+.kopf-suche { grid-area: suche; position: relative; display: flex; border-radius: var(--radius); }
+/* Feld und Knopf bilden eine Einheit: ein gemeinsamer Ring statt eines Rings nur ums Feld */
+.kopf-suche input:focus, .kopf-suche input:focus-visible { box-shadow: none; border-color: var(--linie); }
+.kopf-suche:focus-within { box-shadow: 0 0 0 2px var(--fokus); }
+.kopf-suche:hover input, .kopf-suche:hover .kopf-suche-knopf { border-color: var(--text-leise); }
+.kopf-suche-knopf:hover { background: var(--linie); }
 .kopf-suche input {
     flex: 1; min-width: 0; font: inherit; font-family: var(--sans); font-size: 1rem;
     padding: 0.55rem 0.8rem; border: 1px solid var(--linie); border-right: 0; border-radius: var(--radius) 0 0 var(--radius);
@@ -181,7 +186,12 @@ button:disabled { opacity: 0.6; cursor: progress; }
 
 input, select, textarea { font: inherit; font-family: var(--sans); font-size: 1rem; color: var(--text); background: var(--flaeche);
     border: 1px solid var(--linie); border-radius: var(--radius); padding: 0.5rem 0.65rem; max-width: 100%; }
-input:focus, select:focus, textarea:focus { border-color: var(--fokus); }
+input:hover, select:hover, textarea:hover { border-color: var(--text-leise); }
+/* Fokus bei Eingabefeldern: Ring direkt am Rand, mit derselben Rundung wie das Feld */
+input:focus-visible, select:focus-visible, textarea:focus-visible,
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--fokus); box-shadow: 0 0 0 2px var(--fokus); }
+input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outline: 3px solid var(--fokus); outline-offset: 2px; box-shadow: none; }
+input[type="checkbox"]:focus:not(:focus-visible), input[type="radio"]:focus:not(:focus-visible) { box-shadow: none; }
 
 .einfache-liste, .linkliste { padding-left: 1.1rem; }
 .linkliste li { margin-bottom: 0.3rem; }
