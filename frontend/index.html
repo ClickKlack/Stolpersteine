@@ -1808,6 +1808,15 @@
                                             Sonderform-Beschreibung
                                             <input type="text" x-model="form.raster_beschreibung" :disabled="saving" placeholder="z.B. L-Form, Ecke fehlt oben rechts …" style="margin:0;">
                                         </label>
+                                        <template x-if="modalMode === 'edit'">
+                                            <div style="display:flex; align-items:center; gap:0.6rem; margin-top:0.6rem; flex-wrap:wrap;">
+                                                <button type="button" class="outline" @click="rasterEditorOeffnen()"
+                                                        :disabled="!!(saving || linkedSteineLoading || linkedSteine.length === 0 || !rasterGroesse.n || !rasterGroesse.m)"
+                                                        style="margin:0; padding:0.25rem 0.7rem; font-size:0.85rem; width:auto;">Steine im Raster anordnen …</button>
+                                                <small style="color:var(--pico-muted-color);"
+                                                       x-text="linkedSteine.length === 0 ? 'Noch keine Steine verknüpft.' : (!rasterGroesse.n || !rasterGroesse.m ? 'Erst Spalten und Zeilen angeben.' : 'Mit Foto und Name je Stein, daneben die Vor-Ort-Fotos.')"></small>
+                                            </div>
+                                        </template>
                                     </fieldset>
 
                                     <label>
@@ -2132,6 +2141,115 @@
                                         </template>
                                     </div>
                                 </template>
+                            </article>
+                        </dialog>
+
+                        <!-- Modal: Raster-Editor (Steine den Rasterzellen zuordnen, mit Vor-Ort-Fotos) -->
+                        <dialog :open="rasterEditor.offen" class="re-dialog">
+                            <article>
+                                <header class="re-kopf">
+                                    <h3 style="margin:0;">
+                                        Steine im Raster
+                                        <small x-text="(adresse ? [adresse.strasse_name, form.hausnummer_aktuell].filter(Boolean).join(' ') : '') + ' · ' + rasterGroesse.n + '×' + rasterGroesse.m"></small>
+                                    </h3>
+                                    <button type="button" class="btn-icon btn-outlined" @click="rasterEditorSchliessen()" aria-label="Schließen"
+                                            style="font-size:1rem; font-weight:700; margin:0;">✕</button>
+                                </header>
+
+                                <div class="re-layout">
+                                    <div class="re-links">
+                                        <p class="re-hinweis">
+                                            Zwei Zellen nacheinander anklicken: Inhalt wird getauscht (auch mit leeren Zellen).
+                                            Stein aus der Ablage + Zelle: dort einsetzen. Zelle + Ablage: aus dem Raster nehmen.
+                                            Esc hebt die Auswahl auf.
+                                        </p>
+                                        <template x-if="rasterUngespeichert">
+                                            <p class="re-warnung">Die Rastergröße (<span x-text="rasterGroesse.n + '×' + rasterGroesse.m"></span>) ist noch nicht gespeichert – sie wird mit „Raster speichern“ übernommen.</p>
+                                        </template>
+
+                                        <div class="re-raster" :style="'grid-template-columns: repeat(' + rasterGroesse.n + ', var(--re-zelle))'">
+                                            <template x-for="z in rasterZellen" :key="z.x + '/' + z.y">
+                                                <div class="re-zelle" role="button" tabindex="0"
+                                                     :style="'grid-column:' + z.x + '; grid-row:' + z.y"
+                                                     :class="{
+                                                         're-leer':      z.steine.length === 0,
+                                                         're-gewaehlt':  istAusgewaehlt('zelle', z.x, z.y),
+                                                         're-umgesetzt': z.steine.some(s => steinUmgesetzt(s)),
+                                                         're-doppelt':   z.steine.length > 1
+                                                     }"
+                                                     @click="rasterZelleKlick(z.x, z.y)"
+                                                     @keydown.enter.prevent="rasterZelleKlick(z.x, z.y)">
+                                                    <template x-for="s in z.steine" :key="s.id">
+                                                        <div class="re-stein">
+                                                            <template x-if="steinFotoUrl(s)">
+                                                                <img :src="steinFotoUrl(s)" loading="lazy" alt="">
+                                                            </template>
+                                                            <span x-text="steinName(s)"></span>
+                                                        </div>
+                                                    </template>
+                                                    <span class="re-pos" x-text="z.x + '/' + z.y + (z.steine.length > 1 ? ' · doppelt belegt' : (z.steine.length === 0 ? ' · leer' : ''))"></span>
+                                                </div>
+                                            </template>
+                                        </div>
+
+                                        <div class="re-ablage" :class="rasterEditor.auswahl?.typ === 'zelle' && 're-ablage-ziel'"
+                                             @click.self="rasterAblageKlick()">
+                                            <div class="re-ablage-titel" @click="rasterAblageKlick()">
+                                                Ablage – ohne Rasterposition
+                                                <span x-show="rasterEditor.auswahl?.typ === 'zelle'"> · hier klicken, um die gewählte Zelle zu leeren</span>
+                                            </div>
+                                            <template x-if="rasterAblage.length === 0">
+                                                <p class="re-hinweis" style="margin:0;" @click="rasterAblageKlick()">Alle Steine haben eine Position.</p>
+                                            </template>
+                                            <div class="re-ablage-steine">
+                                                <template x-for="s in rasterAblage" :key="s.id">
+                                                    <div class="re-zelle re-ablage-stein" role="button" tabindex="0"
+                                                         :class="{ 're-gewaehlt': istAusgewaehlt('stein', s.id), 're-umgesetzt': steinUmgesetzt(s) }"
+                                                         @click.stop="rasterAblageSteinKlick(s)"
+                                                         @keydown.enter.prevent="rasterAblageSteinKlick(s)">
+                                                        <div class="re-stein">
+                                                            <template x-if="steinFotoUrl(s)">
+                                                                <img :src="steinFotoUrl(s)" loading="lazy" alt="">
+                                                            </template>
+                                                            <span x-text="steinName(s)"></span>
+                                                        </div>
+                                                        <span class="re-pos" x-text="s.pos_x && s.pos_y && !steinUmgesetzt(s) ? 'außerhalb: ' + s.pos_x + '/' + s.pos_y : 'ohne Position'"></span>
+                                                    </div>
+                                                </template>
+                                            </div>
+                                        </div>
+
+                                        <template x-if="rasterEditor.fehler">
+                                            <p style="color:var(--pico-del-color); margin:0.5rem 0 0;" x-text="rasterEditor.fehler"></p>
+                                        </template>
+
+                                        <footer class="re-fuss">
+                                            <span class="re-hinweis" style="margin:0 auto 0 0;"
+                                                  x-text="rasterGeaendert > 0 ? rasterGeaendert + ' Stein(e) umgesetzt – noch nicht gespeichert' : (rasterUngespeichert ? 'Rastergröße noch nicht gespeichert' : 'Keine Änderungen')"></span>
+                                            <button type="button" class="outline secondary" @click="rasterZuruecksetzen()"
+                                                    :disabled="!!(rasterEditor.saving || rasterGeaendert === 0)">Zurücksetzen</button>
+                                            <button type="button" class="outline" @click="rasterEditorSchliessen()" :disabled="!!rasterEditor.saving">Schließen</button>
+                                            <button type="button" @click="rasterSpeichern()" :aria-busy="rasterEditor.saving"
+                                                    :disabled="!!(rasterEditor.saving || (rasterGeaendert === 0 && !rasterUngespeichert))">Raster speichern</button>
+                                        </footer>
+                                    </div>
+
+                                    <aside class="re-fotos">
+                                        <h6>Vor-Ort-Fotos</h6>
+                                        <div x-show="fotosLaden" aria-busy="true" style="height:2rem;"></div>
+                                        <template x-if="!fotosLaden && fotos.length === 0">
+                                            <p class="re-hinweis">Zu diesem Verlegeort gibt es noch keine Fotos.</p>
+                                        </template>
+                                        <template x-for="f in fotos" :key="f.id">
+                                            <figure>
+                                                <a :href="f.wikimedia_commons ? commonsSeite(f.wikimedia_commons) : fotoBildUrl(f)" target="_blank" rel="noopener">
+                                                    <img :src="fotoBildUrl(f)" loading="lazy" alt="">
+                                                </a>
+                                                <figcaption x-text="(fotoTypen.find(t => t.wert === f.typ)?.label || f.typ) + (f.beschreibung ? ' – ' + f.beschreibung : '')"></figcaption>
+                                            </figure>
+                                        </template>
+                                    </aside>
+                                </div>
                             </article>
                         </dialog>
 

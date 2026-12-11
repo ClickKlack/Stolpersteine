@@ -87,7 +87,7 @@ class StolpersteinRepository
         }
 
         $sql = 'SELECT s.id, s.person_id, s.verlegeort_id,
-                       p.titel, p.vorname, p.nachname, p.status AS person_status,
+                       p.titel, p.vorname, p.nachname, p.geburtsname, p.status AS person_status,
                        str.name AS strasse_aktuell, v.hausnummer_aktuell,
                        st.name  AS stadtteil, v.status AS verlegeort_status,
                        s.inschrift, s.verlegedatum, s.status, s.zustand,
@@ -227,6 +227,13 @@ class StolpersteinRepository
         ]);
 
         return $stmt->rowCount() > 0;
+    }
+
+    /** Setzt nur die Rasterposition eines Steins (null/null = ohne Position). */
+    public function setRasterPosition(int $id, ?int $posX, ?int $posY, string $benutzer): void
+    {
+        $this->pdo->prepare('UPDATE stolpersteine SET pos_x = ?, pos_y = ?, geaendert_von = ? WHERE id = ?')
+            ->execute([$posX, $posY, $benutzer, $id]);
     }
 
     /** Setzt nur die eigenen Koordinaten eines Steins (Lageplan am Verlegeort). */

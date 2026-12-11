@@ -68,6 +68,10 @@ document.addEventListener('alpine:init', () => {
         linkedSteine: [],
         linkedSteineLoading: false,
 
+        // ----- Raster-Editor (Steine den Rasterzellen zuordnen) ------------
+        // pos: { [steinId]: [x, y] | null } – Arbeitsstand; auswahl: { typ: 'zelle', x, y } | { typ: 'stein', id }
+        rasterEditor: { offen: false, pos: {}, auswahl: null, saving: false, fehler: null },
+
         // ----- Lageplan der Steine -----------------------------------------
         lageplan: { offen: false, drehung: 0, gespeicherteDrehung: null, dirty: false, saving: false, fehler: null, steine: [] },
 
@@ -238,6 +242,12 @@ document.addEventListener('alpine:init', () => {
         },
 
         closeModal() {
+            // Escape im Raster-Editor: erst Auswahl aufheben, dann den Editor schließen
+            if (this.rasterEditor.offen) {
+                if (this.rasterEditor.auswahl) this.rasterEditor.auswahl = null;
+                else this.rasterEditorSchliessen();
+                return;
+            }
             if (this.neueAdresse.aktiv) {
                 this.formError = 'Bitte zuerst die neue Adresse speichern oder abbrechen.';
                 return;
@@ -248,6 +258,177 @@ document.addEventListener('alpine:init', () => {
             this._lageplanBeenden();
             this.modalOpen = false;
             if (_editMap) { _editMap.remove(); _editMap = null; _editMarker = null; }
+        },
+
+        // ----- Raster-Editor -----------------------------------------------
+        get rasterGroesse() {
+            const n = parseInt(this.form.grid_n), m = parseInt(this.form.grid_m);
+            return { n: n > 0 ? n : 0, m: m > 0 ? m : 0 };
+        },
+
+        // Raster im Formular weicht vom gespeicherten Verlegeort ab → erst speichern
+        get rasterUngespeichert() {
+            const ort = this.orte.find(o => o.id === this.editId);
+            if (!ort) return false;
+            const g = this.rasterGroesse;
+            return (parseInt(ort.grid_n) || 0) !== g.n || (parseInt(ort.grid_m) || 0) !== g.m;
+        },
+
+        _steinPos(stein) {
+            return stein.pos_x != null && stein.pos_y != null ? [+stein.pos_x, +stein.pos_y] : null;
+        },
+
+        _rePos(stein) {
+            return stein.id in this.rasterEditor.pos ? this.rasterEditor.pos[stein.id] : this._steinPos(stein);
+        },
+
+        steinName(stein) {
+            let name = [stein.titel, stein.vorname, stein.nachname].filter(Boolean).join(' ');
+            if (stein.geburtsname) name += ' (geb. ' + stein.geburtsname + ')';
+            return name;
+        },
+
+        steinFotoUrl(stein, breite = 240) {
+            if (stein.foto_pfad) return CONFIG.apiBase.replace(/\/api$/, '') + '/uploads/' + stein.foto_pfad;
+            if (stein.wikimedia_commons) {
+                return 'https://commons.wikimedia.org/wiki/Special:FilePath/'
+                    + encodeURIComponent(this._commonsDekodiert(stein.wikimedia_commons)) + '?width=' + breite;
+            }
+            return null;
+        },
+
+        // Alle Zellen des Rasters (zeilenweise) mit den Steinen, die dort liegen
+        get rasterZellen() {
+            const { n, m } = this.rasterGroesse;
+            const zellen = [];
+            for (let y = 1; y <= m; y++) {
+                for (let x = 1; x <= n; x++) zellen.push({ x, y, steine: [] });
+            }
+            for (const s of this.linkedSteine) {
+                const p = this._rePos(s);
+                if (p && p[0] >= 1 && p[0] <= n && p[1] >= 1 && p[1] <= m) zellen[(p[1] - 1) * n + p[0] - 1].steine.push(s);
+            }
+            return zellen;
+        },
+
+        // Steine ohne Position oder außerhalb des Rasters
+        get rasterAblage() {
+            const { n, m } = this.rasterGroesse;
+            return this.linkedSteine.filter(s => {
+                const p = this._rePos(s);
+                return !p || p[0] < 1 || p[0] > n || p[1] < 1 || p[1] > m;
+            });
+        },
+
+        get rasterGeaendert() {
+            return this.linkedSteine.filter(s => {
+                if (!(s.id in this.rasterEditor.pos)) return false;
+                return JSON.stringify(this.rasterEditor.pos[s.id]) !== JSON.stringify(this._steinPos(s));
+            }).length;
+        },
+
+        steinUmgesetzt(stein) {
+            return stein.id in this.rasterEditor.pos
+                && JSON.stringify(this.rasterEditor.pos[stein.id]) !== JSON.stringify(this._steinPos(stein));
+        },
+
+        rasterEditorOeffnen() {
+            this.rasterEditor = { offen: true, pos: {}, auswahl: null, saving: false, fehler: null };
+            if (this.fotos.length === 0 && !this.fotosLaden) this.ladeFotos();
+        },
+
+        rasterEditorSchliessen() {
+            if (this.rasterGeaendert > 0 && !confirm('Die Änderungen im Raster sind nicht gespeichert. Verwerfen?')) return;
+            this.rasterEditor = { offen: false, pos: {}, auswahl: null, saving: false, fehler: null };
+        },
+
+        rasterZuruecksetzen() {
+            this.rasterEditor.pos = {};
+            this.rasterEditor.auswahl = null;
+        },
+
+        istAusgewaehlt(typ, a, b) {
+            const w = this.rasterEditor.auswahl;
+            if (!w || w.typ !== typ) return false;
+            return typ === 'zelle' ? w.x === a && w.y === b : w.id === a;
+        },
+
+        _setzePos(steinId, p) {
+            this.rasterEditor.pos = { ...this.rasterEditor.pos, [steinId]: p };
+        },
+
+        _steineIn(x, y) {
+            return this.linkedSteine.filter(s => { const p = this._rePos(s); return p && p[0] === x && p[1] === y; });
+        },
+
+        // Klick auf eine Zelle: auswählen, mit gewählter Zelle tauschen oder gewählten Ablage-Stein hineinsetzen
+        rasterZelleKlick(x, y) {
+            const w = this.rasterEditor.auswahl;
+            if (!w) {
+                this.rasterEditor.auswahl = { typ: 'zelle', x, y };
+                return;
+            }
+            if (w.typ === 'zelle') {
+                if (w.x !== x || w.y !== y) {
+                    const a = this._steineIn(w.x, w.y), b = this._steineIn(x, y);
+                    a.forEach(s => this._setzePos(s.id, [x, y]));
+                    b.forEach(s => this._setzePos(s.id, [w.x, w.y]));
+                }
+            } else {
+                this._steineIn(x, y).forEach(s => this._setzePos(s.id, null));   // bisherige Belegung → Ablage
+                this._setzePos(w.id, [x, y]);
+            }
+            this.rasterEditor.auswahl = null;
+        },
+
+        // Klick auf einen Stein in der Ablage: auswählen oder in die gewählte Zelle setzen
+        rasterAblageSteinKlick(stein) {
+            const w = this.rasterEditor.auswahl;
+            if (w && w.typ === 'zelle') {
+                // Stein in die gewählte Zelle setzen (deren bisherige Belegung kommt in die Ablage)
+                this.rasterEditor.auswahl = { typ: 'stein', id: stein.id };
+                this.rasterZelleKlick(w.x, w.y);
+                return;
+            }
+            this.rasterEditor.auswahl = this.istAusgewaehlt('stein', stein.id) ? null : { typ: 'stein', id: stein.id };
+        },
+
+        // Klick auf die Ablage-Fläche: Steine der gewählten Zelle aus dem Raster nehmen
+        rasterAblageKlick() {
+            const w = this.rasterEditor.auswahl;
+            if (!w || w.typ !== 'zelle') return;
+            this._steineIn(w.x, w.y).forEach(s => this._setzePos(s.id, null));
+            this.rasterEditor.auswahl = null;
+        },
+
+        async rasterSpeichern() {
+            this.rasterEditor.saving = true;
+            this.rasterEditor.fehler = null;
+            try {
+                const steine = this.linkedSteine
+                    .filter(s => this.steinUmgesetzt(s))
+                    .map(s => {
+                        const p = this.rasterEditor.pos[s.id];
+                        return { id: s.id, pos_x: p ? p[0] : null, pos_y: p ? p[1] : null };
+                    });
+                const { n, m } = this.rasterGroesse;
+                const res = await api.put('/verlegeorte/' + this.editId + '/raster', { grid_n: n, grid_m: m, steine });
+                this.linkedSteine = res.steine;
+                // Rastergröße ist jetzt gespeichert → Listeneintrag nachziehen
+                const ort = this.orte.find(o => o.id === this.editId);
+                if (ort) { ort.grid_n = res.grid_n; ort.grid_m = res.grid_m; }
+                this.rasterEditor.pos = {};
+                this.rasterEditor.auswahl = null;
+                Alpine.store('notify').success(res.geaendert > 0
+                    ? 'Raster gespeichert (' + res.geaendert + ' Stein' + (res.geaendert === 1 ? '' : 'e') + ' umgesetzt).'
+                    : 'Raster gespeichert.');
+                // Lageplan auf die neue Belegung bringen, sofern dort nichts Ungespeichertes liegt
+                if (_lageplan && !this.lageplan.dirty) this._lageplanStarten();
+            } catch (e) {
+                this.rasterEditor.fehler = e.message || 'Raster konnte nicht gespeichert werden.';
+            } finally {
+                this.rasterEditor.saving = false;
+            }
         },
 
         // ----- Lageplan der Steine -----------------------------------------

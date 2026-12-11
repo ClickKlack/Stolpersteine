@@ -255,6 +255,13 @@ class VerlegeortRepository
         return $stmt->rowCount() > 0;
     }
 
+    /** Setzt nur die Rastergröße (Spalten × Zeilen). */
+    public function setRastergroesse(int $id, int $gridN, int $gridM, string $benutzer): void
+    {
+        $this->pdo->prepare('UPDATE verlegeorte SET grid_n = ?, grid_m = ?, geaendert_von = ? WHERE id = ?')
+            ->execute([$gridN, $gridM, $benutzer, $id]);
+    }
+
     /** Setzt nur die Ausrichtung des Lageplans (Grad ab Norden, null = unbekannt). */
     public function setLageplanDrehung(int $id, ?float $drehung, string $benutzer): void
     {

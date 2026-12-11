@@ -871,6 +871,79 @@ a.stat-card:hover {
 .lageplan-nr-neu { background: #e8d7ad; }
 .lageplan-neu { font-style: italic; }
 
+/* ----- Raster-Editor (Verlegeort) -------------------------- */
+dialog.re-dialog > article {
+    width: min(96vw, 1500px);
+    max-width: none;
+    max-height: 94vh;
+    overflow-y: auto;
+    padding: 1rem 1.2rem;
+}
+.re-kopf { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.re-kopf small { color: var(--pico-muted-color); font-weight: normal; font-size: 0.85rem; margin-left: 0.4rem; }
+.re-layout {
+    --re-zelle: 9rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 380px);
+    gap: 1.2rem;
+    align-items: start;
+}
+@media (max-width: 900px) { .re-layout { grid-template-columns: 1fr; } }
+.re-links { min-width: 0; }
+.re-hinweis { font-size: 0.8rem; color: var(--pico-muted-color); margin: 0 0 0.6rem; }
+.re-warnung { font-size: 0.85rem; color: var(--pico-del-color); margin: 0 0 0.6rem; }
+.re-raster { display: grid; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+.re-zelle {
+    min-height: 4.5rem;
+    border: 1px solid #6b5520;
+    border-radius: 4px;
+    background: #f3e7c6;
+    color: #222;
+    padding: 0.3rem 0.35rem;
+    font-size: 0.78rem;
+    line-height: 1.25;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    user-select: none;
+}
+.re-zelle:hover { border-color: var(--pico-primary); }
+.re-zelle:focus-visible { outline: 2px solid var(--pico-primary); outline-offset: 1px; }
+.re-zelle.re-leer {
+    background: repeating-linear-gradient(45deg, var(--pico-card-background-color), var(--pico-card-background-color) 6px,
+                color-mix(in srgb, var(--pico-muted-color) 12%, transparent) 6px, color-mix(in srgb, var(--pico-muted-color) 12%, transparent) 12px);
+    border-style: dashed;
+    border-color: var(--pico-table-border-color);
+    color: var(--pico-muted-color);
+    justify-content: flex-end;
+}
+.re-zelle.re-gewaehlt { outline: 3px solid #1565c0; outline-offset: 1px; }
+.re-zelle.re-umgesetzt { box-shadow: inset 0 0 0 2px #1565c0; }
+.re-zelle.re-doppelt { border-color: var(--pico-del-color); border-width: 2px; }
+.re-stein { display: flex; flex-direction: column; gap: 0.2rem; }
+.re-stein img { width: 100%; height: 5.5rem; object-fit: cover; border-radius: 3px; background: #e9e4d6; }
+.re-pos { font-size: 0.68rem; color: #6b6b6b; margin-top: auto; }
+.re-leer .re-pos { color: var(--pico-muted-color); }
+.re-ablage {
+    margin-top: 0.9rem;
+    border: 1px dashed var(--pico-table-border-color);
+    border-radius: var(--pico-border-radius);
+    padding: 0.6rem;
+    min-height: 3rem;
+}
+.re-ablage.re-ablage-ziel { border-color: #1565c0; background: color-mix(in srgb, #1565c0 6%, transparent); cursor: pointer; }
+.re-ablage-titel { font-size: 0.8rem; color: var(--pico-muted-color); margin-bottom: 0.4rem; }
+.re-ablage-steine { display: flex; flex-wrap: wrap; gap: 6px; }
+.re-ablage-stein { width: var(--re-zelle); }
+.re-fuss { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.4rem; margin-top: 0.8rem; }
+.re-fuss button { margin: 0; width: auto; padding: 0.3rem 0.8rem; font-size: 0.85rem; }
+.re-fotos { position: sticky; top: 0; }
+.re-fotos h6 { margin: 0 0 0.5rem; }
+.re-fotos figure { margin: 0 0 0.8rem; }
+.re-fotos img { width: 100%; border-radius: 4px; display: block; }
+.re-fotos figcaption { font-size: 0.75rem; color: var(--pico-muted-color); }
+
 /* ----- Klickbare Tabellenzeilen --------------------------- */
 tr.tr-clickable {
     cursor: pointer;

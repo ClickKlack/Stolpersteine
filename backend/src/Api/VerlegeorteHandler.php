@@ -213,6 +213,137 @@ class VerlegeorteHandler extends BaseHandler
         ]);
     }
 
+    // PUT /verlegeorte/{id}/raster
+    // { grid_n?, grid_m?, steine: [{ id, pos_x, pos_y }] }   pos_x/pos_y = null → Stein ohne Rasterposition
+    // Setzt die Rasterpositionen der Steine aus dem Raster-Editor (und ggf. die Rastergröße).
+    // Nicht genannte Steine behalten ihre Position; am Ende darf keine Zelle doppelt belegt sein.
+    public function raster(array $params): void
+    {
+        $user = Auth::required();
+        $id   = $this->intParam($params, 'id');
+        $body = $this->jsonBody();
+
+        $ort = $this->repo->findById($id);
+        if ($ort === null) {
+            Response::error('Verlegeort nicht gefunden.', 404);
+        }
+        // Rastergröße: aus dem Request (wird mitgespeichert) oder die gespeicherte
+        $n = (int) ($ort['grid_n'] ?? 0);
+        $m = (int) ($ort['grid_m'] ?? 0);
+        $neuesRaster = null;
+        if (isset($body['grid_n']) || isset($body['grid_m'])) {
+            $gn = $body['grid_n'] ?? null;
+            $gm = $body['grid_m'] ?? null;
+            if (!is_numeric($gn) || !is_numeric($gm) || (int) $gn < 1 || (int) $gm < 1 || (int) $gn > 20 || (int) $gm > 20) {
+                Response::error('Spalten und Zeilen müssen zwischen 1 und 20 liegen.', 422);
+            }
+            if ((int) $gn !== $n || (int) $gm !== $m) {
+                $neuesRaster = [(int) $gn, (int) $gm];
+                [$n, $m] = $neuesRaster;
+            }
+        }
+        if ($n < 1 || $m < 1) {
+            Response::error('Der Verlegeort hat kein Raster – bitte Spalten und Zeilen angeben.', 422);
+        }
+
+        $steine = $body['steine'] ?? null;
+        if (!is_array($steine)) {
+            Response::error('steine fehlt.', 422);
+        }
+
+        $bestand = [];
+        foreach ($this->steinRepo->findAll(['verlegeort_id' => $id]) as $s) {
+            $bestand[(int) $s['id']] = $s;
+        }
+
+        // --- Prüfen, bevor irgendetwas geschrieben wird ---
+        $neu = [];
+        foreach ($steine as $i => $s) {
+            $nr      = 'Stein ' . ($i + 1);
+            $steinId = (int) ($s['id'] ?? 0);
+            if (!isset($bestand[$steinId])) {
+                Response::error("$nr: Stein $steinId liegt nicht an diesem Verlegeort.", 422);
+            }
+            if (array_key_exists($steinId, $neu)) {
+                Response::error("$nr: Stein $steinId ist doppelt angegeben.", 422);
+            }
+            $x = $s['pos_x'] ?? null;
+            $y = $s['pos_y'] ?? null;
+            if ($x === null && $y === null) {
+                $neu[$steinId] = null;
+                continue;
+            }
+            if (!is_numeric($x) || !is_numeric($y)) {
+                Response::error("$nr: pos_x und pos_y müssen beide gesetzt oder beide leer sein.", 422);
+            }
+            $x = (int) $x;
+            $y = (int) $y;
+            if ($x < 1 || $x > $n || $y < 1 || $y > $m) {
+                Response::error("$nr: Position $x/$y liegt außerhalb des Rasters {$n}×{$m}.", 422);
+            }
+            $neu[$steinId] = [$x, $y];
+        }
+
+        // Endzustand aller Steine des Orts auf doppelt belegte Zellen prüfen
+        $belegt = [];
+        foreach ($bestand as $steinId => $s) {
+            $p = array_key_exists($steinId, $neu)
+                ? $neu[$steinId]
+                : ($s['pos_x'] !== null && $s['pos_y'] !== null ? [(int) $s['pos_x'], (int) $s['pos_y']] : null);
+            if ($p === null) {
+                continue;
+            }
+            $k = $p[0] . '/' . $p[1];
+            if (isset($belegt[$k])) {
+                Response::error("Zelle $k wäre doppelt belegt (Steine {$belegt[$k]} und $steinId).", 422);
+            }
+            $belegt[$k] = $steinId;
+        }
+
+        // --- Schreiben (nur was sich geändert hat) ---
+        $pdo       = Database::connection();
+        $geaendert = [];
+        try {
+            $pdo->beginTransaction();
+            if ($neuesRaster !== null) {
+                $this->repo->setRastergroesse($id, $neuesRaster[0], $neuesRaster[1], $user['benutzername']);
+                AuditRepository::log($user['benutzername'], 'UPDATE', 'verlegeorte', $id, $ort, $this->repo->findById($id));
+            }
+            foreach ($neu as $steinId => $p) {
+                $s   = $bestand[$steinId];
+                $alt = $s['pos_x'] !== null && $s['pos_y'] !== null ? [(int) $s['pos_x'], (int) $s['pos_y']] : null;
+                if ($alt === $p) {
+                    continue;
+                }
+                $vorher = $this->steinRepo->findById($steinId);
+                $this->steinRepo->setRasterPosition($steinId, $p[0] ?? null, $p[1] ?? null, $user['benutzername']);
+                AuditRepository::log($user['benutzername'], 'UPDATE', 'stolpersteine', $steinId, $vorher, $this->steinRepo->findById($steinId));
+                $geaendert[$steinId] = ['alt' => $alt, 'neu' => $p];
+            }
+            $pdo->commit();
+        } catch (\Throwable $e) {
+            $pdo->rollBack();
+            Logger::get()->error('Raster konnte nicht gespeichert werden', ['verlegeort_id' => $id, 'fehler' => $e->getMessage(), 'von' => $user['benutzername']]);
+            Response::error('Raster konnte nicht gespeichert werden: ' . $e->getMessage(), 500);
+        }
+
+        Logger::get()->info('Raster gespeichert', [
+            'verlegeort_id' => $id,
+            'raster'        => $n . '×' . $m . ($neuesRaster !== null ? ' (neu)' : ''),
+            'steine'        => count($neu),
+            'geaendert'     => count($geaendert),
+            'von'           => $user['benutzername'],
+        ]);
+        Logger::get()->debug('Raster-Änderungen', ['verlegeort_id' => $id, 'aenderungen' => $geaendert]);
+
+        Response::success([
+            'geaendert' => count($geaendert),
+            'grid_n'    => $n,
+            'grid_m'    => $m,
+            'steine'    => $this->steinRepo->findAll(['verlegeort_id' => $id]),
+        ]);
+    }
+
     /** Abstand zweier WGS84-Punkte in Metern (Haversine). */
     private function abstandMeter(float $lat1, float $lon1, float $lat2, float $lon2): float
     {
