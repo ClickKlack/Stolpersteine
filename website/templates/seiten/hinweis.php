@@ -4,11 +4,11 @@
 <article class="textseite">
     <h1>Hinweis senden</h1>
     <?php if ($gesendet): ?>
-        <p class="erfolg" role="status">Vielen Dank! Ihr Hinweis ist eingegangen und wird von der Redaktion geprüft.</p>
+        <p class="erfolg" role="status">Vielen Dank! Ihr Hinweis ist eingegangen und wird geprüft.</p>
         <?php if ($bezug): ?><p><a href="<?= e($bezug['url']) ?>">Zurück zu <?= e($bezug['text']) ?></a></p><?php else: ?><p><a href="/">Zur Startseite</a></p><?php endif; ?>
     <?php else: ?>
-        <p>Haben Sie einen Fehler entdeckt, kennen Sie weitere Informationen oder Fotos? Schreiben Sie uns.
-           Name und E-Mail-Adresse sind freiwillig; mit E-Mail-Adresse können wir bei Rückfragen antworten.</p>
+        <p>Haben Sie einen Fehler entdeckt, kennen Sie weitere Informationen oder Fotos? Schreiben Sie mir.
+           Name und E-Mail-Adresse sind freiwillig; mit E-Mail-Adresse kann ich bei Rückfragen antworten.</p>
         <?php if ($bezug): ?><p>Ihr Hinweis bezieht sich auf: <a href="<?= e($bezug['url']) ?>"><?= e($bezug['text']) ?></a></p><?php endif; ?>
 
         <form class="formular" action="/hinweis" method="post" novalidate>

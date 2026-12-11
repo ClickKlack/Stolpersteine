@@ -13,7 +13,7 @@ use Stolpersteine\Website\Konfig;
             <p>Diese Website dokumentiert <?= mz($statistik['steine'], 'Stolperstein', 'Stolpersteine') ?> an <?= mz($statistik['verlegeorte'], 'Ort', 'Orten') ?>
                in <?= e(Konfig::stadt()) ?>. Zu jedem Stein gibt es eine eigene Seite mit Inschrift, Lebensdaten und – wo vorhanden – einem Link zur ausführlichen Biografie.</p>
         <?php endif; ?>
-        <p>Hinweise auf Fehler und Ergänzungen nehmen wir gern entgegen: <a href="/hinweis">Hinweis senden</a>.</p>
+        <p>Hinweise auf Fehler und Ergänzungen nehme ich gern entgegen: <a href="/hinweis">Hinweis senden</a>.</p>
     <?php else: ?>
         <p class="gedaempft">Dieser Text wird gerade vorbereitet.</p>
     <?php endif; ?>
