@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Stolpersteine\Api;
 
 use Stolpersteine\Config\Database;
+use Stolpersteine\Config\Logger;
+use Stolpersteine\Repository\OeffentlichRepository;
 
 /**
  * Öffentliche API – keine Authentifizierung erforderlich.
@@ -47,7 +49,19 @@ class PublicHandler extends BaseHandler
              WHERE s.status = 'freigegeben' AND al.stadtteil_id IS NOT NULL"
         )->fetchColumn();
 
-        Response::success(compact('steine', 'personen', 'strassen', 'stadtteile'));
+        // Ergänzende Kennzahlen wie auf der Startseite der Website
+        $website = (new OeffentlichRepository())->statistik();
+        $verlegeorte      = $website['verlegeorte'];
+        $biografien       = $website['biografien'];
+        $erste_verlegung  = $website['erste_verlegung'];
+        $letzte_verlegung = $website['letzte_verlegung'];
+
+        Logger::get()->debug('Öffentliche Statistik abgefragt', ['steine' => $steine, 'verlegeorte' => $verlegeorte]);
+
+        Response::success(compact(
+            'steine', 'personen', 'strassen', 'stadtteile',
+            'verlegeorte', 'biografien', 'erste_verlegung', 'letzte_verlegung'
+        ));
     }
 
     // GET /public/stolpersteine

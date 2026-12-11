@@ -132,6 +132,7 @@ $router->add('GET',    '/dokumente/{id}',         'Stolpersteine\Api\DokumenteHa
 $router->add('PUT',    '/dokumente/{id}',         'Stolpersteine\Api\DokumenteHandler', 'update');
 $router->add('GET',    '/dokumente/{id}/spiegel',   'Stolpersteine\Api\DokumenteHandler', 'spiegelDownload');
 $router->add('POST',   '/dokumente/{id}/spiegel',   'Stolpersteine\Api\DokumenteHandler', 'spiegel');
+$router->add('POST',   '/dokumente/{id}/text',      'Stolpersteine\Api\DokumenteHandler', 'text');
 $router->add('POST',   '/dokumente/{id}/biografie', 'Stolpersteine\Api\DokumenteHandler', 'setBiografie');
 $router->add('DELETE', '/dokumente/{id}',         'Stolpersteine\Api\DokumenteHandler', 'delete');
 
@@ -194,6 +195,20 @@ $router->add('GET', '/dashboard/statistiken', 'Stolpersteine\Api\DashboardHandle
 
 // Konfiguration
 $router->add('GET', '/konfiguration', 'Stolpersteine\Api\KonfigurationHandler', 'index');
+$router->add('GET', '/konfiguration/details', 'Stolpersteine\Api\KonfigurationHandler', 'details');
+$router->add('PUT', '/konfiguration', 'Stolpersteine\Api\KonfigurationHandler', 'update');
+
+// Verwaltung der öffentlichen Website
+$router->add('GET',    '/website/pruefliste',    'Stolpersteine\Api\WebsiteHandler', 'pruefliste');
+$router->add('GET',    '/website/lizenzen',      'Stolpersteine\Api\WebsiteHandler', 'lizenzenOffen');
+$router->add('POST',   '/website/lizenzen',      'Stolpersteine\Api\WebsiteHandler', 'lizenzenNachladen');
+$router->add('GET',    '/website/quellen',       'Stolpersteine\Api\WebsiteHandler', 'quellen');
+$router->add('POST',   '/website/quellen',       'Stolpersteine\Api\WebsiteHandler', 'quelleAnlegen');
+$router->add('PUT',    '/website/quellen/{id}',  'Stolpersteine\Api\WebsiteHandler', 'quelleAendern');
+$router->add('DELETE', '/website/quellen/{id}',  'Stolpersteine\Api\WebsiteHandler', 'quelleLoeschen');
+$router->add('GET',    '/website/hinweise',      'Stolpersteine\Api\WebsiteHandler', 'hinweise');
+$router->add('PUT',    '/website/hinweise/{id}', 'Stolpersteine\Api\WebsiteHandler', 'hinweisStatus');
+$router->add('GET',    '/website/qrcode/{id}',   'Stolpersteine\Api\WebsiteHandler', 'qrcode');
 
 // Auth
 $router->add('POST', '/auth/login',              'Stolpersteine\Api\AuthHandler', 'login');

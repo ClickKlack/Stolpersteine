@@ -48,7 +48,7 @@ class PersonRepository
         $sql = 'SELECT p.id, p.titel, p.vorname, p.nachname, p.geburtsname,
                        p.geburtsdatum, p.geburtsdatum_genauigkeit,
                        p.sterbedatum, p.sterbedatum_genauigkeit,
-                       p.biografie_kurz, p.bemerkung, p.biografie_dokument_id,
+                       p.biografie_kurz, p.biografie_quelle, p.bemerkung, p.biografie_dokument_id,
                        dok.titel      AS biografie_dok_titel,
                        dok.quelle_url AS biografie_dok_url,
                        p.wikipedia_name, p.wikidata_id_person, p.status, p.erstellt_am, p.geaendert_am,
@@ -90,7 +90,7 @@ class PersonRepository
             'SELECT p.id, p.titel, p.vorname, p.nachname, p.geburtsname,
                     p.geburtsdatum, p.geburtsdatum_genauigkeit,
                     p.sterbedatum, p.sterbedatum_genauigkeit,
-                    p.biografie_kurz, p.bemerkung, p.biografie_dokument_id,
+                    p.biografie_kurz, p.biografie_quelle, p.bemerkung, p.biografie_dokument_id,
                     dok.titel      AS biografie_dok_titel,
                     dok.quelle_url AS biografie_dok_url,
                     p.wikipedia_name, p.wikidata_id_person, p.status,
@@ -111,9 +111,9 @@ class PersonRepository
                 (titel, vorname, nachname, geburtsname,
                  geburtsdatum, geburtsdatum_genauigkeit,
                  sterbedatum, sterbedatum_genauigkeit,
-                 biografie_kurz, bemerkung, wikipedia_name, wikidata_id_person,
+                 biografie_kurz, biografie_quelle, bemerkung, wikipedia_name, wikidata_id_person,
                  status, erstellt_von, geaendert_von)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
 
         $stmt->execute([
@@ -126,6 +126,7 @@ class PersonRepository
             $data['sterbedatum']                 ?? null,
             $data['sterbedatum_genauigkeit']     ?? null,
             $data['biografie_kurz']              ?? null,
+            self::leerZuNull($data['biografie_quelle'] ?? null),
             $data['bemerkung']                   ?? null,
             $data['wikipedia_name']              ?? null,
             $data['wikidata_id_person']          ?? null,
@@ -150,6 +151,7 @@ class PersonRepository
                 sterbedatum                 = ?,
                 sterbedatum_genauigkeit     = ?,
                 biografie_kurz              = ?,
+                biografie_quelle            = IF(?, ?, biografie_quelle),
                 bemerkung                   = ?,
                 wikipedia_name              = ?,
                 wikidata_id_person          = ?,
@@ -168,6 +170,9 @@ class PersonRepository
             $data['sterbedatum']                 ?? null,
             $data['sterbedatum_genauigkeit']     ?? null,
             $data['biografie_kurz']              ?? null,
+            // nur ändern, wenn das Feld mitgeschickt wurde (ältere Aufrufer kennen es nicht)
+            array_key_exists('biografie_quelle', $data) ? 1 : 0,
+            self::leerZuNull($data['biografie_quelle'] ?? null),
             $data['bemerkung']                   ?? null,
             $data['wikipedia_name']              ?? null,
             $data['wikidata_id_person']          ?? null,
@@ -177,6 +182,12 @@ class PersonRepository
         ]);
 
         return $stmt->rowCount() > 0;
+    }
+
+    private static function leerZuNull(mixed $wert): ?string
+    {
+        $wert = trim((string) ($wert ?? ''));
+        return $wert === '' ? null : mb_substr($wert, 0, 255);
     }
 
     public function setBiografie(int $personId, int $dokId): void

@@ -35,6 +35,7 @@
 <script src="js/pages/dokumente.js"></script>
 <script src="js/pages/benutzerverwaltung.js"></script>
 <script src="js/pages/profil.js"></script>
+<script src="js/pages/website.js"></script>
 <script src="js/app.js"></script>
 
 <!-- =====================================================================
@@ -224,6 +225,7 @@
                         <li><a href="#stolpersteine" :class="{ active: router.is('stolpersteine') }">Stolpersteine</a></li>
                         <li><a href="#verlegeorte" :class="{ active: router.is('verlegeorte') }">Verlegeorte</a></li>
                         <li><a href="#dokumente" :class="{ active: router.is('dokumente') }">Dokumente</a></li>
+                        <li><a href="#website" :class="{ active: router.is('website') }">Website</a></li>
                         <li><a href="#import" :class="{ active: router.is('import') }">Import</a></li>
                         <li x-show="auth.isAdmin"><a href="#export" :class="{ active: router.is('export') }">Export</a></li>
                         <li x-show="auth.isAdmin"><a href="#adressen" :class="{ active: router.is('adressen') }">Adressen</a></li>
@@ -628,6 +630,12 @@
                                     <label>
                                         Kurzbiografie
                                         <textarea x-model="form.biografie_kurz" rows="4" :disabled="saving" placeholder="Kurze Zusammenfassung des Lebens der Person…"></textarea>
+                                    </label>
+                                    <label>
+                                        Quelle der Kurzbiografie
+                                        <input type="text" x-model="form.biografie_quelle" :disabled="saving" maxlength="255"
+                                               placeholder="z. B. nach: Landeshauptstadt Magdeburg, Biografie Segall">
+                                        <small>Wird auf der Website unter der Kurzbiografie genannt. Leer: Standardangabe aus der Konfiguration.</small>
                                     </label>
                                     <label>
                                         Bemerkung
@@ -2042,6 +2050,13 @@
                                                     title="Stolpersteine-Liste gefiltert öffnen"
                                                     style="margin:0; padding:0.2rem 0.6rem; font-size:0.8rem; width:auto;">In Stolpersteine-Liste ↗</button>
                                         </div>
+                                        <p style="font-size:0.8rem; margin:0 0 0.5rem;">
+                                            <a :href="((typeof CONFIG !== 'undefined' && CONFIG.websiteBase) || '') + '/ort/' + editId" target="_blank" rel="noopener"
+                                               title="Öffentliche Seite des Verlegeorts (nur freigegebene Steine)">Auf der Website ansehen ↗</a>
+                                            ·
+                                            <a :href="CONFIG.apiBase + '/website/qrcode/' + editId" target="_blank" rel="noopener"
+                                               title="QR-Code mit Link auf die öffentliche Seite (SVG)">QR-Code herunterladen</a>
+                                        </p>
                                         <div x-show="linkedSteineLoading" aria-busy="true" style="height:2rem;"></div>
                                         <template x-if="!linkedSteineLoading && linkedSteine.length === 0">
                                             <p style="color:var(--pico-muted-color); font-size:0.875rem; margin:0;">Noch keine Stolpersteine verknüpft.</p>
@@ -2389,6 +2404,16 @@
                                 <span x-show="downloadingAll"
                                       x-text="'↓ ' + downloadAllProgress.done + ' / ' + downloadAllProgress.total"></span>
                             </button>
+
+                            <!-- Text aller sichtbaren gespiegelten Dokumente für die Volltextsuche extrahieren -->
+                            <button class="outline secondary" @click="extractAllTexts()"
+                                    :disabled="!!(extractingAll || downloadingAll || checkingAll || refreshingDateinamen || !dokumente.some(d => d.spiegel_pfad))"
+                                    style="width:auto; margin:0; padding:0.5rem 0.8rem; white-space:nowrap;"
+                                    title="Text der gespiegelten PDFs für die Volltextsuche der Website extrahieren">
+                                <span x-show="!extractingAll">¶ Texte extrahieren</span>
+                                <span x-show="extractingAll"
+                                      x-text="'¶ ' + extractAllProgress.done + ' / ' + extractAllProgress.total"></span>
+                            </button>
                         </div>
 
                         <!-- Fehlermeldung -->
@@ -2413,6 +2438,7 @@
                                             <th>Größe</th>
                                             <th>URL-Status</th>
                                             <th>Spiegel</th>
+                                            <th title="Text für die Volltextsuche">Text</th>
                                             <th>Personen</th>
                                             <th></th>
                                         </tr>
@@ -2463,6 +2489,10 @@
                                                     <template x-if="!dok.spiegel_pfad">
                                                         <span style="color:var(--pico-muted-color);">–</span>
                                                     </template>
+                                                </td>
+                                                <td>
+                                                    <span :class="textStatusClass(dok)" x-text="textStatusLabel(dok)"
+                                                          :title="dok.text_methode ? (dok.text_methode + ', ' + (dok.text_zeichen || 0) + ' Zeichen') : 'noch nicht extrahiert'"></span>
                                                 </td>
                                                 <td x-text="dok.person_ids?.length ?? 0"></td>
                                                 <td @click.stop>
@@ -4680,6 +4710,195 @@
                 </template>
 
                 <!-- Benutzerverwaltung (nur Admin) -->
+                <template x-if="router.is('website')">
+                    <div x-data="websitePage" x-init="init()">
+
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; gap:1rem; flex-wrap:wrap;">
+                            <h2 style="margin:0;">Öffentliche Website</h2>
+                            <a :href="websiteBase + '/'" target="_blank" rel="noopener">Website öffnen ↗</a>
+                        </div>
+
+                        <nav class="tab-leiste" style="display:flex; gap:0.5rem; margin-bottom:1rem; flex-wrap:wrap;">
+                            <button type="button" :class="tab === 'pruefliste' ? '' : 'outline'" style="width:auto; margin:0;" @click="wechsle('pruefliste')">Prüflisten</button>
+                            <button type="button" :class="tab === 'quellen' ? '' : 'outline'" style="width:auto; margin:0;" @click="wechsle('quellen')">Quellen</button>
+                            <button type="button" :class="tab === 'hinweise' ? '' : 'outline'" style="width:auto; margin:0;" @click="wechsle('hinweise')">
+                                Hinweise <span x-show="pruef && pruef.hinweise_neu > 0" x-text="'(' + (pruef ? pruef.hinweise_neu : 0) + ' neu)'"></span>
+                            </button>
+                            <button type="button" x-show="isAdmin" :class="tab === 'konfiguration' ? '' : 'outline'" style="width:auto; margin:0;" @click="wechsle('konfiguration')">Konfiguration</button>
+                        </nav>
+
+                        <!-- ===== Prüflisten ===== -->
+                        <section x-show="tab === 'pruefliste'">
+                            <p x-show="pruefFehler" style="color:var(--pico-del-color);" x-text="pruefFehler"></p>
+                            <div x-show="pruefLaden" aria-busy="true">Lade Prüflisten …</div>
+
+                            <template x-if="pruef">
+                                <div>
+                                    <article style="margin-top:0;">
+                                        <header><strong>Bildnachweise</strong></header>
+                                        <p style="margin-bottom:0.5rem;">
+                                            Fotos ohne Lizenzangabe werden auf der Website nicht gezeigt (stattdessen die Inschrift).
+                                            <strong x-text="pruef.bilder_ohne_lizenz.length"></strong> Commons-Foto(s) ohne Lizenzangabe.
+                                        </p>
+                                        <button type="button" class="outline" style="width:auto;" @click="lizenzenNachladen()"
+                                                :disabled="!!lizenzLaeuft">
+                                            <span x-show="!lizenzLaeuft">Lizenzen von Commons nachladen</span>
+                                            <span x-show="lizenzLaeuft" x-text="'Lade … ' + lizenzFortschritt.done + ' / ' + lizenzFortschritt.total"></span>
+                                        </button>
+                                        <small x-show="lizenzFortschritt.total > 0 && !lizenzLaeuft"
+                                               x-text="lizenzFortschritt.aktualisiert + ' ergänzt · ' + lizenzFortschritt.eigen + ' eigene · ' + lizenzFortschritt.fehler + ' ohne Ergebnis'"></small>
+                                    </article>
+
+                                    <template x-for="liste in [
+                                        { key: 'bilder_ohne_lizenz',   titel: 'Fotos ohne Lizenzangabe' },
+                                        { key: 'links_defekt',         titel: 'Dokument-Links nicht erreichbar (oder ungeprüft)' },
+                                        { key: 'dokumente_ohne_text',  titel: 'Gespiegelte Dokumente ohne durchsuchbaren Text' },
+                                        { key: 'steine_ohne_raster',   titel: 'Freigegebene Steine ohne Position im Lageplan (an Orten mit mehreren Steinen)' },
+                                        { key: 'biografie_ohne_quelle',titel: 'Kurzbiografien ohne Quellenangabe' },
+                                    ]" :key="liste.key">
+                                        <details :open="offeneListe === liste.key" style="margin-bottom:0.5rem;">
+                                            <summary @click.prevent="toggleListe(liste.key)">
+                                                <span x-text="liste.titel"></span>
+                                                <strong x-text="'(' + pruef[liste.key].length + ')'"
+                                                        :style="pruef[liste.key].length ? 'color:var(--pico-del-color)' : 'color:var(--pico-ins-color)'"></strong>
+                                            </summary>
+                                            <div style="max-height:22rem; overflow:auto;">
+                                                <table style="font-size:0.85rem;">
+                                                    <tbody>
+                                                        <template x-for="z in pruef[liste.key].slice(0, 300)" :key="liste.key + '-' + (z.typ || '') + z.id">
+                                                            <tr>
+                                                                <td x-text="z.id" style="width:4rem;"></td>
+                                                                <td>
+                                                                    <span x-text="z.name || z.titel || z.datei"></span>
+                                                                    <small x-show="z.typ" x-text="' · ' + (z.typ === 'stein' ? 'Steinfoto' : 'Verlegeort-Foto')" style="color:var(--pico-muted-color);"></small>
+                                                                    <small x-show="z.ort" x-text="' · ' + z.ort" style="color:var(--pico-muted-color);"></small>
+                                                                </td>
+                                                                <td style="font-size:0.8rem; color:var(--pico-muted-color);"
+                                                                    x-text="z.datei || z.quelle_url || z.meldung || (z.url_status ? 'HTTP ' + z.url_status : '')"></td>
+                                                            </tr>
+                                                        </template>
+                                                    </tbody>
+                                                </table>
+                                                <small x-show="pruef[liste.key].length > 300">Nur die ersten 300 Einträge.</small>
+                                            </div>
+                                        </details>
+                                    </template>
+                                    <p style="font-size:0.85rem; color:var(--pico-muted-color);">
+                                        Texte für die Volltextsuche werden auf der Seite <a href="#dokumente">Dokumente</a> extrahiert („¶ Texte extrahieren“).
+                                        QR-Codes für Verlegeorte gibt es im Bearbeiten-Dialog eines Verlegeorts.
+                                    </p>
+                                </div>
+                            </template>
+                        </section>
+
+                        <!-- ===== Quellen ===== -->
+                        <section x-show="tab === 'quellen'">
+                            <p style="font-size:0.9rem;">
+                                Anzeigenamen für die Herkunft verlinkter Dokumente, z. B. <em>magdeburg.de → Landeshauptstadt Magdeburg</em>.
+                                Ohne Eintrag zeigt die Website die Domain.
+                            </p>
+                            <table style="font-size:0.9rem;">
+                                <thead><tr><th>Domain</th><th>Anzeigename</th><th>Website</th><th>Dokumente</th><th></th></tr></thead>
+                                <tbody>
+                                    <template x-for="q in quellen" :key="q.id">
+                                        <tr>
+                                            <td x-text="q.domain"></td>
+                                            <td x-text="q.anzeigename"></td>
+                                            <td><a x-show="q.url" :href="q.url" target="_blank" rel="noopener" x-text="q.url"></a></td>
+                                            <td x-text="q.dokumente"></td>
+                                            <td style="white-space:nowrap;">
+                                                <button class="btn-icon btn-outlined" title="Bearbeiten" @click="quelleBearbeiten(q)">✎</button>
+                                                <button class="btn-icon btn-outlined" title="Löschen" @click="quelleLoeschen(q)">✕</button>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                    <template x-for="o in quellenOhne" :key="'ohne-' + o.domain">
+                                        <tr style="color:var(--pico-muted-color);">
+                                            <td x-text="o.domain"></td>
+                                            <td><em>kein Anzeigename</em></td>
+                                            <td></td>
+                                            <td x-text="o.dokumente"></td>
+                                            <td><button class="btn-icon btn-outlined" title="Anlegen" @click="quelleNeu(o.domain)">+</button></td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                            <article>
+                                <header><strong x-text="quelleForm.id ? 'Quelle bearbeiten' : 'Neue Quelle'"></strong></header>
+                                <div class="grid">
+                                    <label>Domain <input x-model="quelleForm.domain" placeholder="magdeburg.de"></label>
+                                    <label>Anzeigename <input x-model="quelleForm.anzeigename" placeholder="Landeshauptstadt Magdeburg"></label>
+                                </div>
+                                <label>Website des Anbieters <input x-model="quelleForm.url" placeholder="https://www.magdeburg.de"></label>
+                                <label>Nutzungshinweis (optional) <textarea x-model="quelleForm.nutzungshinweis" rows="2"></textarea></label>
+                                <div style="display:flex; gap:0.5rem;">
+                                    <button type="button" style="width:auto;" @click="quelleSpeichern()"
+                                            :disabled="!!(quelleSpeichert || !quelleForm.domain || !quelleForm.anzeigename)">Speichern</button>
+                                    <button type="button" class="outline secondary" style="width:auto;" x-show="quelleForm.id || quelleForm.domain" @click="quelleNeu()">Abbrechen</button>
+                                </div>
+                            </article>
+                        </section>
+
+                        <!-- ===== Hinweise ===== -->
+                        <section x-show="tab === 'hinweise'">
+                            <label class="filter-field" style="max-width:14rem;">
+                                <span>Status</span>
+                                <select x-model="hinweisFilter" @change="ladeHinweise()">
+                                    <option value="neu">Neu</option>
+                                    <option value="erledigt">Erledigt</option>
+                                    <option value="">Alle</option>
+                                </select>
+                            </label>
+                            <div x-show="hinweiseLaden" aria-busy="true">Lade …</div>
+                            <p x-show="!hinweiseLaden && hinweise.length === 0" style="color:var(--pico-muted-color);">Keine Hinweise.</p>
+                            <template x-for="h in hinweise" :key="h.id">
+                                <article style="margin-top:0.75rem;">
+                                    <header style="display:flex; justify-content:space-between; gap:1rem; flex-wrap:wrap;">
+                                        <span>
+                                            <strong x-text="formatDatum(h.erstellt_am)"></strong>
+                                            <template x-if="h.stolperstein_id">
+                                                <a :href="steinLink(h.stolperstein_id)" target="_blank" rel="noopener" x-text="' · ' + (h.person || ('Stein ' + h.stolperstein_id))"></a>
+                                            </template>
+                                            <template x-if="!h.stolperstein_id && h.verlegeort_id">
+                                                <a :href="ortLink(h.verlegeort_id)" target="_blank" rel="noopener" x-text="' · ' + (h.ort || ('Ort ' + h.verlegeort_id))"></a>
+                                            </template>
+                                        </span>
+                                        <span>
+                                            <button type="button" class="outline" style="width:auto; margin:0; padding:0.2rem 0.6rem; font-size:0.8rem;"
+                                                    x-show="h.status === 'neu'" @click="hinweisStatus(h, 'erledigt')">Erledigt</button>
+                                            <button type="button" class="outline secondary" style="width:auto; margin:0; padding:0.2rem 0.6rem; font-size:0.8rem;"
+                                                    x-show="h.status === 'erledigt'" @click="hinweisStatus(h, 'neu')">Wieder öffnen</button>
+                                        </span>
+                                    </header>
+                                    <p style="white-space:pre-wrap; margin:0;" x-text="h.text"></p>
+                                    <footer x-show="h.name || h.email" style="font-size:0.85rem;">
+                                        <span x-text="h.name || ''"></span>
+                                        <a x-show="h.email" :href="'mailto:' + h.email" x-text="h.email"></a>
+                                    </footer>
+                                </article>
+                            </template>
+                        </section>
+
+                        <!-- ===== Konfiguration (Admin) ===== -->
+                        <section x-show="tab === 'konfiguration' && isAdmin">
+                            <p style="font-size:0.9rem;">Texte und Einstellungen der Website. Felder mit „HTML“ erlauben einfache Auszeichnung (Absätze, Links, Listen).</p>
+                            <template x-for="k in konfig" :key="k.schluessel">
+                                <label>
+                                    <span x-text="k.beschreibung || k.schluessel"></span>
+                                    <small style="color:var(--pico-muted-color);" x-text="' (' + k.schluessel + ')'"></small>
+                                    <template x-if="istLangtext(k.schluessel)">
+                                        <textarea x-model="konfigWerte[k.schluessel]" :rows="k.schluessel.endsWith('_html') ? 8 : 2"></textarea>
+                                    </template>
+                                    <template x-if="!istLangtext(k.schluessel)">
+                                        <input x-model="konfigWerte[k.schluessel]">
+                                    </template>
+                                </label>
+                            </template>
+                            <button type="button" style="width:auto;" @click="konfigSpeichern()" :disabled="!!konfigSpeichert">Speichern</button>
+                        </section>
+                    </div>
+                </template>
+
                 <template x-if="router.is('benutzerverwaltung')">
                     <div x-data="benutzerverwaltungPage" x-init="init()">
 

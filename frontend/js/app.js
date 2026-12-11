@@ -110,7 +110,7 @@ document.addEventListener('alpine:init', () => {
         sub: null,
 
         // Alle bekannten Seiten
-        pages: ['dashboard', 'personen', 'stolpersteine', 'verlegeorte', 'erfassung', 'dokumente', 'import', 'export', 'adressen', 'benutzerverwaltung', 'profil'],
+        pages: ['dashboard', 'personen', 'stolpersteine', 'verlegeorte', 'erfassung', 'dokumente', 'import', 'export', 'adressen', 'benutzerverwaltung', 'profil', 'website'],
 
         init() {
             this._sync();

@@ -157,7 +157,10 @@ Stolpersteine/
 │   │   │   ├── AdresseRepository.php     # find-or-create für Adress-Normalisierung
 │   │   │   ├── StolpersteinRepository.php
 │   │   │   ├── DokumentRepository.php
-│   │   │   └── TemplateRepository.php    # Templates mit Versionierung
+│   │   │   ├── TemplateRepository.php    # Templates mit Versionierung
+│   │   │   └── OeffentlichRepository.php # Alle öffentlichen Abfragen (nur freigegebene Steine)
+│   │   ├── Website/                  # Öffentliche Website: App (Routing, Cache, CSP), Seiten, Suche, Daten,
+│   │   │                             # BildService, Bilder, Bildnachweis, Lageplan, Format, Links, SeitenCache
 │   │   ├── Service/
 │   │   │   ├── DateiService.php      # Datei-Upload, Duplikat-Check via SHA-256
 │   │   │   ├── MailService.php       # PHPMailer/SMTP-Wrapper, HTML+Text-E-Mails (Passwort-Reset)
@@ -200,18 +203,12 @@ Stolpersteine/
 │           ├── dokumente.js     # Dokument-Verwaltung (Upload, URL, Spiegelung, Biografie)
 │           └── export.js        # Export-Seite: Wikipedia + OSM, Templates, Diff-Ansicht
 │
-├── website/                 # Öffentliche Website – Alpine.js + Leaflet (kein Build-Schritt)
-│   ├── index.html           # SPA: Karte / Personenliste / Detailansicht
-│   ├── css/
-│   │   └── app.css          # Eigenes Design (würdevoll, kein Pico CSS, responsive)
-│   └── js/
-│       ├── config.js        # API-Basis-URL
-│       ├── api.js           # fetch-Client (ohne credentials)
-│       ├── app.js           # Router-Store (#karte, #liste, #stein/{id}) + Stats-Store
-│       └── pages/
-│           ├── karte.js         # Leaflet-Karte mit Marker-Clustern und Popups
-│           ├── liste.js         # Gefilterte, paginierte Personenliste
-│           └── detail.js        # Detailansicht: Foto, Biografie, Dokument-Link, externe Links
+├── website/                 # Öffentliche Website – serverseitig in PHP gerendert (kein Build-Schritt)
+│   ├── index.php            # Einstieg: lädt Backend (./api bzw. ../backend) und startet Website\App
+│   ├── router.php           # Router für den PHP-Dev-Server (nicht deployt)
+│   ├── .htaccess            # HTTPS, alle Pfade → index.php (außer api/, verwaltung/, uploads/, storage/)
+│   ├── templates/           # PHP-Templates (layout.php, seiten/, teile/) – per .htaccess gesperrt
+│   └── assets/              # site.css, site.js, icons.svg, fonts/ (Source Serif 4), vendor/ (Leaflet, Markercluster, Alpine)
 │
 ├── bruno/                   # Bruno API-Collection (versioniert)
 │   ├── bruno.json
@@ -227,10 +224,12 @@ Stolpersteine/
 │   ├── import/
 │   ├── export/
 │   ├── templates/
+│   ├── website/             # Verwaltung der Website (Prüflisten, Lizenzen, Quellen, Hinweise, QR)
 │   └── public/              # Öffentliche Endpunkte (kein Login)
 │
 ├── scripts/
-│   └── deploy.sh            # rsync-Deployment auf Shared Hosting per SSH
+│   ├── deploy.sh            # rsync-Deployment auf Shared Hosting per SSH (nicht im Git)
+│   └── check-website.sh     # Rauchtest der öffentlichen Website per curl
 │
 ├── uploads/                 # Fotos, PDFs (außerhalb public/, nicht im Git)
 ├── backend/API.md           # Vollständige Endpunkt-Dokumentation
@@ -244,7 +243,8 @@ Stolpersteine/
 stst/
 ├── storage/          ← Persistenter Speicher (nie per rsync gelöscht)
 │   ├── logs/         ← PHP-Fehlerlog (php.log) + App-Logs (app-*.log)
-│   └── spiegel/      ← Gespiegelte PDFs
+│   ├── spiegel/      ← Gespiegelte PDFs
+│   └── cache/        ← Website-Cache: seiten/, bilder/ (Commons), rate/
 ├── api/              ← PHP-Backend (public/ + src/ + vendor/)
 │   └── config.php    ← Produktionskonfiguration (nicht deployt)
 ├── verwaltung/       ← Verwaltungsoberfläche (frontend/)
@@ -538,6 +538,16 @@ Ausstehend: –
   - Hash-Routing: `#karte`, `#liste`, `#stein/{id}`
 - Deployment-Skript `scripts/deploy.sh` (rsync über SSH)
 - CORS-Konfiguration für Entwicklung (`localhost:8002`)
+
+### ✅ Phase 8b: Neue öffentliche Website (Konzept: [konzept_website.md](konzept_website.md))
+
+- Die Hash-SPA ist durch serverseitig gerenderte PHP-Seiten ersetzt (`backend/src/Website/`, `website/templates/`)
+- Startseite mit Kennzahlen, Stadtteile, Personenregister, Verlegeorte, Steinliste, Karte, „In meiner Nähe“
+- Verlegeort-Seite mit Lageplan (nur Freigegebenes, Raster verdichtet), Stein-Detailseite mit Fakten und Biografie-Quelle
+- Suche: einfach, erweitert, Volltext in Dokumenttexten (`dokument_texte`); PDFs werden nur verlinkt, nie ausgeliefert
+- Bilder über `/bild/…` mit Bildnachweis; Commons-Bilder ohne Lizenzdaten werden nicht gezeigt
+- Verwaltungsseite *Website*: Prüflisten, Lizenzen nachladen, Quellen, Hinweise, Konfiguration, QR-Codes
+- Migrationen 010 (Quellen, Konfiguration), 011 (Dokumenttexte), 012 (Hinweise)
 
 ### ✅ Phase 9: Benutzerverwaltung & Passwort-Reset
 - Admin-CRUD für Benutzer: Liste (Filter), Anlegen, Bearbeiten, Löschen

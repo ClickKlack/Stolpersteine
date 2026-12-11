@@ -1,0 +1,18 @@
+meta {
+  name: Dokumente – Text extrahieren
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/dokumente/{{dokumentId}}/text
+  body: none
+  auth: none
+}
+
+tests {
+  test("Methode gesetzt", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.data).to.have.property("methode");
+  });
+}

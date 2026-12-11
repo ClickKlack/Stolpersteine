@@ -1,0 +1,18 @@
+meta {
+  name: Website – Quellen
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/website/quellen
+  body: none
+  auth: none
+}
+
+tests {
+  test("Status 200", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.data).to.be.an("array");
+  });
+}

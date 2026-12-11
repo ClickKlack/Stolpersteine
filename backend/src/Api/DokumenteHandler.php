@@ -9,6 +9,8 @@ use Stolpersteine\Repository\DokumentRepository;
 use Stolpersteine\Repository\AuditRepository;
 use Stolpersteine\Service\DateiService;
 use Stolpersteine\Service\DokumentService;
+use Stolpersteine\Service\PdfTextService;
+use Stolpersteine\Config\Logger;
 
 class DokumenteHandler extends BaseHandler
 {
@@ -260,8 +262,33 @@ class DokumenteHandler extends BaseHandler
             'url_geprueft_am'     => $result['geprueft_am'],
         ]);
 
+        // Text für die Volltextsuche gleich mit aktualisieren; ein Fehler dabei bricht die Spiegelung nicht ab
+        try {
+            (new PdfTextService())->extrahieren($id);
+        } catch (\Throwable $e) {
+            Logger::get()->warning('Textextraktion nach Spiegelung fehlgeschlagen', ['dok_id' => $id, 'fehler' => $e->getMessage()]);
+        }
+
         $updated = $this->repo->findById($id);
         Response::success($updated);
+    }
+
+    // POST /dokumente/{id}/text — Text des Spiegels für die Volltextsuche extrahieren
+    public function text(array $params): void
+    {
+        $user = Auth::required();
+        $id   = $this->intParam($params, 'id');
+
+        try {
+            $ergebnis = (new PdfTextService())->extrahieren($id);
+        } catch (\RuntimeException $e) {
+            $code = in_array($e->getCode(), [404, 422], true) ? $e->getCode() : 500;
+            Logger::get()->warning('Textextraktion abgelehnt', ['dok_id' => $id, 'fehler' => $e->getMessage()]);
+            Response::error($e->getMessage(), $code);
+        }
+
+        Logger::get()->info('Dokumenttext extrahiert', ['dok_id' => $id, 'benutzer' => $user['benutzername'], 'methode' => $ergebnis['methode']]);
+        Response::success($ergebnis);
     }
 
     // GET /dokumente/{id}/spiegel-download — geschützte Dateiauslieferung

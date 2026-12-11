@@ -1,0 +1,17 @@
+meta {
+  name: Konfiguration – Details (Admin)
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/konfiguration/details
+  body: none
+  auth: none
+}
+
+tests {
+  test("Status 200", function() {
+    expect(res.status).to.equal(200);
+  });
+}

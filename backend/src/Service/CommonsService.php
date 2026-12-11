@@ -136,7 +136,7 @@ class CommonsService
             'format'                => 'json',
             'formatversion'         => 2,
             'prop'                  => 'imageinfo',
-            'iiprop'                => 'url|sha1|size|extmetadata|timestamp',
+            'iiprop'                => 'url|sha1|size|extmetadata|timestamp|user',
             'iiurlwidth'            => self::VORSCHAU,
             'iiextmetadatafilter'   => 'Artist|LicenseShortName|LicenseUrl|DateTimeOriginal|ImageDescription',
             'iiextmetadatalanguage' => 'de',
@@ -191,6 +191,7 @@ class CommonsService
                 'autor'        => $text('Artist'),
                 'lizenz_name'  => $text('LicenseShortName'),
                 'lizenz_url'   => $text('LicenseUrl'),
+                'hochgeladen_von' => $info['user'] ?? null,
             ];
         }
         Logger::get()->debug('Commons-Abfrage', ['abfrage' => $generator, 'treffer' => count($kandidaten)]);

@@ -46,8 +46,10 @@ class DokumentRepository
                        d.groesse_bytes, d.quelle,
                        d.spiegel_pfad, d.spiegel_groesse_bytes,
                        d.url_geprueft_am, d.url_status,
-                       d.erstellt_am, d.erstellt_von
-                FROM dokumente d';
+                       d.erstellt_am, d.erstellt_von,
+                       dt.methode AS text_methode, dt.zeichen AS text_zeichen
+                FROM dokumente d
+                LEFT JOIN dokument_texte dt ON dt.dokument_id = d.id';
 
         if ($where !== []) {
             $sql .= ' WHERE ' . implode(' AND ', $where);

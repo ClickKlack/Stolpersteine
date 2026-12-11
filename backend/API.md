@@ -955,6 +955,18 @@ Dokument löschen. Erfordert Login. Datei wird vom Dateisystem entfernt.
 
 ---
 
+### `POST /api/dokumente/{id}/text`
+Extrahiert den Text des gespiegelten PDFs für die Volltextsuche der Website und speichert ihn in `dokument_texte`.
+Verwendet `pdftotext` (falls auf dem Server vorhanden), sonst `smalot/pdfparser`. Läuft nach einer Spiegelung automatisch.
+Der Text wird nie vollständig öffentlich ausgegeben, nur als Ausschnitt um die Fundstelle.
+
+**Antwort `200`:** `{ "dokument_id": 12, "methode": "pdftotext", "zeichen": 8421, "seiten": 3, "meldung": null }`
+(`methode`: `pdftotext`, `pdfparser`, `leer` oder `fehler`)
+
+**Fehler:** `404` – Dokument oder Spiegel nicht vorhanden · `422` – kein PDF
+
+---
+
 ## Suche
 
 ### `GET /api/suche`
@@ -1335,6 +1347,56 @@ Gibt öffentlich zugängliche Konfigurationswerte zurück (kein Login erforderli
 
 ---
 
+### `GET /api/konfiguration/details` *(nur Admin)*
+Alle Konfigurationswerte mit Beschreibung: Array mit `schluessel`, `wert`, `beschreibung`.
+
+### `PUT /api/konfiguration` *(nur Admin)*
+Ändert vorhandene Schlüssel. Body: `{ "website_titel": "…", "ueber_html": "…" }`. Leere Werte werden zu `NULL`.
+
+**Fehler:** `422` – keine Werte oder unbekannte Schlüssel
+
+Für die Website relevante Schlüssel: `website_titel`, `website_untertitel`, `bildnachweis_eigen`, `bildnachweis_eigen_lizenz`,
+`bildnachweis_eigen_lizenz_url`, `biografie_quelle_standard`, `startseite_ortfoto_id`, `ueber_html`, `impressum_html`, `datenschutz_html`.
+
+---
+
+## Website (Verwaltung)
+
+Alle Endpunkte erfordern Login.
+
+### `GET /api/website/pruefliste`
+Prüflisten für die öffentliche Website: `bilder_ohne_lizenz`, `links_defekt`, `dokumente_ohne_text`, `steine_ohne_raster`,
+`biografie_ohne_quelle` (jeweils Arrays) und `hinweise_neu` (Anzahl).
+
+### `GET /api/website/lizenzen`
+Commons-Fotos (Steine und Verlegeort-Fotos) ohne gespeicherte Lizenzdaten: Array mit `typ` (`stein`|`ortfoto`), `id`, `datei`.
+
+### `POST /api/website/lizenzen`
+Lädt Urheber und Lizenz bei Wikimedia Commons nach. Body: `{ "eintraege": [{ "typ": "stein", "id": 12 }, …] }`, höchstens 50 je Aufruf.
+Eigene Dateien werden als eigene Fotos markiert.
+
+**Antwort `200`:** Array je Eintrag mit `typ`, `id`, `ergebnis` (`aktualisiert`, `eigen`, `ohne_lizenz`, `nicht_gefunden`).
+
+**Fehler:** `422` – keine oder zu viele Einträge · `502`/`503` – Commons nicht erreichbar oder drosselt
+
+### `GET|POST /api/website/quellen` · `PUT|DELETE /api/website/quellen/{id}`
+Anzeigenamen für Dokumentquellen je Domain. Felder: `domain` (eindeutig), `anzeigename` (Pflicht), `url`, `nutzungshinweis`.
+
+**Fehler:** `409` – Domain schon vorhanden · `422` – Pflichtfeld fehlt oder URL ungültig · `404` – nicht gefunden
+
+### `GET /api/website/hinweise?status=neu|erledigt`
+Über das Formular der Website eingegangene Hinweise, neueste zuerst.
+
+### `PUT /api/website/hinweise/{id}`
+Body: `{ "status": "erledigt" }` bzw. `"neu"`.
+
+### `GET /api/website/qrcode/{id}`
+QR-Code (SVG, Download) mit der Adresse `{website_url}/ort/{id}` des Verlegeorts.
+
+**Fehler:** `404` – Verlegeort nicht gefunden · `500` – keine Website-Adresse ermittelbar
+
+---
+
 ## Rollen & Berechtigungen
 
 | Endpunkt | editor | admin |
@@ -1357,7 +1419,7 @@ Kein Login erforderlich. Liefern ausschließlich Daten mit `status = 'freigegebe
 ---
 
 ### `GET /api/public/statistiken`
-Aggregatzahlen für die öffentliche Website.
+Aggregatzahlen. `steine` zählt alle freigegebenen Einträge (auch Gedenkeinträge ohne Stein), `biografien` die Personen mit verlinkter Biografie.
 
 **Antwort `200`:**
 ```json
@@ -1367,7 +1429,11 @@ Aggregatzahlen für die öffentliche Website.
     "steine": 512,
     "personen": 498,
     "strassen": 87,
-    "stadtteile": 23
+    "stadtteile": 23,
+    "verlegeorte": 180,
+    "biografien": 478,
+    "erste_verlegung": "2007-03-18",
+    "letzte_verlegung": "2024-09-27"
   }
 }
 ```
@@ -1402,3 +1468,19 @@ Volltext-Suche über freigegebene Stolpersteine (BOOLEAN MODE, max. 100 Treffer)
 **Antwort `200`:** Array mit `id`, `nachname`, `vorname`, `strasse`, `hausnummer`, `stadtteil`, `lat`, `lon`, `relevanz` — absteigend nach Relevanz.
 
 **Fehler:** `422` – Suchbegriff fehlt
+
+---
+
+## Öffentliche Website (keine JSON-API)
+
+Die Website (`website/index.php`, Code unter `backend/src/Website/`) rendert ihre Seiten serverseitig und liest direkt über
+`OeffentlichRepository`. Für ihre JavaScript-Teile hat sie eigene Routen unter derselben Domain:
+
+| Route | Inhalt |
+|---|---|
+| `GET /daten/karte.json` | Verlegeorte mit `id`, `lat`, `lon`, Adresse, Anzahl, Link |
+| `GET /daten/vorschlaege?q=` | Live-Vorschläge (ab 3 Zeichen, max. 60/min je IP) |
+| `GET /daten/naehe?lat=&lon=` | nächste Verlegeorte mit Entfernung (max. 30/min je IP) |
+| `GET /bild/{stein\|zuschnitt\|ortfoto}/{id}/{320\|800\|1600}` | Bild, nur freigegeben und mit Lizenz/eigenem Foto |
+| `GET /qr/ort/{id}.svg` | QR-Code für die Druckansicht |
+| `GET /sitemap.xml`, `/robots.txt` | |

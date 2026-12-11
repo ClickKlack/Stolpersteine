@@ -1,0 +1,30 @@
+meta {
+  name: Website – Quelle anlegen
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/website/quellen
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "domain": "beispiel.de",
+    "anzeigename": "Beispielarchiv",
+    "url": "https://beispiel.de",
+    "nutzungshinweis": null
+  }
+}
+
+tests {
+  test("Angelegt", function() {
+    expect(res.status).to.be.oneOf([201, 409]);
+  });
+}
