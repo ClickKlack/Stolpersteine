@@ -764,6 +764,113 @@ a.stat-card:hover {
     border-color: var(--pico-muted-color);
 }
 
+/* ----- Lageplan der Steine (Verlegeort) ------------------- */
+.lageplan {
+    margin-top: 1.5rem;
+    border-top: 1px solid var(--pico-table-border-color);
+    padding-top: 1rem;
+}
+.lageplan-hinweis {
+    font-size: 0.8rem;
+    color: var(--pico-muted-color);
+    margin: 0.4rem 0;
+}
+.lageplan-leiste {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+.lageplan-drehung {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0;
+    font-size: 0.85rem;
+}
+.lageplan-drehung input[type="range"] { width: 10rem; margin: 0; }
+.lageplan-drehung input[type="number"] {
+    width: 5.5rem;
+    margin: 0;
+    padding: 0.2rem 0.4rem;
+    height: auto;
+}
+.lageplan-knoepfe { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.lageplan-knoepfe button,
+.lageplan-fuss button {
+    margin: 0;
+    width: auto;
+    padding: 0.2rem 0.55rem;
+    font-size: 0.8rem;
+}
+.lageplan-fuss {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.4rem;
+    margin-top: 0.5rem;
+}
+.lageplan-svg {
+    display: block;
+    width: 100%;
+    height: 360px;
+    border: 1px solid var(--pico-table-border-color);
+    border-radius: var(--pico-border-radius);
+    background: var(--pico-card-background-color);
+    touch-action: none;
+    user-select: none;
+    cursor: grab;
+}
+.lageplan-svg .lp-gitter line { stroke: var(--pico-table-border-color); }
+.lageplan-svg .lp-gitter line.lp-meter { stroke: var(--pico-muted-color); opacity: 0.6; }
+.lageplan-svg .lp-ursprung line { stroke: var(--pico-del-color); }
+.lageplan-svg .lp-gruppe {
+    fill: color-mix(in srgb, var(--pico-primary) 6%, transparent);
+    stroke: var(--pico-primary);
+    cursor: move;
+}
+.lageplan-svg .lp-griff-linie { stroke: var(--pico-primary); }
+.lageplan-svg .lp-griff {
+    fill: var(--pico-card-background-color);
+    stroke: var(--pico-primary);
+    cursor: crosshair;
+}
+.lageplan-svg .lp-stein { cursor: pointer; }
+.lageplan-svg .lp-stein rect { fill: #c9a75a; stroke: #6b5520; }   /* Messing */
+.lageplan-svg .lp-stein .lp-oben { stroke: #3d2f0c; }
+.lageplan-svg .lp-stein text { fill: #2b2108; font-weight: 600; pointer-events: none; }
+.lageplan-svg .lp-stein.lp-neu rect { fill: #e8d7ad; stroke-dasharray: 1 0.6; }
+.lageplan-svg .lp-nord path { fill: var(--pico-color); }
+.lageplan-svg .lp-nord text,
+.lageplan-svg .lp-mass text { fill: var(--pico-color); }
+.lageplan-svg .lp-mass path { stroke: var(--pico-color); }
+.lageplan-svg .lp-nord, .lageplan-svg .lp-mass { pointer-events: none; }
+.lageplan-legende {
+    list-style: none;
+    padding: 0;
+    margin: 0.25rem 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    gap: 0.2rem 1rem;
+    font-size: 0.85rem;
+}
+.lageplan-legende li { list-style: none; margin: 0; display: flex; align-items: baseline; gap: 0.35rem; flex-wrap: wrap; }
+.lageplan-legende small { color: var(--pico-muted-color); }
+.lageplan-nr {
+    display: inline-block;
+    min-width: 1.4rem;
+    text-align: center;
+    border-radius: 3px;
+    background: #c9a75a;
+    color: #2b2108;
+    font-weight: 600;
+    font-size: 0.75rem;
+}
+.lageplan-nr-neu { background: #e8d7ad; }
+.lageplan-neu { font-style: italic; }
+
 /* ----- Klickbare Tabellenzeilen --------------------------- */
 tr.tr-clickable {
     cursor: pointer;

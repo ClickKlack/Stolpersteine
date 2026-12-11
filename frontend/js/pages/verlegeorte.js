@@ -2,6 +2,8 @@
 let _listMap   = null;
 let _editMap   = null;
 let _editMarker = null;
+// Lageplan-Editor (SVG, siehe js/lageplan.js) – ebenfalls nicht reaktiv
+let _lageplan  = null;
 
 document.addEventListener('alpine:init', () => {
     Alpine.data('verlegeortePage', () => ({
@@ -66,6 +68,9 @@ document.addEventListener('alpine:init', () => {
         linkedSteine: [],
         linkedSteineLoading: false,
 
+        // ----- Lageplan der Steine -----------------------------------------
+        lageplan: { offen: false, drehung: 0, gespeicherteDrehung: null, dirty: false, saving: false, fehler: null, steine: [] },
+
         // ----- Fotos am Verlegeort -----------------------------------------
         fotos: [],
         fotosLaden: false,
@@ -94,7 +99,7 @@ document.addEventListener('alpine:init', () => {
             await this.load();
             const nf = Alpine.store('navFilter');
             if (nf.page === 'verlegeorte' && nf.openEditId) {
-                const { openEditId } = nf.consume();
+                const { openEditId, filter: navZiel } = nf.consume();
                 let ort = this.orte.find(o => o.id === openEditId);
                 if (!ort && filterSpeicher.aktiv(this.filter, { adresse: '', stadtteil: '', status: '' })) {
                     // Gemerkter Filter blendet das Ziel aus → Filter aufheben
@@ -102,7 +107,7 @@ document.addEventListener('alpine:init', () => {
                     await this.load();
                     ort = this.orte.find(o => o.id === openEditId);
                 }
-                if (ort) this.openEdit(ort);
+                if (ort) this.openEdit(ort, { lageplan: !!navZiel?.lageplan });
             }
         },
 
@@ -168,8 +173,10 @@ document.addEventListener('alpine:init', () => {
             });
         },
 
-        openEdit(ort) {
+        openEdit(ort, opts = {}) {
             this.formError    = null;
+            this._lageplanBeenden();
+            this.lageplan.gespeicherteDrehung = ort.lageplan_drehung != null ? parseFloat(ort.lageplan_drehung) : null;
             this.modalMode    = 'edit';
             this.editId       = ort.id;
             this.linkedSteine = [];
@@ -221,7 +228,13 @@ document.addEventListener('alpine:init', () => {
             api.get('/stolpersteine?verlegeort_id=' + ort.id)
                 .then(data => { this.linkedSteine = data; })
                 .catch(() => { this.linkedSteine = []; })
-                .finally(() => { this.linkedSteineLoading = false; });
+                .finally(() => {
+                    this.linkedSteineLoading = false;
+                    if (opts.lageplan && this.linkedSteine.length > 0) {
+                        this.lageplanOeffnen();
+                        this.$nextTick(() => document.getElementById('lageplan-abschnitt')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+                    }
+                });
         },
 
         closeModal() {
@@ -229,8 +242,127 @@ document.addEventListener('alpine:init', () => {
                 this.formError = 'Bitte zuerst die neue Adresse speichern oder abbrechen.';
                 return;
             }
+            if (this.lageplan.dirty && !confirm('Der Lageplan ist nicht gespeichert. Änderungen verwerfen?')) {
+                return;
+            }
+            this._lageplanBeenden();
             this.modalOpen = false;
             if (_editMap) { _editMap.remove(); _editMap = null; _editMarker = null; }
+        },
+
+        // ----- Lageplan der Steine -----------------------------------------
+        // Steine in Lageplan-Reihenfolge: Rasterzeile, -spalte, Name (ohne Zelle zuletzt)
+        _lageplanSteine() {
+            const z = v => (v == null || v === '' ? Infinity : +v);
+            return [...this.linkedSteine].sort((a, b) =>
+                z(a.pos_y) - z(b.pos_y) || z(a.pos_x) - z(b.pos_x)
+                || (a.nachname || '').localeCompare(b.nachname || '', 'de')
+                || (a.vorname || '').localeCompare(b.vorname || '', 'de'));
+        },
+
+        lageplanOeffnen() {
+            this.lageplan.fehler = null;
+            if (this.form.lat === '' || this.form.lon === '' || this.form.lat == null || this.form.lon == null) {
+                this.lageplan.fehler = 'Der Verlegeort braucht zuerst Koordinaten – sie bilden die Mitte des Lageplans.';
+                return;
+            }
+            this.lageplan.offen = true;
+            this.$nextTick(() => this._lageplanStarten());
+        },
+
+        _lageplanStarten() {
+            const svg = document.getElementById('lageplan-svg');
+            if (!svg) return;
+            if (_lageplan) { _lageplan.destroy(); _lageplan = null; }
+            const steine = this._lageplanSteine().map((s, i) => ({
+                id:    s.id,
+                nr:    i + 1,
+                name:  [s.titel, s.vorname, s.nachname].filter(Boolean).join(' '),
+                pos_x: s.pos_x ? +s.pos_x : null,
+                pos_y: s.pos_y ? +s.pos_y : null,
+                lat:   s.lat_override != null && s.lon_override != null ? +s.lat_override : null,
+                lon:   s.lat_override != null && s.lon_override != null ? +s.lon_override : null,
+            }));
+            _lageplan = new Lageplan.Editor(svg, {
+                lat0:    parseFloat(this.form.lat),
+                lon0:    parseFloat(this.form.lon),
+                gridN:   this.form.grid_n !== '' ? parseInt(this.form.grid_n) : null,
+                gridM:   this.form.grid_m !== '' ? parseInt(this.form.grid_m) : null,
+                drehung: this.lageplan.gespeicherteDrehung ?? 0,
+                steine,
+            }, () => {
+                this.lageplan.drehung = _lageplan.drehung;
+                this.lageplan.dirty   = true;
+            });
+            this.lageplan.drehung = _lageplan.drehung;
+            this.lageplan.dirty   = false;
+            this.lageplan.steine  = steine.map(s => ({
+                nr: s.nr, name: s.name,
+                zelle: s.pos_x && s.pos_y ? 'Sp. ' + s.pos_x + ' / Z. ' + s.pos_y : '–',
+                neu: s.lat == null,
+            }));
+            // Steine ohne gespeicherte Koordinate gelten als Änderung
+            if (steine.some(s => s.lat == null)) this.lageplan.dirty = true;
+        },
+
+        _lageplanBeenden() {
+            if (_lageplan) { _lageplan.destroy(); _lageplan = null; }
+            this.lageplan.offen  = false;
+            this.lageplan.dirty  = false;
+            this.lageplan.fehler = null;
+            this.lageplan.steine = [];
+        },
+
+        lageplanSchliessen() {
+            if (this.lageplan.dirty && !confirm('Der Lageplan ist nicht gespeichert. Änderungen verwerfen?')) return;
+            this._lageplanBeenden();
+        },
+
+        lageplanDrehen(grad) {
+            if (!_lageplan) return;
+            const g = parseFloat(grad);
+            if (!isNaN(g)) _lageplan.setDrehung(g);
+            this.lageplan.drehung = _lageplan.drehung;
+        },
+
+        lageplanAusRaster() {
+            if (!_lageplan) return;
+            _lageplan.ausRaster(
+                this.form.grid_n !== '' ? parseInt(this.form.grid_n) : null,
+                this.form.grid_m !== '' ? parseInt(this.form.grid_m) : null);
+        },
+
+        lageplanZentrieren() { _lageplan?.zentrieren(); },
+        lageplanEinpassen()  { _lageplan?.einpassen(); },
+        lageplanZoom(f)      { _lageplan?.zoom(f); },
+
+        lageplanZuruecksetzen() {
+            if (this.lageplan.dirty && !confirm('Alle ungespeicherten Änderungen im Lageplan verwerfen?')) return;
+            this._lageplanStarten();
+        },
+
+        async lageplanSpeichern() {
+            if (!_lageplan) return;
+            this.lageplan.saving = true;
+            this.lageplan.fehler = null;
+            try {
+                const res = await api.put('/verlegeorte/' + this.editId + '/lageplan', {
+                    drehung: _lageplan.drehung,
+                    steine:  _lageplan.ergebnis(),
+                });
+                this.linkedSteine = res.steine;
+                this.lageplan.gespeicherteDrehung = res.drehung;
+                const ort = this.orte.find(o => o.id === this.editId);
+                if (ort) ort.lageplan_drehung = res.drehung;
+                Alpine.store('notify').success(res.geaendert > 0
+                    ? 'Lageplan gespeichert (' + res.geaendert + ' Stein' + (res.geaendert === 1 ? '' : 'e') + ' geändert).'
+                    : 'Lageplan gespeichert.');
+                this._lageplanStarten();
+            } catch (e) {
+                this.lageplan.fehler = e.message || 'Lageplan konnte nicht gespeichert werden.';
+            } finally {
+                this.lageplan.saving = false;
+            }
         },
 
         // ----- Adress-Lookup -----------------------------------------------
@@ -340,6 +472,9 @@ document.addEventListener('alpine:init', () => {
 
         // ----- Speichern ---------------------------------------------------
         async save() {
+            if (this.lageplan.dirty && !confirm('Der Lageplan ist nicht gespeichert. Trotzdem nur den Verlegeort speichern und die Lageplan-Änderungen verwerfen?')) {
+                return;
+            }
             this.saving    = true;
             this.formError = null;
             try {
@@ -363,6 +498,7 @@ document.addEventListener('alpine:init', () => {
                     await api.put('/verlegeorte/' + this.editId, payload);
                     Alpine.store('notify').success('Verlegeort gespeichert.');
                 }
+                this._lageplanBeenden();
                 this.modalOpen = false;
                 if (_editMap) { _editMap.remove(); _editMap = null; _editMarker = null; }
                 await this.load();

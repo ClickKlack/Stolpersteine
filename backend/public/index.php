@@ -73,6 +73,7 @@ $router->add('POST',   '/verlegeorte',      'Stolpersteine\Api\VerlegeorteHandle
 $router->add('GET',    '/verlegeorte/{id}', 'Stolpersteine\Api\VerlegeorteHandler', 'show');
 $router->add('PUT',    '/verlegeorte/{id}', 'Stolpersteine\Api\VerlegeorteHandler', 'update');
 $router->add('DELETE', '/verlegeorte/{id}', 'Stolpersteine\Api\VerlegeorteHandler', 'delete');
+$router->add('PUT',    '/verlegeorte/{id}/lageplan', 'Stolpersteine\Api\VerlegeorteHandler', 'lageplan');
 
 // Fotos am Verlegeort
 $router->add('GET',    '/verlegeorte/{id}/fotos',              'Stolpersteine\Api\VerlegeortFotoHandler', 'index');

@@ -1,0 +1,31 @@
+meta {
+  name: Verlegeorte – Lageplan speichern
+  type: http
+  seq: 6
+}
+
+put {
+  url: {{baseUrl}}/verlegeorte/{{verlegeortId}}/lageplan
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "drehung": 30,
+    "steine": [
+      { "id": {{stolpersteinId}}, "lat": 52.12345700, "lon": 11.12345650 }
+    ]
+  }
+}
+
+tests {
+  test("Gespeichert", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.drehung).to.equal(30);
+  });
+}

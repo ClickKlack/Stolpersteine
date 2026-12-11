@@ -229,6 +229,13 @@ class StolpersteinRepository
         return $stmt->rowCount() > 0;
     }
 
+    /** Setzt nur die eigenen Koordinaten eines Steins (Lageplan am Verlegeort). */
+    public function setKoordinaten(int $id, ?float $lat, ?float $lon, string $benutzer): void
+    {
+        $this->pdo->prepare('UPDATE stolpersteine SET lat_override = ?, lon_override = ?, geaendert_von = ? WHERE id = ?')
+            ->execute([$lat, $lon, $benutzer, $id]);
+    }
+
     /** Setzt nur die Inschrift (Übernahme aus der Foto-Erfassung). */
     public function updateInschrift(int $id, ?string $inschrift, string $benutzer): void
     {

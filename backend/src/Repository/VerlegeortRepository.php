@@ -28,7 +28,7 @@ class VerlegeortRepository
                        st.name AS stadtteil,        st.wikidata_id AS wikidata_id_stadtteil,
                        p.plz   AS plz_aktuell,
                        sta.name AS stadt,           sta.wikidata_id AS wikidata_id_ort,
-                       v.grid_n, v.grid_m,
+                       v.grid_n, v.grid_m, v.lageplan_drehung,
                        v.status, v.erstellt_am, v.geaendert_am,
                        COALESCE(sc.anzahl, 0) AS stolpersteine_anzahl
                 FROM verlegeorte v
@@ -163,7 +163,7 @@ class VerlegeortRepository
                     st.name AS stadtteil,        st.wikidata_id AS wikidata_id_stadtteil,
                     p.plz   AS plz_aktuell,
                     sta.name AS stadt,           sta.wikidata_id AS wikidata_id_ort,
-                    v.grid_n, v.grid_m, v.raster_beschreibung,
+                    v.grid_n, v.grid_m, v.raster_beschreibung, v.lageplan_drehung,
                     v.status, v.erstellt_am, v.erstellt_von, v.geaendert_am, v.geaendert_von
              FROM verlegeorte v
              LEFT JOIN adress_lokationen al ON al.id  = v.adress_lokation_id
@@ -253,6 +253,13 @@ class VerlegeortRepository
         ]);
 
         return $stmt->rowCount() > 0;
+    }
+
+    /** Setzt nur die Ausrichtung des Lageplans (Grad ab Norden, null = unbekannt). */
+    public function setLageplanDrehung(int $id, ?float $drehung, string $benutzer): void
+    {
+        $this->pdo->prepare('UPDATE verlegeorte SET lageplan_drehung = ?, geaendert_von = ? WHERE id = ?')
+            ->execute([$drehung, $benutzer, $id]);
     }
 
     public function delete(int $id): bool

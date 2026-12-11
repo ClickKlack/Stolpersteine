@@ -24,6 +24,7 @@
 <script src="js/pages/personen.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="js/pages/stolpersteine.js"></script>
+<script src="js/lageplan.js"></script>
 <script src="js/pages/verlegeorte.js"></script>
 <script src="js/pages/erfassung.js"></script>
 <script src="js/pages/import.js"></script>
@@ -1096,7 +1097,14 @@
                                             </div>
                                         </div>
                                         <div id="map-stein-edit" style="height:220px; margin-top:0.75rem; border-radius:var(--pico-border-radius); overflow:hidden;"></div>
-                                        <p style="font-size:0.8rem; color:var(--pico-muted-color); margin:0.4rem 0 0;">Auf die Karte klicken oder Marker ziehen, um Koordinaten zu setzen.</p>
+                                        <p style="font-size:0.8rem; color:var(--pico-muted-color); margin:0.4rem 0 0;">
+                                            Auf die Karte klicken oder Marker ziehen, um Koordinaten zu setzen.
+                                            <template x-if="modalMode === 'edit' && form.verlegeort_id">
+                                                <span>Zentimetergenau und für alle Steine am Ort:
+                                                    <a href="#" @click.prevent="const vid = form.verlegeort_id; closeModal(); navigateTo('verlegeorte', { openEditId: vid, filter: { lageplan: true } })">Lageplan des Verlegeorts ↗</a>
+                                                </span>
+                                            </template>
+                                        </p>
                                     </fieldset>
 
                                     <!-- Verlegedatum + Status + Zustand -->
@@ -2013,7 +2021,7 @@
                                                       style="color:var(--pico-muted-color); font-weight:normal;"></span>
                                             </h6>
                                             <button type="button" class="outline" x-show="linkedSteine.length > 0"
-                                                    @click="const o = orte.find(x => x.id === editId); const id = editId; closeModal(); navigateTo('stolpersteine', { filter: { verlegeort_id: id, navHinweis: o ? adresseAnzeige(o) : ('Verlegeort ' + id) } })"
+                                                    @click="const o = orte.find(x => x.id === editId); const id = editId; closeModal(); if (!modalOpen) navigateTo('stolpersteine', { filter: { verlegeort_id: id, navHinweis: o ? adresseAnzeige(o) : ('Verlegeort ' + id) } })"
                                                     title="Stolpersteine-Liste gefiltert öffnen"
                                                     style="margin:0; padding:0.2rem 0.6rem; font-size:0.8rem; width:auto;">In Stolpersteine-Liste ↗</button>
                                         </div>
@@ -2030,13 +2038,95 @@
                                                             <td><span class="badge" :class="'badge-status-' + stein.status" x-text="statusLabel(stein.status)"></span></td>
                                                             <td style="text-align:right; white-space:nowrap;">
                                                                 <button class="btn-icon btn-outlined"
-                                                                        @click="closeModal(); navigateTo('stolpersteine', { openEditId: stein.id })"
+                                                                        @click="closeModal(); if (!modalOpen) navigateTo('stolpersteine', { openEditId: stein.id })"
                                                                         title="Stolperstein bearbeiten">↗</button>
                                                             </td>
                                                         </tr>
                                                     </template>
                                                 </tbody>
                                             </table>
+                                        </template>
+                                    </div>
+                                </template>
+
+                                <!-- Lageplan der Steine (nur im Edit-Modus mit verknüpften Steinen) -->
+                                <template x-if="modalMode === 'edit' && !linkedSteineLoading && linkedSteine.length > 0">
+                                    <div id="lageplan-abschnitt" class="lageplan">
+                                        <div style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem; margin-bottom:0.5rem;">
+                                            <h6 style="margin:0;">
+                                                Lageplan der Steine
+                                                <span x-show="lageplan.gespeicherteDrehung !== null && !lageplan.offen"
+                                                      x-text="'(ausgerichtet ' + lageplan.gespeicherteDrehung + '°)'"
+                                                      style="color:var(--pico-muted-color); font-weight:normal;"></span>
+                                            </h6>
+                                            <button type="button" class="outline" x-show="!lageplan.offen" @click="lageplanOeffnen()"
+                                                    style="margin:0; padding:0.2rem 0.6rem; font-size:0.8rem; width:auto;">Lageplan bearbeiten</button>
+                                            <button type="button" class="outline secondary" x-show="lageplan.offen" @click="lageplanSchliessen()"
+                                                    style="margin:0; padding:0.2rem 0.6rem; font-size:0.8rem; width:auto;">Schließen</button>
+                                        </div>
+                                        <p x-show="!lageplan.offen" class="lageplan-hinweis">
+                                            Steine zentimetergenau um die Koordinate des Verlegeorts anordnen und nach Norden ausrichten.
+                                            Das Ergebnis wird als eigene Koordinate jedes Steins gespeichert.
+                                        </p>
+                                        <template x-if="!lageplan.offen && lageplan.fehler">
+                                            <p style="color:var(--pico-del-color); margin:0.5rem 0 0;" x-text="lageplan.fehler"></p>
+                                        </template>
+
+                                        <template x-if="lageplan.offen">
+                                            <div>
+                                                <div class="lageplan-leiste">
+                                                    <label class="lageplan-drehung">
+                                                        <span>Ausrichtung „oben“</span>
+                                                        <input type="range" min="0" max="359" step="1"
+                                                               :value="Math.round(lageplan.drehung) % 360"
+                                                               @input="lageplanDrehen($event.target.value)" :disabled="lageplan.saving">
+                                                        <input type="number" min="0" max="360" step="0.5"
+                                                               :value="lageplan.drehung"
+                                                               @change="lageplanDrehen($event.target.value)" :disabled="lageplan.saving">
+                                                        <span>°</span>
+                                                    </label>
+                                                    <div class="lageplan-knoepfe">
+                                                        <button type="button" class="outline secondary" @click="lageplanDrehen(lageplan.drehung - 1)" title="1° gegen den Uhrzeigersinn">↺ 1°</button>
+                                                        <button type="button" class="outline secondary" @click="lageplanDrehen(lageplan.drehung + 1)" title="1° im Uhrzeigersinn">↻ 1°</button>
+                                                        <button type="button" class="outline secondary" @click="lageplanDrehen(lageplan.drehung + 90)" title="90° im Uhrzeigersinn">↻ 90°</button>
+                                                        <button type="button" class="outline secondary" @click="lageplanZoom(1.4)" title="Vergrößern">＋</button>
+                                                        <button type="button" class="outline secondary" @click="lageplanZoom(1 / 1.4)" title="Verkleinern">－</button>
+                                                        <button type="button" class="outline secondary" @click="lageplanEinpassen()" title="Alles sichtbar">Einpassen</button>
+                                                    </div>
+                                                </div>
+
+                                                <svg id="lageplan-svg" class="lageplan-svg" role="img" aria-label="Lageplan der Stolpersteine"></svg>
+
+                                                <p class="lageplan-hinweis">
+                                                    Stein ziehen: einzeln verschieben · gestrichelten Rahmen ziehen: alle verschieben ·
+                                                    Kreis ziehen: drehen (Shift = feiner) · Hintergrund ziehen / Mausrad: Ansicht.
+                                                    Die kräftige Kante markiert „oben“ im Raster (Zeile 1). Gitter: 10 cm.
+                                                </p>
+
+                                                <ol class="lageplan-legende">
+                                                    <template x-for="s in lageplan.steine" :key="s.nr">
+                                                        <li>
+                                                            <span class="lageplan-nr" :class="s.neu && 'lageplan-nr-neu'" x-text="s.nr"></span>
+                                                            <span x-text="s.name"></span>
+                                                            <small x-text="s.zelle"></small>
+                                                            <small x-show="s.neu" class="lageplan-neu">vorläufig, noch ohne Koordinate</small>
+                                                        </li>
+                                                    </template>
+                                                </ol>
+
+                                                <template x-if="lageplan.fehler">
+                                                    <p style="color:var(--pico-del-color);" x-text="lageplan.fehler"></p>
+                                                </template>
+
+                                                <footer class="lageplan-fuss">
+                                                    <button type="button" class="outline secondary" @click="lageplanAusRaster()" :disabled="lageplan.saving"
+                                                            title="Alle Steine nach Rasterzelle neu anordnen – Ausrichtung und Lage bleiben">Aus Raster neu aufbauen</button>
+                                                    <button type="button" class="outline secondary" @click="lageplanZentrieren()" :disabled="lageplan.saving"
+                                                            title="Steingruppe auf die Koordinate des Verlegeorts setzen">Auf Verlegeort zentrieren</button>
+                                                    <button type="button" class="outline secondary" @click="lageplanZuruecksetzen()" :disabled="lageplan.saving">Zurücksetzen</button>
+                                                    <button type="button" @click="lageplanSpeichern()" :aria-busy="lageplan.saving" :disabled="lageplan.saving || !lageplan.dirty">Lageplan speichern</button>
+                                                </footer>
+                                            </div>
                                         </template>
                                     </div>
                                 </template>
