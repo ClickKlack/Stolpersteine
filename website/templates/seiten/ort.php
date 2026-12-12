@@ -43,7 +43,7 @@ $richtung = $lageplan->obenRichtung();
                     <?php foreach ($steine as $s):
                         if (!isset($lageplan->positionen[(int) $s['id']])) continue;
                         $pos = $lageplan->positionen[(int) $s['id']];
-                        $b = Bilder::fuerStein($s);
+                        $b = Bilder::fuerStein($s, true);
                         $name = Format::name($s);
                     ?>
                         <a class="lageplan-zelle" href="<?= e(link_stein($s)) ?>" style="grid-row: <?= $pos['zeile'] ?>; grid-column: <?= $pos['spalte'] ?>;"

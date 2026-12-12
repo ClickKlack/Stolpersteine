@@ -11,29 +11,40 @@ namespace Stolpersteine\Website;
 final class Bilder
 {
     /**
-     * Bild eines Steins: 1. Zuschnitt aus dem Verlegeort-Foto, 2. eigenes Steinfoto, sonst null (→ Inschrift-Kachel).
+     * Bild eines Steins: 1. eigenes Steinfoto, 2. Zuschnitt aus dem Verlegeort-Foto, sonst null (→ Inschrift-Kachel).
+     * Mit $zuschnittZuerst (Lageplan) kommt der Zuschnitt vor dem Steinfoto, damit alle Zellen aus demselben Foto stammen.
      */
-    public static function fuerStein(array $s): ?array
+    public static function fuerStein(array $s, bool $zuschnittZuerst = false): ?array
     {
         $alt = 'Stolperstein für ' . Format::name($s) . (isset($s['strasse']) ? ', ' . Format::adresse($s) : '');
 
-        if (!empty($s['zuschnitt_id'])) {
-            $quelle = [
-                'foto_pfad'         => $s['z_foto_pfad'] ?? null,
-                'wikimedia_commons' => $s['z_wikimedia_commons'] ?? null,
-                'foto_eigenes'      => $s['z_foto_eigenes'] ?? 0,
-                'foto_lizenz_autor' => $s['z_foto_lizenz_autor'] ?? null,
-                'foto_lizenz_name'  => $s['z_foto_lizenz_name'] ?? null,
-                'foto_lizenz_url'   => $s['z_foto_lizenz_url'] ?? null,
-            ];
-            if (Bildnachweis::erlaubt($quelle)) {
-                return self::bild('zuschnitt', (int) $s['zuschnitt_id'], $alt, Bildnachweis::teile($quelle, true), 1.0);
-            }
+        $zuschnitt = self::zuschnitt($s, $alt);
+        if ($zuschnittZuerst && $zuschnitt !== null) {
+            return $zuschnitt;
         }
         if (Bildnachweis::erlaubt($s)) {
             return self::bild('stein', (int) $s['id'], $alt, Bildnachweis::teile($s), null);
         }
-        return null;
+        return $zuschnitt;
+    }
+
+    private static function zuschnitt(array $s, string $alt): ?array
+    {
+        if (empty($s['zuschnitt_id'])) {
+            return null;
+        }
+        $quelle = [
+            'foto_pfad'         => $s['z_foto_pfad'] ?? null,
+            'wikimedia_commons' => $s['z_wikimedia_commons'] ?? null,
+            'foto_eigenes'      => $s['z_foto_eigenes'] ?? 0,
+            'foto_lizenz_autor' => $s['z_foto_lizenz_autor'] ?? null,
+            'foto_lizenz_name'  => $s['z_foto_lizenz_name'] ?? null,
+            'foto_lizenz_url'   => $s['z_foto_lizenz_url'] ?? null,
+        ];
+        if (!Bildnachweis::erlaubt($quelle)) {
+            return null;
+        }
+        return self::bild('zuschnitt', (int) $s['zuschnitt_id'], $alt, Bildnachweis::teile($quelle, true), 1.0);
     }
 
     /** Bild eines Verlegeort-Fotos */
