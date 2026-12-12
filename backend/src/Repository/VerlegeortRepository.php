@@ -23,7 +23,7 @@ class VerlegeortRepository
 
         $sql = 'SELECT v.id, v.hausnummer_aktuell, v.beschreibung, v.lat, v.lon,
                        v.adress_lokation_id,
-                       v.bemerkung_historisch, v.adresse_alt, v.raster_beschreibung,
+                       v.bemerkung_historisch, v.bemerkung, v.adresse_alt, v.raster_beschreibung,
                        s.name  AS strasse_aktuell,  s.wikidata_id  AS wikidata_id_strasse,
                        st.name AS stadtteil,        st.wikidata_id AS wikidata_id_stadtteil,
                        p.plz   AS plz_aktuell,
@@ -158,7 +158,7 @@ class VerlegeortRepository
     {
         $stmt = $this->pdo->prepare(
             'SELECT v.id, v.hausnummer_aktuell, v.beschreibung, v.lat, v.lon,
-                    v.adress_lokation_id, v.adresse_alt, v.bemerkung_historisch,
+                    v.adress_lokation_id, v.adresse_alt, v.bemerkung_historisch, v.bemerkung,
                     s.name  AS strasse_aktuell,  s.wikidata_id  AS wikidata_id_strasse,
                     st.name AS stadtteil,        st.wikidata_id AS wikidata_id_stadtteil,
                     p.plz   AS plz_aktuell,
@@ -192,10 +192,10 @@ class VerlegeortRepository
         $stmt = $this->pdo->prepare(
             'INSERT INTO verlegeorte
                 (adress_lokation_id, hausnummer_aktuell, beschreibung, lat, lon,
-                 adresse_alt, bemerkung_historisch,
+                 adresse_alt, bemerkung_historisch, bemerkung,
                  grid_n, grid_m, raster_beschreibung,
                  status, erstellt_von, geaendert_von)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
 
         $stmt->execute([
@@ -206,6 +206,7 @@ class VerlegeortRepository
             $data['lon']                  ?? null,
             isset($data['adresse_alt']) ? json_encode($data['adresse_alt'], JSON_UNESCAPED_UNICODE) : null,
             $data['bemerkung_historisch'] ?? null,
+            $data['bemerkung']            ?? null,
             isset($data['grid_n']) ? (int) $data['grid_n'] : null,
             isset($data['grid_m']) ? (int) $data['grid_m'] : null,
             $data['raster_beschreibung']  ?? null,
@@ -228,6 +229,7 @@ class VerlegeortRepository
                 lon                  = ?,
                 adresse_alt          = ?,
                 bemerkung_historisch = ?,
+                bemerkung            = ?,
                 grid_n               = ?,
                 grid_m               = ?,
                 raster_beschreibung  = ?,
@@ -244,6 +246,7 @@ class VerlegeortRepository
             $data['lon']                  ?? null,
             isset($data['adresse_alt']) ? json_encode($data['adresse_alt'], JSON_UNESCAPED_UNICODE) : null,
             $data['bemerkung_historisch'] ?? null,
+            $data['bemerkung']            ?? null,
             isset($data['grid_n']) ? (int) $data['grid_n'] : null,
             isset($data['grid_m']) ? (int) $data['grid_m'] : null,
             $data['raster_beschreibung']  ?? null,

@@ -488,7 +488,7 @@
                         <dialog :open="modalOpen" @keydown.escape.window="if(modalOpen) closeModal()">
                             <article>
                                 <header>
-                                    <h3 x-text="modalMode === 'create' ? 'Neue Person' : 'Person bearbeiten'"></h3>
+                                    <h3 x-text="modalMode === 'create' ? 'Neue Person' : 'Person bearbeiten · ID ' + editId"></h3>
                                 </header>
 
                                 <form @submit.prevent="save()">
@@ -922,7 +922,7 @@
                         <dialog :open="modalOpen" @keydown.escape.window="if(modalOpen) closeModal()">
                             <article>
                                 <header>
-                                    <h3 x-text="modalMode === 'create' ? 'Neuer Stolperstein' : 'Stolperstein bearbeiten'"></h3>
+                                    <h3 x-text="modalMode === 'create' ? 'Neuer Stolperstein' : 'Stolperstein bearbeiten · ID ' + editId"></h3>
                                 </header>
 
                                 <form @submit.prevent="save()">
@@ -1596,7 +1596,7 @@
                         <dialog :open="modalOpen" @keydown.escape.window="if(modalOpen) closeModal()">
                             <article>
                                 <header>
-                                    <h3 x-text="modalMode === 'create' ? 'Neuer Verlegeort' : 'Verlegeort bearbeiten'"></h3>
+                                    <h3 x-text="modalMode === 'create' ? 'Neuer Verlegeort' : 'Verlegeort bearbeiten · ID ' + editId"></h3>
                                 </header>
 
                                 <form @submit.prevent="save()">
@@ -1801,6 +1801,11 @@
                                     <label>
                                         Historische Bemerkung
                                         <textarea x-model="form.bemerkung_historisch" rows="2" :disabled="saving" placeholder="Frühere Adresse, Umbenennungen …"></textarea>
+                                    </label>
+
+                                    <label>
+                                        Bemerkung (intern)
+                                        <textarea x-model="form.bemerkung" rows="3" :disabled="saving" placeholder="z.B. 12.05.2026: Stein für … hinzugekommen; derzeit Baustelle …"></textarea>
                                     </label>
 
                                     <!-- Raster -->

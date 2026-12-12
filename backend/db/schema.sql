@@ -172,6 +172,7 @@ CREATE TABLE IF NOT EXISTS verlegeorte (
     lon                     DECIMAL(11,8),
     adresse_alt             JSON,
     bemerkung_historisch    TEXT,
+    bemerkung               TEXT            COMMENT 'Freies internes Bemerkungsfeld (Änderungen vor Ort, Baustellen …)',
     grid_n                  INT             COMMENT 'Rasterspalte, 1-basiert, Ursprung links oben',
     grid_m                  INT             COMMENT 'Rasterzeile, 1-basiert, Ursprung links oben',
     raster_beschreibung     TEXT,
