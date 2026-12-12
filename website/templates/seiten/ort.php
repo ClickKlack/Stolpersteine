@@ -39,7 +39,7 @@ $richtung = $lageplan->obenRichtung();
         <section class="lageplan-abschnitt" aria-labelledby="lageplan-titel">
             <h2 id="lageplan-titel"><?= $lageplan->hatRaster() ? 'So liegen die Steine' : 'Die Steine' ?></h2>
             <?php if ($lageplan->hatRaster()): ?>
-                <div class="lageplan" style="--spalten: <?= (int) $lageplan->spalten ?>; --zeilen: <?= (int) $lageplan->zeilen ?>;">
+                <div class="lageplan" style="--breite: <?= e((string) $lageplan->breite()) ?>; grid-template-columns: <?= e($lageplan->spaltenVorlage()) ?>; grid-template-rows: <?= e($lageplan->zeilenVorlage()) ?>;">
                     <?php foreach ($steine as $s):
                         if (!isset($lageplan->positionen[(int) $s['id']])) continue;
                         $pos = $lageplan->positionen[(int) $s['id']];
@@ -57,6 +57,9 @@ $richtung = $lageplan->obenRichtung();
                         </a>
                     <?php endforeach; ?>
                 </div>
+                <?php if ($lageplan->hatLuecken()): ?>
+                    <p class="lageplan-legende">Die Steine liegen in mehreren Gruppen mit etwas Abstand zueinander.</p>
+                <?php endif; ?>
                 <?php if ($richtung !== null): ?>
                     <p class="lageplan-legende">
                         <span class="nordpfeil" style="transform: rotate(<?= e((string) -round((float) $ort['lageplan_drehung'])) ?>deg);" aria-hidden="true"><?= icon('norden') ?></span>

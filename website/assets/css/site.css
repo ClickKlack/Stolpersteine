@@ -327,8 +327,7 @@ input[type="checkbox"]:focus:not(:focus-visible), input[type="radio"]:focus:not(
 
 .lageplan {
     display: grid; gap: 0.4rem;
-    grid-template-columns: repeat(var(--spalten), minmax(0, 1fr));
-    max-width: calc(var(--spalten) * 9rem);
+    max-width: calc(var(--breite) * 9rem);
     padding: 0.8rem; background: var(--flaeche-2); border-radius: var(--radius);
 }
 .lageplan-zelle { display: flex; flex-direction: column; gap: 0.2rem; text-decoration: none; color: var(--text); min-width: 0; }

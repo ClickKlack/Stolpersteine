@@ -291,6 +291,20 @@ class OeffentlichRepository
         return $stmt->fetchAll();
     }
 
+    /**
+     * Rasterpositionen der nicht freigegebenen Steine eines Orts (ohne Namen).
+     * Der Lageplan braucht sie, um ausgeblendete Steine von echten Lücken zu unterscheiden.
+     */
+    public function ausgeblendetePositionen(int $ortId): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT s.pos_x, s.pos_y FROM stolpersteine s
+             WHERE s.verlegeort_id = ? AND NOT (' . self::FREI . ') AND s.pos_x IS NOT NULL AND s.pos_y IS NOT NULL'
+        );
+        $stmt->execute([$ortId]);
+        return $stmt->fetchAll();
+    }
+
     /** Zeigbare Fotos eines Orts (Hauptbild zuerst) */
     public function ortFotos(int $ortId): array
     {

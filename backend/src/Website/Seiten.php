@@ -233,7 +233,7 @@ final class Seiten
         }
 
         $steine   = $this->repo->steineAmOrt($id);
-        $lageplan = new Lageplan($steine, $ort['lageplan_drehung'] !== null ? (float) $ort['lageplan_drehung'] : null);
+        $lageplan = new Lageplan($steine, $ort['lageplan_drehung'] !== null ? (float) $ort['lageplan_drehung'] : null, $this->repo->ausgeblendetePositionen($id));
         $fotos    = $this->repo->ortFotos($id);
         $adresse  = Format::adresse($ort);
         $anzahl   = count(array_filter($steine, fn($s) => $s['zustand'] !== 'kein_stein'));
@@ -352,7 +352,7 @@ final class Seiten
         $ortId    = (int) $stein['verlegeort_id'];
         $ort      = $this->repo->ort($ortId);
         $amOrt    = $this->repo->steineAmOrt($ortId);
-        $lageplan = new Lageplan($amOrt, $ort['lageplan_drehung'] !== null ? (float) $ort['lageplan_drehung'] : null);
+        $lageplan = new Lageplan($amOrt, $ort['lageplan_drehung'] !== null ? (float) $ort['lageplan_drehung'] : null, $this->repo->ausgeblendetePositionen($ortId));
         $name     = Format::name($stein);
         $adresse  = Format::adresse($stein);
         $bild     = Bilder::fuerStein($stein);
