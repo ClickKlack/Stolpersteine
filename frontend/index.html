@@ -1484,6 +1484,7 @@
                                 <span>Status</span>
                                 <select x-model="filter.status" @change="load()">
                                     <option value="">Alle</option>
+                                    <option value="neu">Neu</option>
                                     <option value="validierung">Validierung</option>
                                     <option value="ok">Ok</option>
                                 </select>
@@ -1839,6 +1840,7 @@
                                     <label>
                                         Status
                                         <select x-model="form.status" :disabled="saving">
+                                            <option value="neu">Neu</option>
                                             <option value="validierung">Validierung</option>
                                             <option value="ok">Ok</option>
                                         </select>

@@ -720,7 +720,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         statusLabel(s) {
-            return { ok: 'Ok', validierung: 'Validierung' }[s] ?? s;
+            return { neu: 'Neu', ok: 'Ok', validierung: 'Validierung' }[s] ?? s;
         },
 
         // ----- Hilfsfunktionen ---------------------------------------------

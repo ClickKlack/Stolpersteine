@@ -250,7 +250,7 @@ class VerlegeortRepository
             isset($data['grid_n']) ? (int) $data['grid_n'] : null,
             isset($data['grid_m']) ? (int) $data['grid_m'] : null,
             $data['raster_beschreibung']  ?? null,
-            in_array($data['status'] ?? '', ['ok', 'validierung'], true) ? $data['status'] : 'validierung',
+            in_array($data['status'] ?? '', ['neu', 'validierung', 'ok'], true) ? $data['status'] : 'validierung',
             $benutzer,
             $id,
         ]);

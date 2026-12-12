@@ -447,7 +447,8 @@ class ImportService
                         $ortDaten['wikidata_id_stadtteil']
                     );
                     $ortDaten['adress_lokation_id'] = $adressLokationId;
-                    $ortDaten['status'] = 'validierung';
+                    // Neu angelegte Verlegeorte bekommen "neu" (noch nicht gesichtet)
+                    $ortDaten['status'] = 'neu';
 
                     $ortId = $this->ortRepo->create($ortDaten, $benutzer);
                     $locationCache[$locationKey] = $ortId;

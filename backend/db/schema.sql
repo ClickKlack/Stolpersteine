@@ -177,7 +177,8 @@ CREATE TABLE IF NOT EXISTS verlegeorte (
     grid_m                  INT             COMMENT 'Rasterzeile, 1-basiert, Ursprung links oben',
     raster_beschreibung     TEXT,
     lageplan_drehung        DECIMAL(5,2)    COMMENT 'Ausrichtung des Rasters, Grad im Uhrzeigersinn ab Norden',
-    status              ENUM('ok', 'validierung') NOT NULL DEFAULT 'validierung',
+    status              ENUM('neu', 'validierung', 'ok') NOT NULL DEFAULT 'validierung'
+                        COMMENT 'neu = per Import angelegt, noch nicht gesichtet',
     erstellt_am             DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
     erstellt_von            VARCHAR(100)    NOT NULL,
     geaendert_am            DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
