@@ -733,6 +733,8 @@ a.stat-card:hover {
 .raster-picker {
     display: inline-grid;
     gap: 3px;
+    max-width: 100%;
+    overflow-x: auto;
 }
 .raster-zelle {
     width: 2rem;

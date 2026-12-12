@@ -16,6 +16,9 @@ use Stolpersteine\Service\SuchindexService;
 
 class VerlegeorteHandler extends BaseHandler
 {
+    /** Höchstzahl an Rasterspalten bzw. -zeilen (Steingruppen in einer Flucht brauchen Platz für Lücken) */
+    private const RASTER_MAX = 30;
+
     private VerlegeortRepository $repo;
     private StolpersteinRepository $steinRepo;
     private SuchindexService $suchindex;
@@ -234,8 +237,8 @@ class VerlegeorteHandler extends BaseHandler
         if (isset($body['grid_n']) || isset($body['grid_m'])) {
             $gn = $body['grid_n'] ?? null;
             $gm = $body['grid_m'] ?? null;
-            if (!is_numeric($gn) || !is_numeric($gm) || (int) $gn < 1 || (int) $gm < 1 || (int) $gn > 20 || (int) $gm > 20) {
-                Response::error('Spalten und Zeilen müssen zwischen 1 und 20 liegen.', 422);
+            if (!is_numeric($gn) || !is_numeric($gm) || (int) $gn < 1 || (int) $gm < 1 || (int) $gn > self::RASTER_MAX || (int) $gm > self::RASTER_MAX) {
+                Response::error('Spalten und Zeilen müssen zwischen 1 und ' . self::RASTER_MAX . ' liegen.', 422);
             }
             if ((int) $gn !== $n || (int) $gm !== $m) {
                 $neuesRaster = [(int) $gn, (int) $gm];
