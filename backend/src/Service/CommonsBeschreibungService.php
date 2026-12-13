@@ -42,17 +42,24 @@ class CommonsBeschreibungService
         $p->execute([$s['person_id']]);
         $person = $p->fetch() ?: [];
 
-        // Herkunft: Zuschnitt aus einem Verlegeort-Foto?
+        // Herkunft: Zuschnitt aus einem Verlegeort-Foto? Nur wenn das Steinfoto genau dieser Zuschnitt ist –
+        // ein später selbst hochgeladenes Steinfoto hat mit dem Gesamtbild nichts zu tun
         $q = $pdo->prepare(
-            'SELECT f.aufnahme_datum, f.wikimedia_commons FROM verlegeort_foto_zuschnitte z
+            'SELECT f.aufnahme_datum, f.wikimedia_commons, z.dateipfad FROM verlegeort_foto_zuschnitte z
              JOIN verlegeort_fotos f ON f.id = z.verlegeort_foto_id
              WHERE z.stolperstein_id = ? AND z.dateipfad IS NOT NULL ORDER BY z.geaendert_am DESC LIMIT 1'
         );
         $q->execute([$id]);
         $quelle = $q->fetch() ?: null;
+        if ($quelle !== null) {
+            $sha = $this->fotoService->sha1Lokal($s['foto_pfad'] ?: null);
+            if ($sha === null || $sha !== $this->fotoService->sha1Lokal($quelle['dateipfad'])) {
+                $quelle = null;
+            }
+        }
 
         $hinweise = [];
-        $datum = $quelle['aufnahme_datum'] ?? null;
+        $datum = $s['foto_aufnahme_datum'] ?? $quelle['aufnahme_datum'] ?? null;
         if ($datum === null && $s['foto_pfad']) {
             $datum = $this->fotoService->exifLesen($s['foto_pfad'])['aufnahme_datum'] ?? null;
         }

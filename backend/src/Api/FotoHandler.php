@@ -52,9 +52,13 @@ class FotoHandler extends BaseHandler
             $this->dateiService->delete($stein['foto_pfad']);
         }
 
+        // Aufnahmedatum jetzt sichern: Drehen/Zuschneiden kodiert das Bild neu, dann ist EXIF weg
+        $exif = $this->fotoService->exifLesen($dateiInfo['dateipfad']);
+
         $this->repo->updateFoto($id, [
-            'foto_pfad'         => $dateiInfo['dateipfad'],
-            'foto_eigenes'      => (int) ($_POST['foto_eigenes'] ?? 0),
+            'foto_pfad'           => $dateiInfo['dateipfad'],
+            'foto_eigenes'        => (int) ($_POST['foto_eigenes'] ?? 0),
+            'foto_aufnahme_datum' => $exif['aufnahme_datum'],
             'foto_lizenz_autor' => null,
             'foto_lizenz_name'  => null,
             'foto_lizenz_url'   => null,
@@ -62,7 +66,10 @@ class FotoHandler extends BaseHandler
 
         $neu = $this->repo->findById($id);
         AuditRepository::log($user['benutzername'], 'UPDATE', 'stolpersteine', $id, $stein, $neu);
-        Logger::get()->info('Foto für Stolperstein hochgeladen', ['stein_id' => $id, 'pfad' => $dateiInfo['dateipfad'], 'von' => $user['benutzername']]);
+        Logger::get()->info('Foto für Stolperstein hochgeladen', [
+            'stein_id' => $id, 'pfad' => $dateiInfo['dateipfad'], 'eigenes' => (int) ($_POST['foto_eigenes'] ?? 0),
+            'aufnahme_datum' => $exif['aufnahme_datum'], 'von' => $user['benutzername'],
+        ]);
 
         Response::success($neu);
     }
@@ -100,6 +107,7 @@ class FotoHandler extends BaseHandler
             'foto_lizenz_name'  => $import['foto_lizenz_name'],
             'foto_lizenz_url'   => $import['foto_lizenz_url'],
             'foto_eigenes'      => $import['foto_eigenes'],
+            'foto_aufnahme_datum' => $this->fotoService->exifLesen($import['foto_pfad'])['aufnahme_datum'],
         ], $user['benutzername']);
 
         $neu = $this->repo->findById($id);
@@ -123,6 +131,7 @@ class FotoHandler extends BaseHandler
 
         $this->repo->updateFoto($id, [
             'foto_pfad'         => null,
+            'foto_aufnahme_datum' => null,
             'foto_lizenz_autor' => null,
             'foto_lizenz_name'  => null,
             'foto_lizenz_url'   => null,

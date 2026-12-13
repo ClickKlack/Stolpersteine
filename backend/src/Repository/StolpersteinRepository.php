@@ -153,10 +153,10 @@ class StolpersteinRepository
                 (person_id, verlegeort_id, verlegedatum, inschrift,
                  pos_x, pos_y, lat_override, lon_override,
                  foto_pfad, wikimedia_commons,
-                 foto_lizenz_autor, foto_lizenz_name, foto_lizenz_url, foto_eigenes,
+                 foto_lizenz_autor, foto_lizenz_name, foto_lizenz_url, foto_eigenes, foto_aufnahme_datum,
                  wikidata_id_stein, osm_id,
                  status, zustand, erstellt_von, geaendert_von)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
 
         $stmt->execute([
@@ -174,6 +174,7 @@ class StolpersteinRepository
             $data['foto_lizenz_name']       ?? null,
             $data['foto_lizenz_url']        ?? null,
             isset($data['foto_eigenes'])    ? (int) $data['foto_eigenes']    : 0,
+            $data['foto_aufnahme_datum']    ?? null,
             $data['wikidata_id_stein']      ?? null,
             isset($data['osm_id'])          ? (int) $data['osm_id'] : null,
             $data['status']                 ?? 'neu',
@@ -279,7 +280,7 @@ class StolpersteinRepository
         $fotoFelder = [
             'foto_pfad', 'wikimedia_commons',
             'foto_lizenz_autor', 'foto_lizenz_name', 'foto_lizenz_url',
-            'foto_eigenes',
+            'foto_eigenes', 'foto_aufnahme_datum',
         ];
 
         foreach ($fotoFelder as $feld) {

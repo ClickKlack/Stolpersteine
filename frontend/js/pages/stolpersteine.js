@@ -495,6 +495,9 @@ document.addEventListener('alpine:init', () => {
             if (!file) return;
 
             this.fotoFehler = null;
+            // Ein selbst hochgeladenes Foto ist im Normalfall ein eigenes (wie beim Verlegeort-Foto);
+            // sonst kann es später nicht auf Commons hochgeladen werden. Abwählbar über die Checkbox.
+            this.form.foto_eigenes = true;
 
             // Create-Modus: Datei puffern, lokale Preview zeigen
             if (this.editId === null) {
@@ -522,6 +525,7 @@ document.addEventListener('alpine:init', () => {
                 this.form.foto_lizenz_autor = result.foto_lizenz_autor ?? '';
                 this.form.foto_lizenz_name  = result.foto_lizenz_name  ?? '';
                 this.form.foto_lizenz_url   = result.foto_lizenz_url   ?? '';
+                this.form.foto_eigenes      = result.foto_eigenes == 1;
                 Alpine.store('notify').success('Foto hochgeladen.');
                 // Vergleich neu durchführen falls Commons-Link gesetzt
                 if (this.form.wikimedia_commons) this.fotoVergleichen();

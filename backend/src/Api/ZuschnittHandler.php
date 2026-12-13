@@ -429,6 +429,8 @@ class ZuschnittHandler extends BaseHandler
         $lizenz = !empty($foto['foto_eigenes'])
             ? ['foto_eigenes' => 1, 'foto_lizenz_autor' => null, 'foto_lizenz_name' => null, 'foto_lizenz_url' => null]
             : ['foto_eigenes' => 0, 'foto_lizenz_autor' => $foto['foto_lizenz_autor'], 'foto_lizenz_name' => $foto['foto_lizenz_name'], 'foto_lizenz_url' => $foto['foto_lizenz_url']];
+        // Aufnahmedatum ebenfalls vom Ausgangsfoto
+        $lizenz['foto_aufnahme_datum'] = $foto['aufnahme_datum'] ?? null;
 
         $pdo          = Database::connection();
         $kopien       = [];   // bei Fehler wieder löschen

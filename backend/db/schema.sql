@@ -209,6 +209,7 @@ CREATE TABLE IF NOT EXISTS stolpersteine (
     foto_lizenz_name    VARCHAR(100)                COMMENT 'Lizenz-Kürzel, z.B. CC BY-SA 4.0',
     foto_lizenz_url     VARCHAR(255)                COMMENT 'URL zur Lizenz',
     foto_eigenes        TINYINT(1)  NOT NULL DEFAULT 0  COMMENT '1 = eigenes Foto, Lizenzhinweis wird nicht angezeigt',
+    foto_aufnahme_datum DATETIME                    COMMENT 'Aufnahmedatum des Fotos (aus EXIF beim Hochladen)',
     wikidata_id_stein   VARCHAR(50),
     osm_id              BIGINT,
     status          ENUM(
