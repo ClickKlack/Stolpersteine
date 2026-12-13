@@ -233,6 +233,24 @@ main.container {
 }
 
 /* ----- Toast-Notification --------------------------------- */
+/* Hinweis: neue Version auf dem Server */
+.versions-hinweis {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 1100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    padding: 0.6rem 1rem;
+    background: #f5c542;
+    color: #3a2c00;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    font-size: 0.9rem;
+}
+.versions-hinweis button { margin: 0; width: auto; padding: 0.3rem 0.9rem; }
+
 .toast {
     position: fixed;
     bottom: 1.5rem;

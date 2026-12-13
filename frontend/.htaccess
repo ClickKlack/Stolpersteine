@@ -1,0 +1,7 @@
+# index.html und version.json nie aus dem Cache: Sie verweisen auf die aktuellen,
+# per ?v=… versionierten Skripte (Versionsnummer setzt scripts/deploy.sh).
+<IfModule mod_headers.c>
+    <FilesMatch "^(index\.html|version\.json)?$">
+        Header set Cache-Control "no-cache, must-revalidate"
+    </FilesMatch>
+</IfModule>

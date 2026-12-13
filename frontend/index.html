@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Stolpersteine Verwaltung</title>
+    <!-- Wird beim Deploy durch den Git-Stand ersetzt; „dev“ = lokal, keine Versionsprüfung -->
+    <meta name="app-version" content="dev">
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
@@ -5675,6 +5677,14 @@
             </article>
         </dialog>
     </template>
+
+    <!-- ----------------------------------------------------------------
+         NEUE VERSION AUF DEM SERVER
+         ---------------------------------------------------------------- -->
+    <div x-show="$store.version.neu" x-cloak class="versions-hinweis" role="status">
+        <span>Eine neue Version der Verwaltung ist verfügbar. Bitte neu laden, damit Änderungen richtig gespeichert werden.</span>
+        <button type="button" @click="$store.version.neuLaden()">Jetzt neu laden</button>
+    </div>
 
     <!-- ----------------------------------------------------------------
          TOAST-BENACHRICHTIGUNGEN

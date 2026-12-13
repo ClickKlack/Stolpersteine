@@ -105,6 +105,33 @@ document.addEventListener('alpine:init', () => {
     // -----------------------------------------------------------------------
     // Router-Store – Hash-basiertes Routing
     // -----------------------------------------------------------------------
+    // Erkennt, wenn auf dem Server eine neuere Version liegt als die geladene Seite
+    // (lange offene Tabs würden sonst mit altem JavaScript weiterarbeiten).
+    Alpine.store('version', {
+        geladen: document.querySelector('meta[name="app-version"]')?.content || 'dev',
+        neu: false,
+
+        init() {
+            if (this.geladen === 'dev') return;   // lokal: keine Prüfung
+            setInterval(() => this.pruefen(), 5 * 60 * 1000);
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') this.pruefen();
+            });
+        },
+
+        async pruefen() {
+            if (this.neu) return;
+            try {
+                const r = await fetch('version.json', { cache: 'no-store' });
+                if (!r.ok) return;
+                const { version } = await r.json();
+                if (version && version !== this.geladen) this.neu = true;
+            } catch (_) { /* offline o. Ä.: beim nächsten Mal wieder */ }
+        },
+
+        neuLaden() { location.reload(); },
+    });
+
     Alpine.store('router', {
         current: 'dashboard',
         sub: null,
