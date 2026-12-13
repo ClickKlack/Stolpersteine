@@ -2860,6 +2860,16 @@
                                                         <p style="margin:0;">→ <a :href="'#stolpersteine'" @click.prevent="navigateTo('stolpersteine', { openEditId: Number(e.zugeordnet.stein_id) })"
                                                               x-text="e.zugeordnet.name || ('Stein ' + e.zugeordnet.stein_id)"></a></p>
                                                     </template>
+                                                    <template x-if="e.zugeordnet && !e.zugeordnet.foto_ist_zuschnitt">
+                                                        <div style="margin-top:0.4rem;">
+                                                            <p style="margin:0 0 0.3rem; color:var(--pico-muted-color);"
+                                                               x-text="e.zugeordnet.hat_foto ? 'Steinfoto ist ein anderes Bild.' : 'Stein hat noch kein Foto.'"></p>
+                                                            <button type="button" class="outline erf-klein" style="width:auto;"
+                                                                    @click="fotoUebernehmen(e)" :aria-busy="fotoUebernahmeLaeuft === e.id"
+                                                                    :disabled="!!fotoUebernahmeLaeuft || ungespeichert"
+                                                                    x-text="e.zugeordnet.hat_foto ? 'Foto ersetzen' : 'Foto übernehmen'"></button>
+                                                        </div>
+                                                    </template>
 
                                                     <template x-if="!e.zugeordnet">
                                                         <div>

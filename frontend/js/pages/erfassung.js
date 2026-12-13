@@ -47,6 +47,7 @@ document.addEventListener('alpine:init', () => {
         importLaeuft: false,
         importHinweise: [],
         uebernehmenLaeuft: false,
+        fotoUebernahmeLaeuft: null,     // Zuschnitt-ID, deren Foto gerade übernommen wird
 
         async init() {
             this.fotoId = parseInt(Alpine.store('router').sub, 10);
@@ -622,7 +623,8 @@ document.addEventListener('alpine:init', () => {
                     konflikt: !!v.konflikt,
                     kandidaten: v.kandidaten || [],
                     personen: v.personen || [],
-                    zugeordnet: z.stolperstein_id ? { stein_id: z.stolperstein_id, name: [z.vorname, z.nachname].filter(Boolean).join(' ') } : null,
+                    zugeordnet: z.stolperstein_id ? { stein_id: z.stolperstein_id, name: [z.vorname, z.nachname].filter(Boolean).join(' '),
+                                                 hat_foto: !!z.stein_foto_pfad, foto_ist_zuschnitt: !!z.foto_ist_zuschnitt } : null,
                     aktion: z.stolperstein_id ? null : (startAktion[v.art] ?? 'ueberspringen'),
                     stein_id: v.stein_id ?? null,
                     person_id: v.person_id ?? null,
@@ -806,6 +808,24 @@ document.addEventListener('alpine:init', () => {
                 this.fehler = e.message || 'Übernehmen fehlgeschlagen.';
             } finally {
                 this.uebernehmenLaeuft = false;
+            }
+        },
+
+        // Bereits zugeordneten Zuschnitt nachträglich als Steinfoto übernehmen (ersetzt das vorhandene Foto)
+        async fotoUebernehmen(e) {
+            if (!e.zugeordnet || this.fotoUebernahmeLaeuft) return;
+            if (e.zugeordnet.hat_foto && !window.confirm('Das vorhandene Foto von „' + (e.zugeordnet.name || 'Stein ' + e.zugeordnet.stein_id)
+                + '“ durch diesen Zuschnitt ersetzen?')) return;
+            this.fotoUebernahmeLaeuft = e.id;
+            this.fehler = null;
+            try {
+                const d = await api.post('/verlegeort-fotos/' + this.fotoId + '/zuschnitte/' + e.id + '/foto-uebernehmen', {});
+                Alpine.store('notify').success('Foto für ' + (e.zugeordnet.name || 'Stein ' + e.zugeordnet.stein_id) + ' übernommen.');
+                this._zuordnungAufbauen(d);
+            } catch (err) {
+                this.fehler = err.message || 'Foto konnte nicht übernommen werden.';
+            } finally {
+                this.fotoUebernahmeLaeuft = null;
             }
         },
 

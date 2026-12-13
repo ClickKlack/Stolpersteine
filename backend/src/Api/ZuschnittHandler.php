@@ -425,12 +425,7 @@ class ZuschnittHandler extends BaseHandler
             $plan[] = $e + ['_zuschnitt' => $zuschnitte[$zid]];
         }
 
-        // Lizenz der Zuschnitte = Lizenz des Ausgangsfotos
-        $lizenz = !empty($foto['foto_eigenes'])
-            ? ['foto_eigenes' => 1, 'foto_lizenz_autor' => null, 'foto_lizenz_name' => null, 'foto_lizenz_url' => null]
-            : ['foto_eigenes' => 0, 'foto_lizenz_autor' => $foto['foto_lizenz_autor'], 'foto_lizenz_name' => $foto['foto_lizenz_name'], 'foto_lizenz_url' => $foto['foto_lizenz_url']];
-        // Aufnahmedatum ebenfalls vom Ausgangsfoto
-        $lizenz['foto_aufnahme_datum'] = $foto['aufnahme_datum'] ?? null;
+        $lizenz = $this->lizenzVomFoto($foto);
 
         $pdo          = Database::connection();
         $kopien       = [];   // bei Fehler wieder löschen
@@ -542,7 +537,72 @@ class ZuschnittHandler extends BaseHandler
         Response::success(['zaehler' => $zaehler] + $this->zuordnungsDaten($fotoId));
     }
 
+    // POST /verlegeort-fotos/{id}/zuschnitte/{zid}/foto-uebernehmen
+    // Nachträglich: Zuschnitt eines bereits zugeordneten Steins als dessen Foto übernehmen (ersetzt das alte Foto)
+    public function fotoUebernehmen(array $params): void
+    {
+        $user   = Auth::required();
+        $fotoId = $this->intParam($params, 'id');
+        $zid    = $this->intParam($params, 'zid');
+        $foto   = $this->fotoOder404($fotoId);
+
+        $z = $this->repo->findById($zid);
+        if ($z === null || (int) $z['verlegeort_foto_id'] !== $fotoId) {
+            Logger::get()->warning('Foto-Übernahme: Zuschnitt nicht gefunden', ['foto_id' => $fotoId, 'zuschnitt_id' => $zid]);
+            Response::error('Zuschnitt nicht gefunden.', 404);
+        }
+        if ($z['stolperstein_id'] === null) {
+            Response::error('Der Zuschnitt ist noch keinem Stein zugeordnet.', 422);
+        }
+        $steinId   = (int) $z['stolperstein_id'];
+        $steinRepo = new StolpersteinRepository();
+        $alt       = $steinRepo->findById($steinId);
+        if ($alt === null) {
+            Logger::get()->error('Foto-Übernahme: Stein fehlt', ['zuschnitt_id' => $zid, 'stein_id' => $steinId]);
+            Response::error('Stein nicht gefunden.', 404);
+        }
+        $shaZuschnitt = $this->fotoService->sha1Lokal($z['dateipfad']);
+        if ($shaZuschnitt !== null && $shaZuschnitt === $this->fotoService->sha1Lokal($alt['foto_pfad'] ?: null)) {
+            Response::error('Das Steinfoto ist bereits dieser Zuschnitt.', 422);
+        }
+
+        $name = trim(($alt['vorname'] ?? '') . '_' . ($alt['nachname'] ?? '')) ?: 'stein';
+        try {
+            $fotoNeu = $this->fotoService->dateiKopieren($z['dateipfad'], 'Stolperstein_' . $name);
+        } catch (FotoException $e) {
+            Logger::get()->error('Foto-Übernahme: Kopieren fehlgeschlagen', ['zuschnitt_id' => $zid, 'fehler' => $e->getMessage()]);
+            Response::error($e->getMessage(), $e->getCode() ?: 500);
+        }
+        try {
+            // Wie bei der Zuordnung: ein Stein hat genau ein Foto, eine Commons-Verknüpfung wird gelöst
+            $steinRepo->updateFoto($steinId, ['foto_pfad' => $fotoNeu, 'wikimedia_commons' => null] + $this->lizenzVomFoto($foto), $user['benutzername']);
+        } catch (\Throwable $e) {
+            $this->dateiService->delete($fotoNeu);
+            Logger::get()->error('Foto-Übernahme fehlgeschlagen', ['zuschnitt_id' => $zid, 'stein_id' => $steinId, 'fehler' => $e->getMessage()]);
+            Response::error('Foto konnte nicht übernommen werden.', 500);
+        }
+        if (!empty($alt['foto_pfad']) && $alt['foto_pfad'] !== $fotoNeu) {
+            $this->dateiService->delete($alt['foto_pfad']);
+        }
+        AuditRepository::log($user['benutzername'], 'UPDATE', 'stolpersteine', $steinId, $alt, $steinRepo->findById($steinId));
+        Logger::get()->info('Zuschnitt nachträglich als Steinfoto übernommen', [
+            'foto_id' => $fotoId, 'zuschnitt_id' => $zid, 'stein_id' => $steinId,
+            'foto_alt' => $alt['foto_pfad'] ?? null, 'commons_alt' => $alt['wikimedia_commons'] ?? null, 'von' => $user['benutzername'],
+        ]);
+        Response::success($this->zuordnungsDaten($fotoId));
+    }
+
     // --- Hilfsmethoden ---
+
+    /** Lizenz und Aufnahmedatum eines Zuschnitts = die des Ausgangsfotos */
+    private function lizenzVomFoto(array $foto): array
+    {
+        $lizenz = !empty($foto['foto_eigenes'])
+            ? ['foto_eigenes' => 1, 'foto_lizenz_autor' => null, 'foto_lizenz_name' => null, 'foto_lizenz_url' => null]
+            : ['foto_eigenes' => 0, 'foto_lizenz_autor' => $foto['foto_lizenz_autor'], 'foto_lizenz_name' => $foto['foto_lizenz_name'], 'foto_lizenz_url' => $foto['foto_lizenz_url']];
+        $lizenz['foto_aufnahme_datum'] = $foto['aufnahme_datum'] ?? null;
+        return $lizenz;
+    }
 
     /** Zuschnitte mit Erkennung, Bestand und Vorschläge für die Zuordnungsansicht */
     private function zuordnungsDaten(int $fotoId): array
@@ -551,6 +611,15 @@ class ZuschnittHandler extends BaseHandler
         $zuschnitte = $this->repo->findByFoto($fotoId);
         $bestand    = $this->repo->bestandFuerVerlegeort((int) $foto['verlegeort_id']);
         $vorschlaege = (new ZuordnungService())->vorschlaege($zuschnitte, $bestand, (int) $foto['verlegeort_id']);
+        // Ist das Steinfoto eines zugeordneten Zuschnitts genau dieser Zuschnitt? (sonst „Foto übernehmen“ anbieten)
+        foreach ($zuschnitte as &$z) {
+            $z['foto_ist_zuschnitt'] = false;
+            if ($z['stolperstein_id'] !== null && !empty($z['stein_foto_pfad'])) {
+                $sha = $this->fotoService->sha1Lokal($z['dateipfad']);
+                $z['foto_ist_zuschnitt'] = $sha !== null && $sha === $this->fotoService->sha1Lokal($z['stein_foto_pfad']);
+            }
+        }
+        unset($z);
         return ['zuschnitte' => $zuschnitte, 'bestand' => $bestand, 'vorschlaege' => $vorschlaege];
     }
 

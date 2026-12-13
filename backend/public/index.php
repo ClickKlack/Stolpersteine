@@ -98,6 +98,7 @@ $router->add('GET',    '/verlegeort-fotos/{id}/zuschnitte.zip', 'Stolpersteine\A
 $router->add('POST',   '/verlegeort-fotos/{id}/inschriften',    'Stolpersteine\Api\ZuschnittHandler', 'inschriftenImport');
 $router->add('GET',    '/verlegeort-fotos/{id}/zuordnung',      'Stolpersteine\Api\ZuschnittHandler', 'zuordnung');
 $router->add('POST',   '/verlegeort-fotos/{id}/zuordnen',       'Stolpersteine\Api\ZuschnittHandler', 'zuordnen');
+$router->add('POST',   '/verlegeort-fotos/{id}/zuschnitte/{zid}/foto-uebernehmen', 'Stolpersteine\Api\ZuschnittHandler', 'fotoUebernehmen');
 
 // Stolpersteine
 $router->add('GET',    '/stolpersteine',                          'Stolpersteine\Api\StolpersteineHandler', 'index');

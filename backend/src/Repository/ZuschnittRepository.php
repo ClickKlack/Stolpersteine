@@ -24,7 +24,7 @@ class ZuschnittRepository
         $stmt = $this->pdo->prepare(
             'SELECT z.id, z.verlegeort_foto_id, z.dateipfad, z.ecken, z.reihenfolge,
                     z.stolperstein_id, z.erkennung, z.erstellt_am, z.geaendert_am,
-                    p.vorname, p.nachname
+                    p.vorname, p.nachname, s.foto_pfad AS stein_foto_pfad
              FROM verlegeort_foto_zuschnitte z
              LEFT JOIN stolpersteine s ON s.id = z.stolperstein_id
              LEFT JOIN personen p      ON p.id = s.person_id
