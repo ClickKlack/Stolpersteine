@@ -22,6 +22,7 @@
 <script src="js/api.js"></script>
 <script src="js/commons-abgleich.js"></script>
 <script src="js/bild-zuschnitt.js"></script>
+<script src="js/ungespeichert.js"></script>
 <script src="js/pages/login.js"></script>
 <script src="js/pages/dashboard.js"></script>
 <script src="js/pages/personen.js"></script>
@@ -487,7 +488,7 @@
                         </template>
 
                         <!-- Modal: Anlegen / Bearbeiten -->
-                        <dialog :open="modalOpen" @keydown.escape.window="if(modalOpen) closeModal()">
+                        <dialog :open="modalOpen" @keydown.escape.window="if(modalOpen) schliessenAnfragen()">
                             <article>
                                 <header>
                                     <h3 x-text="modalMode === 'create' ? 'Neue Person' : 'Person bearbeiten · ID ' + editId"></h3>
@@ -665,7 +666,7 @@
                                     </template>
 
                                     <footer style="display:flex; justify-content:flex-end; gap:0.5rem;">
-                                        <button type="button" class="outline" @click="closeModal()" :disabled="saving">Abbrechen</button>
+                                        <button type="button" class="outline" @click="schliessenAnfragen()" :disabled="saving">Abbrechen</button>
                                         <button type="submit" :aria-busy="saving" :disabled="saving">Speichern</button>
                                     </footer>
                                 </form>
@@ -681,7 +682,7 @@
                                                       style="color:var(--pico-muted-color); font-weight:normal;"></span>
                                             </h6>
                                             <button type="button" class="outline" x-show="linkedSteine.length > 0"
-                                                    @click="const h = [form.nachname, form.vorname].filter(Boolean).join(', '); const id = editId; closeModal(); navigateTo('stolpersteine', { filter: { person_id: id, navHinweis: h } })"
+                                                    @click="const h = [form.nachname, form.vorname].filter(Boolean).join(', '); const id = editId; modalVerlassen(() => navigateTo('stolpersteine', { filter: { person_id: id, navHinweis: h } }))"
                                                     title="Stolpersteine-Liste gefiltert öffnen"
                                                     style="margin:0; padding:0.2rem 0.6rem; font-size:0.8rem; width:auto;">In Stolpersteine-Liste ↗</button>
                                         </div>
@@ -698,7 +699,7 @@
                                                             <td><span class="badge" :class="'badge-status-' + stein.status" x-text="statusLabel(stein.status)"></span></td>
                                                             <td style="text-align:right; white-space:nowrap;">
                                                                 <button class="btn-icon btn-outlined"
-                                                                        @click="closeModal(); navigateTo('stolpersteine', { openEditId: stein.id })"
+                                                                        @click="modalVerlassen(() => navigateTo('stolpersteine', { openEditId: stein.id }))"
                                                                         title="Stolperstein bearbeiten">↗</button>
                                                             </td>
                                                         </tr>
@@ -921,7 +922,7 @@
                         </template>
 
                         <!-- Modal: Anlegen / Bearbeiten -->
-                        <dialog :open="modalOpen" @keydown.escape.window="if(modalOpen) closeModal()">
+                        <dialog :open="modalOpen" @keydown.escape.window="if(modalOpen) schliessenAnfragen()">
                             <article>
                                 <header>
                                     <h3 x-text="modalMode === 'create' ? 'Neuer Stolperstein' : 'Stolperstein bearbeiten · ID ' + editId"></h3>
@@ -940,7 +941,7 @@
                                                     <span x-show="personDisplay.status" class="badge" :class="'badge-status-' + personDisplay.status" x-text="statusLabel(personDisplay.status)"></span>
                                                 </span>
                                                 <button type="button" class="btn-icon btn-outlined"
-                                                        @click="modalOpen = false; navigateTo('personen', { openEditId: form.person_id })"
+                                                        @click="const pid = form.person_id; modalVerlassen(() => navigateTo('personen', { openEditId: pid }))"
                                                         title="Person bearbeiten" style="margin-right:0.25rem;">↗</button>
                                                 <button type="button" class="outline" style="padding:0.2rem 0.6rem; font-size:0.8rem;"
                                                         @click="personZuruecksetzen()" :disabled="saving">
@@ -998,7 +999,7 @@
                                                     <span x-show="verlegeortDisplay.status" class="badge" :class="'badge-status-' + verlegeortDisplay.status" x-text="statusLabel(verlegeortDisplay.status)"></span>
                                                 </span>
                                                 <button type="button" class="btn-icon btn-outlined"
-                                                        @click="modalOpen = false; navigateTo('verlegeorte', { openEditId: form.verlegeort_id })"
+                                                        @click="const vid = form.verlegeort_id; modalVerlassen(() => navigateTo('verlegeorte', { openEditId: vid }))"
                                                         title="Verlegeort bearbeiten" style="margin-right:0.25rem;">↗</button>
                                                 <button type="button" class="outline" style="padding:0.2rem 0.6rem; font-size:0.8rem;"
                                                         @click="verlegeortZuruecksetzen()" :disabled="saving">
@@ -1114,7 +1115,7 @@
                                             Auf die Karte klicken oder Marker ziehen, um Koordinaten zu setzen.
                                             <template x-if="modalMode === 'edit' && form.verlegeort_id">
                                                 <span>Zentimetergenau und für alle Steine am Ort:
-                                                    <a href="#" @click.prevent="const vid = form.verlegeort_id; closeModal(); navigateTo('verlegeorte', { openEditId: vid, filter: { lageplan: true } })">Lageplan des Verlegeorts ↗</a>
+                                                    <a href="#" @click.prevent="const vid = form.verlegeort_id; modalVerlassen(() => navigateTo('verlegeorte', { openEditId: vid, filter: { lageplan: true } }))">Lageplan des Verlegeorts ↗</a>
                                                 </span>
                                             </template>
                                         </p>
@@ -1432,7 +1433,7 @@
                                     </template>
 
                                     <footer style="display:flex; justify-content:flex-end; gap:0.5rem;">
-                                        <button type="button" class="outline" @click="closeModal()" :disabled="saving">Abbrechen</button>
+                                        <button type="button" class="outline" @click="schliessenAnfragen()" :disabled="saving">Abbrechen</button>
                                         <button type="submit" :aria-busy="saving" :disabled="saving">Speichern</button>
                                     </footer>
                                 </form>
@@ -1596,7 +1597,7 @@
                         </template>
 
                         <!-- Modal: Anlegen / Bearbeiten -->
-                        <dialog :open="modalOpen" @keydown.escape.window="if(modalOpen) closeModal()">
+                        <dialog :open="modalOpen" @keydown.escape.window="if(modalOpen) schliessenAnfragen()">
                             <article>
                                 <header>
                                     <h3 x-text="modalMode === 'create' ? 'Neuer Verlegeort' : 'Verlegeort bearbeiten · ID ' + editId"></h3>
@@ -1853,7 +1854,7 @@
                                     </template>
 
                                     <footer style="display:flex; justify-content:flex-end; gap:0.5rem;">
-                                        <button type="button" class="outline" @click="closeModal()" :disabled="saving">Abbrechen</button>
+                                        <button type="button" class="outline" @click="schliessenAnfragen()" :disabled="saving">Abbrechen</button>
                                         <button type="submit" :aria-busy="saving" :disabled="saving">Speichern</button>
                                     </footer>
                                 </form>
@@ -2055,7 +2056,7 @@
                                                       style="color:var(--pico-muted-color); font-weight:normal;"></span>
                                             </h6>
                                             <button type="button" class="outline" x-show="linkedSteine.length > 0"
-                                                    @click="const o = orte.find(x => x.id === editId); const id = editId; closeModal(); if (!modalOpen) navigateTo('stolpersteine', { filter: { verlegeort_id: id, navHinweis: o ? adresseAnzeige(o) : ('Verlegeort ' + id) } })"
+                                                    @click="const o = orte.find(x => x.id === editId); const id = editId; modalVerlassen(() => navigateTo('stolpersteine', { filter: { verlegeort_id: id, navHinweis: o ? adresseAnzeige(o) : ('Verlegeort ' + id) } }))"
                                                     title="Stolpersteine-Liste gefiltert öffnen"
                                                     style="margin:0; padding:0.2rem 0.6rem; font-size:0.8rem; width:auto;">In Stolpersteine-Liste ↗</button>
                                         </div>
@@ -2079,7 +2080,7 @@
                                                             <td><span class="badge" :class="'badge-status-' + stein.status" x-text="statusLabel(stein.status)"></span></td>
                                                             <td style="text-align:right; white-space:nowrap;">
                                                                 <button class="btn-icon btn-outlined"
-                                                                        @click="closeModal(); if (!modalOpen) navigateTo('stolpersteine', { openEditId: stein.id })"
+                                                                        @click="modalVerlassen(() => navigateTo('stolpersteine', { openEditId: stein.id }))"
                                                                         title="Stolperstein bearbeiten">↗</button>
                                                             </td>
                                                         </tr>
@@ -5444,6 +5445,23 @@
             </main>
         </div>
     </template>
+
+    <!-- ----------------------------------------------------------------
+         UNGESPEICHERTE ÄNDERUNGEN (Personen, Stolpersteine, Verlegeorte; js/ungespeichert.js)
+         Escape beantworten die Seiten selbst (schliessenAnfragen) mit „Abbrechen“.
+         ---------------------------------------------------------------- -->
+    <dialog :open="$store.ungespeichert.offen" x-data>
+        <article>
+            <header><h3>Ungespeicherte Änderungen</h3></header>
+            <p>Das Formular hat ungespeicherte Änderungen. Was soll damit passieren?</p>
+            <footer style="display:flex; justify-content:flex-end; gap:0.5rem; flex-wrap:wrap;">
+                <button class="outline" @click="$store.ungespeichert.antworten('abbrechen')">Abbrechen</button>
+                <button class="outline" style="color:var(--pico-del-color); border-color:var(--pico-del-color);"
+                        @click="$store.ungespeichert.antworten('verwerfen')">Verwerfen</button>
+                <button @click="$store.ungespeichert.antworten('speichern')">Speichern und weiter</button>
+            </footer>
+        </article>
+    </dialog>
 
     <!-- ----------------------------------------------------------------
          BILD ZUSCHNEIDEN (Stein- und Verlegeort-Fotos)

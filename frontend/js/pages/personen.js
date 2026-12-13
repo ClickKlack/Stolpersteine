@@ -1,5 +1,6 @@
 document.addEventListener('alpine:init', () => {
     Alpine.data('personenPage', () => ({
+        ...ungespeichertMixin(),
 
         // ----- Liste -------------------------------------------------------
         personen: [],
@@ -104,6 +105,7 @@ document.addEventListener('alpine:init', () => {
                 biografie_dok_url: null, biografie_dok_titel: null,
                 status: 'validierung',
             };
+            this.ausgangsstandMerken();
             this.modalOpen = true;
             this.$nextTick(() => document.getElementById('p-nachname')?.focus());
         },
@@ -139,6 +141,7 @@ document.addEventListener('alpine:init', () => {
                 biografie_dok_titel: person.biografie_dok_titel ?? null,
                 status:              person.status              ?? 'validierung',
             };
+            this.ausgangsstandMerken();
             this.modalOpen = true;
             this.$nextTick(() => document.getElementById('p-nachname')?.focus());
 

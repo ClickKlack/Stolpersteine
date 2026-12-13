@@ -7,6 +7,7 @@ const STEIN_FILTER = { name: '', ort: '', stadtteil: '', status: '', zustand: ''
 
 document.addEventListener('alpine:init', () => {
     Alpine.data('stolpersteinePage', () => ({
+        ...ungespeichertMixin(),
 
         // ----- Liste -------------------------------------------------------
         steine: [],
@@ -230,6 +231,7 @@ document.addEventListener('alpine:init', () => {
             if (_steinMap) { _steinMap.remove(); _steinMap = null; _steinMarker = null; }
             this._resetPersonLookup();
             this._resetVerlegeortLookup();
+            this.ausgangsstandMerken();
             this.modalOpen = true;
         },
 
@@ -294,6 +296,7 @@ document.addEventListener('alpine:init', () => {
             }
             this._resetPersonLookup();
             this._resetVerlegeortLookup();
+            this.ausgangsstandMerken();
             this.modalOpen = true;
             this.$nextTick(() => {
                 this.initSteinMap();
@@ -526,6 +529,7 @@ document.addEventListener('alpine:init', () => {
                 this.form.foto_lizenz_name  = result.foto_lizenz_name  ?? '';
                 this.form.foto_lizenz_url   = result.foto_lizenz_url   ?? '';
                 this.form.foto_eigenes      = result.foto_eigenes == 1;
+                this.ausgangsstandUebernehmen('foto_pfad', 'foto_lizenz_autor', 'foto_lizenz_name', 'foto_lizenz_url', 'foto_eigenes');
                 Alpine.store('notify').success('Foto hochgeladen.');
                 // Vergleich neu durchführen falls Commons-Link gesetzt
                 if (this.form.wikimedia_commons) this.fotoVergleichen();
@@ -551,6 +555,7 @@ document.addEventListener('alpine:init', () => {
                 this.form.foto_lizenz_autor = result.foto_lizenz_autor ?? '';
                 this.form.foto_lizenz_name  = result.foto_lizenz_name  ?? '';
                 this.form.foto_lizenz_url   = result.foto_lizenz_url   ?? '';
+                this.ausgangsstandUebernehmen('foto_pfad', 'foto_lizenz_autor', 'foto_lizenz_name', 'foto_lizenz_url');
                 Alpine.store('notify').success('Foto entfernt.');
             } catch (e) {
                 this.fotoFehler = e.message || 'Löschen fehlgeschlagen.';
@@ -566,6 +571,7 @@ document.addEventListener('alpine:init', () => {
             try {
                 const result = await api.post('/stolpersteine/' + this.editId + '/foto/drehen', { grad });
                 this.form.foto_pfad = result.foto_pfad ?? '';
+                this.ausgangsstandUebernehmen('foto_pfad');
                 if (this.form.wikimedia_commons) this.fotoVergleichen();
             } catch (e) {
                 this.fotoFehler = e.message || 'Drehen fehlgeschlagen.';
@@ -583,6 +589,7 @@ document.addEventListener('alpine:init', () => {
                 speichern: async (ausschnitt) => {
                     const result = await api.post('/stolpersteine/' + this.editId + '/foto/zuschneiden', ausschnitt);
                     this.form.foto_pfad = result.foto_pfad ?? '';
+                    this.ausgangsstandUebernehmen('foto_pfad');
                     Alpine.store('notify').success('Foto zugeschnitten.');
                     if (this.form.wikimedia_commons) this.fotoVergleichen();
                 },
@@ -602,6 +609,7 @@ document.addEventListener('alpine:init', () => {
                     this.form.foto_lizenz_autor = neu.foto_lizenz_autor ?? '';
                     this.form.foto_lizenz_name  = neu.foto_lizenz_name  ?? '';
                     this.form.foto_lizenz_url   = neu.foto_lizenz_url   ?? '';
+                    this.ausgangsstandUebernehmen('wikimedia_commons', 'wikimedia_commons_eingabe', 'foto_lizenz_autor', 'foto_lizenz_name', 'foto_lizenz_url');
                     const s = this.steine.find(x => x.id === this.editId);
                     if (s) Object.assign(s, { wikimedia_commons: neu.wikimedia_commons });
                     if (this.form.wikimedia_commons) this.fotoVergleichen();
@@ -647,6 +655,7 @@ document.addEventListener('alpine:init', () => {
                 this.form.foto_lizenz_name  = result.foto_lizenz_name   ?? '';
                 this.form.foto_lizenz_url   = result.foto_lizenz_url    ?? '';
                 this.form.foto_eigenes      = false;
+                this.ausgangsstandUebernehmen('foto_pfad', 'wikimedia_commons', 'wikimedia_commons_eingabe', 'foto_lizenz_autor', 'foto_lizenz_name', 'foto_lizenz_url', 'foto_eigenes');
                 Alpine.store('notify').success('Bild von Wikimedia Commons importiert.');
                 // Nach Import: Vergleich ist bekannt identisch
                 this.fotoVergleich = { identisch: true };

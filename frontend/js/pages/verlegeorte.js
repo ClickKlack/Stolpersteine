@@ -7,6 +7,7 @@ let _lageplan  = null;
 
 document.addEventListener('alpine:init', () => {
     Alpine.data('verlegeortePage', () => ({
+        ...ungespeichertMixin(),
 
         // ----- Liste -------------------------------------------------------
         orte: [],
@@ -172,6 +173,7 @@ document.addEventListener('alpine:init', () => {
                 saving:               false,
                 error:                null,
             };
+            this.ausgangsstandMerken();
             this.modalOpen = true;
             this.$nextTick(() => {
                 document.getElementById('v-lookup')?.focus();
@@ -220,6 +222,7 @@ document.addEventListener('alpine:init', () => {
                 stadtteil_name: '', wikidata_id_stadtteil: '', plz: '',
                 stadt_name: '', wikidata_id_ort: '', saving: false, error: null,
             };
+            this.ausgangsstandMerken();
             this.modalOpen = true;
             this.$nextTick(() => this.initEditMap());
 
@@ -261,6 +264,17 @@ document.addEventListener('alpine:init', () => {
             this._lageplanBeenden();
             this.modalOpen = false;
             if (_editMap) { _editMap.remove(); _editMap = null; _editMarker = null; }
+        },
+
+        // ----- Ungespeicherte Änderungen (siehe js/ungespeichert.js) --------
+        _verlassenVorpruefung() {
+            // Escape im Raster-Editor: erst Auswahl aufheben, dann den Editor schließen
+            if (this.rasterEditor.offen) { this.closeModal(); return false; }
+            if (this.neueAdresse.aktiv) {
+                this.formError = 'Bitte zuerst die neue Adresse speichern oder abbrechen.';
+                return false;
+            }
+            return true;
         },
 
         // ----- Raster-Editor -----------------------------------------------
@@ -883,9 +897,7 @@ document.addEventListener('alpine:init', () => {
 
         // Zuschnitt-Editor für genau dieses Foto öffnen
         steineExtrahieren(foto) {
-            this.closeModal();
-            if (this.modalOpen) return;   // Schließen wurde verhindert (ungespeicherte Adresse)
-            location.hash = 'erfassung/' + foto.id;
+            this.modalVerlassen(() => { location.hash = 'erfassung/' + foto.id; });
         },
 
         async fotoDrehen(foto, grad) {
