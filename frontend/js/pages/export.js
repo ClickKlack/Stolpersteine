@@ -37,6 +37,10 @@ document.addEventListener('alpine:init', () => {
         diffPaare:          null,
         diffNurAenderungen: true,
 
+        // ----- Linkprüfung Personenregister (nur Übersichtsseite) ------------
+        linkpruefung:          null,
+        linkpruefungOffen:     false,
+
         // ----- OSM -----------------------------------------------------------
         osmTab:              'diff',       // 'diff' | 'templates'
         osmScopes:           [],           // [{id: null, name: 'Gesamte Stadt'}, ...Stadtteile]
@@ -61,6 +65,53 @@ document.addEventListener('alpine:init', () => {
                     { key: '[[SEITE.STOLPERSTEINE_WIKIPEDIA]]',  info: 'Wikipedia-Seite der Stolpersteinliste' },
                     { key: '[[SEITE.ZEILEN]]',              info: 'Alle generierten Tabellenzeilen' },
                     { key: '[[SEITE.ANZAHL_ZEILEN]]',       info: 'Anzahl der Stolpersteine' },
+                    { key: '[[SEITE.COMMONS_KATEGORIE]]',   info: 'Commons-Kategorie „Stolpersteine in Stadt-Stadtteil“; leer, wenn sie auf Commons nicht existiert' },
+                    { key: '[[SEITE.WEBLINKS]]',            info: 'Abschnitt „== Weblinks ==“ mit {{Commonscat|…}} samt Leerzeile; leer, wenn die Commons-Kategorie nicht existiert' },
+                ]},
+            ],
+            uebersicht: [
+                { gruppe: 'Übersicht', items: [
+                    { key: '[[UEBERSICHT.STADTTEIL_ZEILEN]]',    info: 'Alle Zeilen der Stadtteiltabelle (aus dem Template „Übersicht: Tabellenzeile“)' },
+                    { key: '[[UEBERSICHT.ANZAHL_STEINE]]',       info: 'Summe der freigegebenen Steine (ohne Zustand „kein Stein“)' },
+                    { key: '[[UEBERSICHT.ANZAHL_OHNE_STEIN]]',   info: 'Summe der Erinnerungen ohne Stein (Zustand „kein Stein“); leer bei 0' },
+                    { key: '[[UEBERSICHT.ANZAHL_PERSONEN]]',     info: 'Anzahl der Einträge im Personenregister' },
+                    { key: '[[UEBERSICHT.REGISTER_NAVIGATION]]', info: 'Buchstabenleiste [[#A|A]] · [[#B|B]] … (nur vorhandene Buchstaben)' },
+                    { key: '[[UEBERSICHT.REGISTER]]',            info: 'Alle Register-Abschnitte (aus dem Template „Register: Abschnitt“)' },
+                    { key: '[[UEBERSICHT.SEITE]]',               info: 'Titel der Übersichtsseite (Konfiguration „wikipedia_seite“)' },
+                    { key: '[[UEBERSICHT.DATUM]]',               info: 'Heutiges Datum, z. B. 13. Dezember 2026' },
+                ]},
+            ],
+            uebersicht_zeile: [
+                { gruppe: 'Stadtteil', items: [
+                    { key: '[[STADTTEIL.LINK]]',              info: 'Link auf die Stadtteilliste: [[Liste…|Stadtteil]]' },
+                    { key: '[[STADTTEIL.NAME]]',              info: 'Name des Stadtteils' },
+                    { key: '[[STADTTEIL.LISTE]]',             info: 'Titel der Stadtteilliste auf Wikipedia' },
+                    { key: '[[STADTTEIL.ANZAHL_STEINE]]',     info: 'Freigegebene Steine (ohne Zustand „kein Stein“); leer bei 0' },
+                    { key: '[[STADTTEIL.ANZAHL_OHNE_STEIN]]', info: 'Erinnerungen ohne Stein (Zustand „kein Stein“); leer bei 0' },
+                ]},
+            ],
+            register_abschnitt: [
+                { gruppe: 'Register', items: [
+                    { key: '[[REGISTER.BUCHSTABE]]', info: 'Anfangsbuchstabe A–Z (Umlaute wie Grundbuchstabe), sonst #' },
+                    { key: '[[REGISTER.EINTRAEGE]]', info: 'Alle Einträge dieses Buchstabens (aus dem Template „Register: Eintrag“)' },
+                    { key: '[[REGISTER.ANZAHL]]',    info: 'Anzahl der Einträge dieses Buchstabens' },
+                ]},
+            ],
+            register_eintrag: [
+                { gruppe: 'Register', items: [
+                    { key: '[[REGISTER.LINK]]',  info: 'Link auf die Zeile in der Stadtteilliste: [[Liste…#Titel Vorname Nachname|Nachname, Titel Vorname]]' },
+                    { key: '[[REGISTER.ANKER]]', info: 'Sprungziel „Titel Vorname Nachname“ (Koordinaten-Beschriftung der Zeilenvorlage)' },
+                    { key: '[[REGISTER.NAME]]',  info: 'Anzeigename „Nachname, Titel Vorname“' },
+                ]},
+                { gruppe: 'Person', items: [
+                    { key: '[[PERSON.NACHNAME]]',    info: 'Nachname' },
+                    { key: '[[PERSON.VORNAME]]',     info: 'Vorname' },
+                    { key: '[[PERSON.TITEL]]',       info: 'Akademischer Titel' },
+                    { key: '[[PERSON.GEBURTSNAME]]', info: 'Geburtsname' },
+                ]},
+                { gruppe: 'Stadtteil', items: [
+                    { key: '[[STADTTEIL.NAME]]',  info: 'Name des Stadtteils' },
+                    { key: '[[STADTTEIL.LISTE]]', info: 'Titel der Stadtteilliste auf Wikipedia' },
                 ]},
             ],
             zeile: [
@@ -196,10 +247,13 @@ document.addEventListener('alpine:init', () => {
             this.diffFehler   = null;
             this.wikitextLive = null;
             this.diffPaare    = null;
+            this.linkpruefung = null;
             try {
-                const result = await api.get(
-                    '/export/wikipedia/diff?stadtteil_id=' + this.gewaehlterStadtteil.id
-                );
+                const result = await api.get('/export/wikipedia/diff' + this.exportQuery());
+                this.linkpruefung      = result.linkpruefung ?? null;
+                this.linkpruefungOffen = false;
+                if (this.istUebersicht()) this.gewaehlterStadtteil.wikipedia_stolpersteine = result.seitenname;
+                this.wikiseiteName = result.seitenname || this.wikiseiteName;
                 if (!result.live) {
                     this.diffFehler = 'Wikipedia-Seite "' + result.seitenname + '" konnte nicht abgerufen werden.';
                     return;
@@ -471,6 +525,31 @@ document.addEventListener('alpine:init', () => {
             }
         },
 
+        // Pseudo-Eintrag für die Übersichtsseite der ganzen Stadt
+        UEBERSICHT: { id: 'uebersicht', name: 'Übersichtsseite (ganze Stadt)', wikipedia_stolpersteine: null },
+
+        istUebersicht() {
+            return this.gewaehlterStadtteil?.id === 'uebersicht';
+        },
+
+        // Query-String für Export- und Diff-Aufrufe
+        exportQuery() {
+            return this.istUebersicht()
+                ? '?uebersicht=1'
+                : '?stadtteil_id=' + this.gewaehlterStadtteil.id;
+        },
+
+        templateTitel(name) {
+            return {
+                seite:              'Seiten-Template (Stadtteil)',
+                zeile:              'Zeilen-Template (Stadtteil)',
+                uebersicht:         'Übersicht: Seite',
+                uebersicht_zeile:   'Übersicht: Tabellenzeile',
+                register_abschnitt: 'Register: Abschnitt',
+                register_eintrag:   'Register: Eintrag',
+            }[name] || name;
+        },
+
         stadttteilWaehlen(st) {
             this.gewaehlterStadtteil = st;
             this.wikitext            = null;
@@ -479,6 +558,16 @@ document.addEventListener('alpine:init', () => {
             this.wikitextLive        = null;
             this.diffFehler          = null;
             this.diffPaare           = null;
+            this.linkpruefung        = null;
+        },
+
+        // Fehlende Register-Links nach Stadtteil gruppiert
+        linkpruefungGruppen() {
+            const gruppen = {};
+            for (const f of (this.linkpruefung?.fehlend || [])) {
+                (gruppen[f.stadtteil] ||= { stadtteil: f.stadtteil, liste: f.liste, eintraege: [] }).eintraege.push(f);
+            }
+            return Object.values(gruppen).sort((a, b) => a.stadtteil.localeCompare(b.stadtteil, 'de'));
         },
 
         async exportieren() {
@@ -491,12 +580,11 @@ document.addEventListener('alpine:init', () => {
             this.diffPaare    = null;
 
             try {
-                const result = await api.get(
-                    '/export/wikipedia?stadtteil_id=' + this.gewaehlterStadtteil.id
-                );
+                const result = await api.get('/export/wikipedia' + this.exportQuery());
                 this.wikitext      = result.wikitext;
                 this.anzahl        = result.anzahl;
                 this.wikiseiteName = result.wikipedia_name;
+                if (this.istUebersicht()) this.gewaehlterStadtteil.wikipedia_stolpersteine = result.wikipedia_name;
                 if (this.wikitextLive) this.berechneDiffPaare();
             } catch (e) {
                 this.exportFehler = e.message || 'Export fehlgeschlagen.';

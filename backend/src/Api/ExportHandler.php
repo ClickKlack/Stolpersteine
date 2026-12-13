@@ -19,6 +19,7 @@ class ExportHandler extends BaseHandler
     /**
      * GET /api/export/wikipedia?stadtteil_id=
      * GET /api/export/wikipedia?stadtteil_id=&raw=1  → Wikitext als text/plain
+     * GET /api/export/wikipedia?uebersicht=1          → Übersichtsseite der Stadt
      *
      * Weitere Formate (osm, csv, …) noch nicht implementiert.
      */
@@ -32,18 +33,23 @@ class ExportHandler extends BaseHandler
             Response::error("Export-Format '$format' wird noch nicht unterstützt.", 501);
         }
 
+        $uebersicht  = $this->queryParam('uebersicht') === '1';
         $stadtteilId = $this->queryParam('stadtteil_id');
-        if ($stadtteilId === null || !ctype_digit((string) $stadtteilId)) {
-            Response::error('stadtteil_id ist erforderlich.', 422);
+        if (!$uebersicht && ($stadtteilId === null || !ctype_digit((string) $stadtteilId))) {
+            Response::error('stadtteil_id oder uebersicht=1 ist erforderlich.', 422);
         }
 
         try {
-            $result = $this->service->wikipedia((int) $stadtteilId);
+            $result = $uebersicht
+                ? $this->service->wikipediaUebersicht()
+                : $this->service->wikipedia((int) $stadtteilId);
         } catch (\InvalidArgumentException $e) {
             Response::error($e->getMessage(), 404);
         } catch (\RuntimeException $e) {
             Response::error($e->getMessage(), 409);
         }
+
+        unset($result['register_links']);
 
         // Mit ?raw=1 wird reiner Wikitext als text/plain ausgegeben
         if ($this->queryParam('raw') === '1') {
@@ -57,19 +63,23 @@ class ExportHandler extends BaseHandler
 
     /**
      * GET /api/export/wikipedia/diff?stadtteil_id=
+     * GET /api/export/wikipedia/diff?uebersicht=1
      * Gibt lokal generierten und live Wikipedia-Wikitext zurück.
      */
     public function diff(array $params): void
     {
         Auth::requireAdmin();
 
+        $uebersicht  = $this->queryParam('uebersicht') === '1';
         $stadtteilId = $this->queryParam('stadtteil_id');
-        if ($stadtteilId === null || !ctype_digit((string) $stadtteilId)) {
-            Response::error('stadtteil_id ist erforderlich.', 422);
+        if (!$uebersicht && ($stadtteilId === null || !ctype_digit((string) $stadtteilId))) {
+            Response::error('stadtteil_id oder uebersicht=1 ist erforderlich.', 422);
         }
 
         try {
-            $result = $this->service->wikipediaDiff((int) $stadtteilId);
+            $result = $uebersicht
+                ? $this->service->wikipediaUebersichtDiff()
+                : $this->service->wikipediaDiff((int) $stadtteilId);
         } catch (\InvalidArgumentException $e) {
             Response::error($e->getMessage(), 404);
         } catch (\RuntimeException $e) {

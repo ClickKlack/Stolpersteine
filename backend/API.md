@@ -1175,8 +1175,11 @@ Erzeugt den vollständigen Wikitext für die Wikipedia-Stolpersteinliste eines S
 
 | Parameter | Pflicht | Beschreibung |
 |---|---|---|
-| `stadtteil_id` | ✅ | ID des Stadtteils |
+| `stadtteil_id` | ✅* | ID des Stadtteils |
+| `uebersicht` | ✅* | `1` → Übersichtsseite der Stadt (Konfiguration `wikipedia_seite`) mit Stadtteiltabelle und Personenregister; Templates `uebersicht`, `uebersicht_zeile`, `register_abschnitt`, `register_eintrag`. `anzahl` = Einträge im Register |
 | `raw` | – | `1` → Antwort als `text/plain` (Wikitext direkt, kein JSON-Wrapper) |
+
+\* `stadtteil_id` oder `uebersicht=1` ist erforderlich.
 
 **Antwort `200`:**
 ```json
@@ -1204,7 +1207,24 @@ Gibt lokal generierten Wikitext und den aktuellen Live-Wikitext von Wikipedia zu
 
 | Parameter | Pflicht | Beschreibung |
 |---|---|---|
-| `stadtteil_id` | ✅ | ID des Stadtteils |
+| `stadtteil_id` | ✅* | ID des Stadtteils |
+| `uebersicht` | ✅* | `1` → Übersichtsseite der Stadt statt Stadtteilliste |
+
+\* `stadtteil_id` oder `uebersicht=1` ist erforderlich.
+
+Bei `uebersicht=1` enthält die Antwort zusätzlich `linkpruefung`: ob die Links des Personenregisters auf den Live-Stadtteillisten ein Sprungziel finden. Die Sprungziele werden aus dem Live-Wikitext berechnet (Koordinaten-Beschriftung „NameTitel Vorname Name“ bzw. `Beschriftung`, dazu `Anker`).
+
+```json
+"linkpruefung": {
+  "gesamt": 623,
+  "ok": 423,
+  "fehlend": [
+    { "name": "Abosch, Tonie (Tonia)", "stadtteil": "Altstadt",
+      "liste": "Liste der Stolpersteine in Magdeburg-Altstadt", "anker": "Tonie (Tonia) Abosch" }
+  ],
+  "seiten_fehlend": []
+}
+```
 
 **Antwort `200`:**
 ```json

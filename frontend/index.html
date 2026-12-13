@@ -3461,7 +3461,8 @@
                             <div x-show="wpTab === 'export'">
 
                                 <p style="color:var(--pico-muted-color); margin-bottom:1.25rem;">
-                                    Wähle einen Stadtteil, um den vollständigen Wikitext für die zugehörige Wikipedia-Seite zu erzeugen.
+                                    Wähle einen Stadtteil, um den vollständigen Wikitext für die zugehörige Wikipedia-Seite zu erzeugen,
+                                    oder die Übersichtsseite der ganzen Stadt mit Stadtteiltabelle und Personenregister.
                                     Nur Stadtteile mit hinterlegtem Wikipedia-Artikelnamen werden angezeigt.
                                 </p>
 
@@ -3486,9 +3487,10 @@
                                         <div style="display:flex; gap:0.75rem; flex-wrap:wrap; margin-bottom:1.25rem; align-items:flex-end;">
                                             <label style="margin:0; flex:1; min-width:220px;">
                                                 Stadtteil
-                                                <select @change="stadttteilWaehlen(stadtteile.find(s => s.id == $event.target.value))"
+                                                <select @change="stadttteilWaehlen($event.target.value === 'uebersicht' ? { ...UEBERSICHT } : stadtteile.find(s => s.id == $event.target.value))"
                                                         style="margin:0;">
                                                     <option value="">— bitte wählen —</option>
+                                                    <option value="uebersicht">Übersichtsseite (ganze Stadt)</option>
                                                     <template x-for="st in stadtteile" :key="st.id">
                                                         <option :value="st.id" x-text="st.name"></option>
                                                     </template>
@@ -3511,14 +3513,61 @@
                                         <!-- Infos zur gewählten Seite -->
                                         <template x-if="gewaehlterStadtteil">
                                             <p style="color:var(--pico-muted-color); font-size:0.875rem; margin-bottom:0.75rem;">
-                                                Stolpersteinliste:
-                                                <strong x-text="gewaehlterStadtteil.wikipedia_stolpersteine"></strong>
+                                                <span x-text="istUebersicht() ? 'Übersichtsseite:' : 'Stolpersteinliste:'"></span>
+                                                <strong x-text="gewaehlterStadtteil.wikipedia_stolpersteine ?? '(Titel aus Konfiguration „wikipedia_seite“)'"></strong>
                                             </p>
                                         </template>
 
                                         <!-- Fehlermeldungen -->
                                         <p x-show="exportFehler" style="color:var(--pico-del-color);" x-text="exportFehler"></p>
                                         <p x-show="diffFehler"   style="color:var(--pico-del-color);" x-text="diffFehler"></p>
+
+                                        <!-- Linkprüfung Personenregister (Übersichtsseite) -->
+                                        <template x-if="linkpruefung">
+                                            <article style="margin:0 0 1rem; padding:0.75rem 1rem;"
+                                                     :style="linkpruefung.fehlend.length === 0 && linkpruefung.seiten_fehlend.length === 0
+                                                                ? 'border-left:4px solid var(--pico-ins-color);'
+                                                                : 'border-left:4px solid var(--pico-del-color);'">
+                                                <div style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem; flex-wrap:wrap;">
+                                                    <span style="font-size:0.875rem;">
+                                                        <strong>Linkprüfung Personenregister:</strong>
+                                                        <span x-text="linkpruefung.ok + ' von ' + linkpruefung.gesamt + ' Links finden ihr Sprungziel auf Wikipedia'"></span>
+                                                        <template x-if="linkpruefung.fehlend.length > 0">
+                                                            <span style="color:var(--pico-del-color);" x-text="' · ' + linkpruefung.fehlend.length + ' ohne Ziel'"></span>
+                                                        </template>
+                                                    </span>
+                                                    <button type="button" class="outline"
+                                                            x-show="linkpruefung.fehlend.length > 0"
+                                                            style="margin:0; padding:0.2rem 0.65rem; font-size:0.8rem;"
+                                                            @click="linkpruefungOffen = !linkpruefungOffen"
+                                                            x-text="linkpruefungOffen ? 'Liste ausblenden' : 'Fehlende anzeigen'"></button>
+                                                </div>
+                                                <p x-show="linkpruefung.seiten_fehlend.length > 0"
+                                                   style="color:var(--pico-del-color); font-size:0.85rem; margin:0.5rem 0 0;"
+                                                   x-text="'Nicht abrufbar: ' + linkpruefung.seiten_fehlend.join(', ')"></p>
+                                                <p x-show="linkpruefung.fehlend.length > 0"
+                                                   style="color:var(--pico-muted-color); font-size:0.8rem; margin:0.5rem 0 0;">
+                                                    Ein Link findet kein Ziel, wenn die Person in der Live-Liste fehlt oder dort anders geschrieben ist.
+                                                    Lade zuerst die betroffenen Stadtteillisten aus der App hoch, dann die Übersichtsseite.
+                                                </p>
+                                                <div x-show="linkpruefungOffen" style="margin-top:0.75rem; max-height:400px; overflow-y:auto; font-size:0.82rem;">
+                                                    <template x-for="g in linkpruefungGruppen()" :key="g.stadtteil">
+                                                        <div style="margin-bottom:0.75rem;">
+                                                            <strong>
+                                                                <a :href="'https://de.wikipedia.org/wiki/' + encodeURIComponent(g.liste)"
+                                                                   target="_blank" rel="noopener" x-text="g.stadtteil"></a>
+                                                            </strong>
+                                                            <span style="color:var(--pico-muted-color);" x-text="'(' + g.eintraege.length + ')'"></span>
+                                                            <div style="column-width:16rem; margin-top:0.25rem;">
+                                                                <template x-for="e in g.eintraege" :key="e.anker">
+                                                                    <div :title="'Sprungziel: ' + e.anker" x-text="e.name"></div>
+                                                                </template>
+                                                            </div>
+                                                        </div>
+                                                    </template>
+                                                </div>
+                                            </article>
+                                        </template>
 
                                         <!-- Zwei Textfelder nebeneinander -->
                                         <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
@@ -3529,7 +3578,7 @@
                                                     <span style="font-size:0.8rem; font-weight:600; color:var(--pico-muted-color);">
                                                         Lokal generiert
                                                         <template x-if="wikitext !== null">
-                                                            &nbsp;· <span x-text="anzahl"></span> Stolpersteine
+                                                            &nbsp;· <span x-text="anzahl"></span> <span x-text="istUebersicht() ? 'Personen im Register' : 'Stolpersteine'"></span>
                                                         </template>
                                                     </span>
                                                     <button x-show="wikitext !== null"
@@ -3654,7 +3703,7 @@
 
                                         <!-- Kopfzeile -->
                                         <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:0.5rem; gap:0.5rem; flex-wrap:wrap;">
-                                            <strong x-text="tpl.name === 'seite' ? 'Seiten-Template' : tpl.name === 'zeile' ? 'Zeilen-Template' : tpl.name"
+                                            <strong x-text="templateTitel(tpl.name)"
                                                     style="font-size:0.95rem;"></strong>
                                             <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
                                                 <span style="color:var(--pico-muted-color); font-size:0.8rem;">

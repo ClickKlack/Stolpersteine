@@ -69,6 +69,9 @@ class ExportService
         }
         $zeilenWikitext = implode("\n", $zeilen);
 
+        // Commons-Kategorie nur verwenden, wenn sie auf Commons existiert
+        $commonsKategorie = $this->ermittleCommonsKategorie($stadtteil);
+
         // Seite rendern
         $wpStadtteil = $stadtteil['wikipedia_stadtteil'] ?? '';
         $seitenVars = [
@@ -83,6 +86,10 @@ class ExportService
             '[[SEITE.STOLPERSTEINE_WIKIPEDIA]]'     => $stadtteil['wikipedia_stolpersteine'] ?? '',
             '[[SEITE.ZEILEN]]'                      => $zeilenWikitext,
             '[[SEITE.ANZAHL_ZEILEN]]'               => (string) count($steine),
+            '[[SEITE.COMMONS_KATEGORIE]]'           => $commonsKategorie ?? '',
+            '[[SEITE.WEBLINKS]]'                    => $commonsKategorie !== null
+                ? "== Weblinks ==\n{{Commonscat|" . $commonsKategorie . "}}\n\n"
+                : '',
         ];
         $wikitext = strtr($seitenTemplate['inhalt'], $seitenVars);
 
@@ -118,6 +125,398 @@ class ExportService
             'seitenname' => $result['wikipedia_name'] ?? '',
             'anzahl'     => $result['anzahl'],
         ];
+    }
+
+    // =========================================================================
+    // Wikipedia-Übersichtsseite (ganze Stadt) mit Stadtteiltabelle und Register
+    // =========================================================================
+
+    /**
+     * Erzeugt den Wikitext der Übersichtsseite „Liste der Stolpersteine in <Stadt>“:
+     * Stadtteiltabelle mit Zählung und Personenregister A–Z.
+     * Gezählt und ins Register aufgenommen werden nur freigegebene Steine in
+     * Stadtteilen mit eigener Wikipedia-Liste (nur dort gibt es Sprungziele).
+     *
+     * @return array{wikitext: string, wikipedia_name: string|null, anzahl: int, register_links: list<array>}
+     */
+    public function wikipediaUebersicht(): array
+    {
+        $tpl = [];
+        foreach (['uebersicht', 'uebersicht_zeile', 'register_abschnitt', 'register_eintrag'] as $name) {
+            $t = $this->templateRepo->findAktiv('wikipedia', $name);
+            if ($t === null) {
+                Logger::get()->error('Übersichts-Export fehlgeschlagen: Template fehlt', ['template' => $name]);
+                throw new \RuntimeException('Kein aktives Wikipedia-Template „' . $name . '“ gefunden.');
+            }
+            $tpl[$name] = $t['inhalt'];
+        }
+
+        $seitenname = $this->loadKonfigurationswert('wikipedia_seite');
+        $stadtteile = $this->loadStadtteileMitListe();
+        $steine     = $this->loadAlleSteineFreigegeben();
+
+        // Steine nach Stadtteil zählen; Steine ohne Stadtteil-Liste fallen heraus
+        $zaehler = [];
+        foreach ($stadtteile as $st) {
+            $zaehler[(int) $st['id']] = ['steine' => 0, 'ohne_stein' => 0];
+        }
+        $registerSteine = [];
+        $ohneListe      = 0;
+        foreach ($steine as $stein) {
+            $stId = $stein['stadtteil_id'] !== null ? (int) $stein['stadtteil_id'] : null;
+            if ($stId === null || !isset($zaehler[$stId])) {
+                $ohneListe++;
+                continue;
+            }
+            if (($stein['zustand'] ?? '') === 'kein_stein') {
+                $zaehler[$stId]['ohne_stein']++;
+            } else {
+                $zaehler[$stId]['steine']++;
+            }
+            $registerSteine[] = $stein;
+        }
+        if ($ohneListe > 0) {
+            Logger::get()->warning('Übersichts-Export: freigegebene Steine ohne Stadtteil-Liste nicht berücksichtigt', [
+                'anzahl' => $ohneListe,
+            ]);
+        }
+
+        // Stadtteiltabelle
+        $zeilen     = [];
+        $summeSteine = 0;
+        $summeOhne   = 0;
+        $listeVon    = [];
+        foreach ($stadtteile as $st) {
+            $z = $zaehler[(int) $st['id']];
+            $summeSteine += $z['steine'];
+            $summeOhne   += $z['ohne_stein'];
+            $listeVon[(int) $st['id']] = $st['wikipedia_stolpersteine'];
+            $zeilen[] = strtr($tpl['uebersicht_zeile'], [
+                '[[STADTTEIL.NAME]]'              => $st['name'],
+                '[[STADTTEIL.LISTE]]'             => $st['wikipedia_stolpersteine'],
+                '[[STADTTEIL.LINK]]'              => '[[' . $st['wikipedia_stolpersteine'] . '|' . $st['name'] . ']]',
+                '[[STADTTEIL.ANZAHL_STEINE]]'     => $this->zahlOderLeer($z['steine']),
+                '[[STADTTEIL.ANZAHL_OHNE_STEIN]]' => $this->zahlOderLeer($z['ohne_stein']),
+            ]);
+        }
+
+        // Register
+        [$navigation, $register, $registerLinks] = $this->renderRegister(
+            $registerSteine, $listeVon, $tpl['register_abschnitt'], $tpl['register_eintrag']
+        );
+
+        $wikitext = strtr($tpl['uebersicht'], [
+            '[[UEBERSICHT.STADTTEIL_ZEILEN]]'     => implode("\n", $zeilen),
+            '[[UEBERSICHT.ANZAHL_STEINE]]'        => (string) $summeSteine,
+            '[[UEBERSICHT.ANZAHL_OHNE_STEIN]]'    => $this->zahlOderLeer($summeOhne),
+            '[[UEBERSICHT.ANZAHL_PERSONEN]]'      => (string) count($registerSteine),
+            '[[UEBERSICHT.REGISTER_NAVIGATION]]'  => $navigation,
+            '[[UEBERSICHT.REGISTER]]'             => $register,
+            '[[UEBERSICHT.SEITE]]'                => $seitenname ?? '',
+            '[[UEBERSICHT.DATUM]]'                => $this->formatDatum(date('Y-m-d'), 'tag'),
+        ]);
+
+        Logger::get()->info('Wikipedia-Übersicht erzeugt', [
+            'stadtteile' => count($stadtteile),
+            'steine'     => $summeSteine,
+            'ohne_stein' => $summeOhne,
+            'register'   => count($registerSteine),
+        ]);
+
+        return [
+            'wikitext'       => $wikitext,
+            'wikipedia_name' => $seitenname,
+            'anzahl'         => count($registerSteine),
+            'register_links' => $registerLinks,
+        ];
+    }
+
+    /**
+     * Lokal erzeugte Übersichtsseite und Live-Wikitext zum Vergleich.
+     *
+     * @return array{lokal: string, live: string|null, seitenname: string, anzahl: int}
+     */
+    public function wikipediaUebersichtDiff(): array
+    {
+        $result = $this->wikipediaUebersicht();
+        $live   = $result['wikipedia_name']
+            ? $this->fetchWikipediaLive($result['wikipedia_name'])
+            : null;
+
+        if ($live === null) {
+            Logger::get()->warning('Übersichts-Diff: Live-Seite nicht abrufbar', [
+                'seite' => $result['wikipedia_name'],
+            ]);
+        }
+
+        return [
+            'lokal'        => $result['wikitext'],
+            'live'         => $live,
+            'seitenname'   => $result['wikipedia_name'] ?? '',
+            'anzahl'       => $result['anzahl'],
+            'linkpruefung' => $this->pruefeRegisterLinks($result['register_links']),
+        ];
+    }
+
+    /**
+     * Prüft, ob die Register-Links auf den Live-Stadtteillisten ein Sprungziel finden.
+     * Die Sprungziele werden aus dem Live-Wikitext berechnet, wie die Zeilenvorlage
+     * sie setzt: Koordinaten-Beschriftung (Beschriftung bzw. „NameTitel Vorname Name“)
+     * und Parameter Anker.
+     *
+     * @return array{gesamt: int, ok: int, fehlend: list<array>, seiten_fehlend: list<string>}
+     */
+    private function pruefeRegisterLinks(array $links): array
+    {
+        $listen = array_values(array_unique(array_column($links, 'liste')));
+        $texte  = $this->fetchWikipediaLiveMehrere($listen);
+
+        $anker = [];
+        foreach ($texte as $titel => $text) {
+            $anker[$titel] = $this->sprungzieleAusWikitext($text);
+        }
+
+        $fehlend = [];
+        $ok      = 0;
+        foreach ($links as $link) {
+            $ziele = $anker[$link['liste']] ?? null;
+            if ($ziele !== null && isset($ziele[$this->normalisiereAnker($link['anker'])])) {
+                $ok++;
+            } else {
+                $fehlend[] = $link;
+            }
+        }
+        $seitenFehlend = array_values(array_diff($listen, array_keys($texte)));
+
+        Logger::get()->info('Register-Links geprüft', [
+            'gesamt'         => count($links),
+            'ok'             => $ok,
+            'fehlend'        => count($fehlend),
+            'seiten_fehlend' => $seitenFehlend,
+        ]);
+
+        return [
+            'gesamt'         => count($links),
+            'ok'             => $ok,
+            'fehlend'        => $fehlend,
+            'seiten_fehlend' => $seitenFehlend,
+        ];
+    }
+
+    /**
+     * Sammelt die Sprungziele aller {{Stolpersteinliste Tabellenzeile}} eines Wikitexts.
+     *
+     * @return array<string, true>  normalisierter Anker → true
+     */
+    private function sprungzieleAusWikitext(string $text): array
+    {
+        $ziele = [];
+        $teile = preg_split('/\{\{\s*Stolpersteinliste[ _]Tabellenzeile\b/u', $text);
+        array_shift($teile);
+        foreach ($teile as $teil) {
+            // Parameter bis zum Ende der Einbindung lesen; verschachtelte Vorlagen/Links mitzählen
+            $tiefe = 0;
+            $ende  = strlen($teil);
+            for ($i = 0, $n = strlen($teil) - 1; $i < $n; $i++) {
+                $zwei = $teil[$i] . $teil[$i + 1];
+                if ($zwei === '{{' || $zwei === '[[') { $tiefe++; $i++; continue; }
+                if ($zwei === '}}' || $zwei === ']]') {
+                    if ($tiefe === 0 && $zwei === '}}') { $ende = $i; break; }
+                    $tiefe--; $i++; continue;
+                }
+            }
+            $inhalt = substr($teil, 0, $ende);
+            // Verschachtelte Inhalte ausblenden, damit deren „|“ nicht als Trenner zählen
+            $flach = preg_replace_callback('/\{\{.*?\}\}|\[\[.*?\]\]/su', fn($m) => str_repeat('x', strlen($m[0])), $inhalt);
+
+            $param = [];
+            $pos   = 0;
+            foreach (explode('|', $flach) as $stueck) {
+                $original = substr($inhalt, $pos, strlen($stueck));
+                $pos     += strlen($stueck) + 1;
+                if (preg_match('/^\s*([A-Za-zÄÖÜäöü]+)\s*=(.*)$/su', $original, $m)) {
+                    $param[$m[1]] = trim($m[2]);
+                }
+            }
+
+            $beschriftung = ($param['Beschriftung'] ?? '') !== ''
+                ? $param['Beschriftung']
+                : ($param['NameTitel'] ?? '') . ' ' . ($param['Vorname'] ?? '') . ' ' . ($param['Name'] ?? '');
+            $ziele[$this->normalisiereAnker($beschriftung)] = true;
+            if (($param['Anker'] ?? '') !== '') {
+                $ziele[$this->normalisiereAnker($param['Anker'])] = true;
+            }
+        }
+        return $ziele;
+    }
+
+    /** Anker vergleichbar machen: Unterstriche/Leerraum zu einem Leerzeichen, &nbsp; auflösen. */
+    private function normalisiereAnker(string $anker): string
+    {
+        $anker = html_entity_decode($anker, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        return trim(preg_replace('/[\s_\x{00A0}]+/u', ' ', $anker));
+    }
+
+    /**
+     * Holt den Live-Wikitext mehrerer Seiten in einer Abfrage (max. 50 Titel je Anfrage).
+     *
+     * @return array<string, string>  Titel → Wikitext (nur gefundene Seiten)
+     */
+    private function fetchWikipediaLiveMehrere(array $titel): array
+    {
+        $ergebnis = [];
+        foreach (array_chunk($titel, 50) as $teil) {
+            $url = 'https://de.wikipedia.org/w/api.php?' . http_build_query([
+                'action'        => 'query',
+                'prop'          => 'revisions',
+                'titles'        => implode('|', $teil),
+                'rvprop'        => 'content',
+                'rvslots'       => 'main',
+                'format'        => 'json',
+                'formatversion' => 2,
+                'maxage'        => 0,
+                'smaxage'       => 0,
+                'requestid'     => bin2hex(random_bytes(6)),
+            ]);
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_FOLLOWLOCATION => true,
+                CURLOPT_TIMEOUT        => 30,
+                CURLOPT_HTTPHEADER     => [
+                    'User-Agent: Stolpersteine-Verwaltung/1.0 (https://github.com/stolpersteine)',
+                    'Accept: application/json',
+                ],
+            ]);
+            $body = curl_exec($ch);
+            $http = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+
+            if ($body === false || $http !== 200) {
+                Logger::get()->warning('Live-Wikitext mehrerer Seiten nicht abrufbar', [
+                    'http'   => $http,
+                    'seiten' => count($teil),
+                ]);
+                continue;
+            }
+
+            $data = json_decode($body, true);
+            // Titel-Normalisierungen der API (z. B. Unterstriche) zurückübersetzen
+            $zurueck = [];
+            foreach ($data['query']['normalized'] ?? [] as $n) {
+                $zurueck[$n['to']] = $n['from'];
+            }
+            foreach ($data['query']['pages'] ?? [] as $page) {
+                if (isset($page['missing'])) {
+                    continue;
+                }
+                $inhalt = $page['revisions'][0]['slots']['main']['content'] ?? null;
+                if ($inhalt !== null) {
+                    $ergebnis[$zurueck[$page['title']] ?? $page['title']] = $inhalt;
+                }
+            }
+        }
+        Logger::get()->debug('Live-Wikitext mehrerer Seiten geladen', [
+            'angefragt' => count($titel),
+            'gefunden'  => count($ergebnis),
+        ]);
+        return $ergebnis;
+    }
+
+    /**
+     * Baut Buchstaben-Navigation und Register-Abschnitte.
+     * Sprungziel ist die Koordinaten-Beschriftung der Zeilenvorlage
+     * („NameTitel Vorname Name“), die Wikipedia als Anker setzt.
+     *
+     * @return array{0: string, 1: string, 2: list<array{name: string, stadtteil: string, liste: string, anker: string}>}
+     */
+    private function renderRegister(array $steine, array $listeVon, string $abschnittTpl, string $eintragTpl): array
+    {
+        $collator = new \Collator('de_DE');
+        usort($steine, fn($a, $b) =>
+            $collator->compare($a['nachname'] ?? '', $b['nachname'] ?? '')
+            ?: $collator->compare($this->vornameMitTitel($a), $this->vornameMitTitel($b))
+        );
+
+        $gruppen = [];
+        $links   = [];
+        foreach ($steine as $stein) {
+            $nachname = $stein['nachname'] ?? '';
+            $anker    = trim(preg_replace('/\s+/u', ' ',
+                ($stein['titel'] ?? '') . ' ' . ($stein['vorname'] ?? '') . ' ' . $nachname
+            ));
+            $anzeige  = trim($nachname . ', ' . $this->vornameMitTitel($stein), ', ');
+            $liste    = $listeVon[(int) $stein['stadtteil_id']];
+
+            $eintrag = strtr($eintragTpl, [
+                '[[REGISTER.LINK]]'       => '[[' . $liste . '#' . $anker . '|' . $anzeige . ']]',
+                '[[REGISTER.ANKER]]'      => $anker,
+                '[[REGISTER.NAME]]'       => $anzeige,
+                '[[PERSON.NACHNAME]]'     => $nachname,
+                '[[PERSON.VORNAME]]'      => $stein['vorname']     ?? '',
+                '[[PERSON.TITEL]]'        => $stein['titel']       ?? '',
+                '[[PERSON.GEBURTSNAME]]'  => $stein['geburtsname'] ?? '',
+                '[[STADTTEIL.NAME]]'      => $stein['stadtteil']   ?? '',
+                '[[STADTTEIL.LISTE]]'     => $liste,
+            ]);
+            $gruppen[$this->registerBuchstabe($nachname)][] = $eintrag;
+            $links[] = [
+                'name'      => $anzeige,
+                'stadtteil' => $stein['stadtteil'] ?? '',
+                'liste'     => $liste,
+                'anker'     => $anker,
+            ];
+        }
+
+        // A–Z zuerst, Sonstiges („#“) am Ende
+        uksort($gruppen, fn($a, $b) => ($a === '#') <=> ($b === '#') ?: strcmp($a, $b));
+
+        $navigation = implode(' · ', array_map(
+            fn($b) => '[[#' . $b . '|' . $b . ']]',
+            array_keys($gruppen)
+        ));
+        $abschnitte = [];
+        foreach ($gruppen as $buchstabe => $eintraege) {
+            $abschnitte[] = strtr($abschnittTpl, [
+                '[[REGISTER.BUCHSTABE]]' => $buchstabe,
+                '[[REGISTER.EINTRAEGE]]' => implode("\n", $eintraege),
+                '[[REGISTER.ANZAHL]]'    => (string) count($eintraege),
+            ]);
+        }
+
+        return [$navigation, implode("\n\n", $abschnitte), $links];
+    }
+
+    /**
+     * Anfangsbuchstabe für das Register: Umlaute/Akzente auf A–Z abgebildet, sonst „#“.
+     */
+    private function registerBuchstabe(string $nachname): string
+    {
+        $erstes = mb_substr(trim($nachname), 0, 1, 'UTF-8');
+        $ascii  = \Transliterator::create('Any-Latin; Latin-ASCII; Upper()')?->transliterate($erstes) ?? $erstes;
+        $b      = substr($ascii, 0, 1);
+        return preg_match('/^[A-Z]$/', $b) ? $b : '#';
+    }
+
+    /** Zahl als Text, 0 als leere Zelle. */
+    private function zahlOderLeer(int $n): string
+    {
+        return $n > 0 ? (string) $n : '';
+    }
+
+    /**
+     * Stadtteile mit eigener Wikipedia-Stolpersteinliste, alphabetisch.
+     */
+    private function loadStadtteileMitListe(): array
+    {
+        $stmt = $this->pdo->query(
+            "SELECT id, name, wikipedia_stolpersteine
+               FROM stadtteile
+              WHERE COALESCE(wikipedia_stolpersteine, '') <> ''"
+        );
+        $rows = $stmt->fetchAll();
+        $collator = new \Collator('de_DE');
+        usort($rows, fn($a, $b) => $collator->compare($a['name'], $b['name']));
+        return $rows;
     }
 
     // =========================================================================
@@ -688,6 +1087,58 @@ class ExportService
     }
 
     /**
+     * Ermittelt die Commons-Kategorie „Stolpersteine in <Stadt>-<Stadtteil>“
+     * und prüft per Commons-API, ob sie existiert.
+     * Gibt null zurück, wenn sie nicht existiert oder Commons nicht erreichbar ist.
+     */
+    private function ermittleCommonsKategorie(array $stadtteil): ?string
+    {
+        $stadt = $stadtteil['stadt'] ?? '';
+        if ($stadt === '') {
+            Logger::get()->debug('Commons-Kategorie: Stadtteil ohne Stadt', ['stadtteil_id' => $stadtteil['id']]);
+            return null;
+        }
+        $kategorie = 'Stolpersteine in ' . $stadt . '-' . $stadtteil['name'];
+
+        $url = 'https://commons.wikimedia.org/w/api.php?' . http_build_query([
+            'action' => 'query',
+            'titles' => 'Category:' . $kategorie,
+            'format' => 'json',
+        ]);
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_TIMEOUT        => 10,
+            CURLOPT_HTTPHEADER     => [
+                'User-Agent: Stolpersteine-Verwaltung/1.0 (https://github.com/stolpersteine)',
+                'Accept: application/json',
+            ],
+        ]);
+        $body = curl_exec($ch);
+        $http = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+
+        if ($body === false || $http !== 200) {
+            Logger::get()->warning('Commons-Kategorie konnte nicht geprüft werden', [
+                'kategorie' => $kategorie,
+                'http'      => $http,
+            ]);
+            return null;
+        }
+
+        $pages = json_decode($body, true)['query']['pages'] ?? [];
+        $page  = reset($pages);
+        $existiert = $page && !isset($page['missing']) && !isset($page['invalid']);
+
+        Logger::get()->debug('Commons-Kategorie geprüft', [
+            'kategorie' => $kategorie,
+            'existiert' => $existiert,
+        ]);
+
+        return $existiert ? $kategorie : null;
+    }
+
+    /**
      * Holt den aktuellen Wikitext einer Wikipedia-Seite via REST-API.
      * Gibt null zurück wenn die Seite nicht gefunden wird oder ein Fehler auftritt.
      */
@@ -742,7 +1193,11 @@ class ExportService
     private function loadStadtteil(int $id): ?array
     {
         $stmt = $this->pdo->prepare(
-            'SELECT id, name, wikidata_id, wikipedia_stadtteil, wikipedia_stolpersteine FROM stadtteile WHERE id = ?'
+            'SELECT st.id, st.name, st.wikidata_id, st.wikipedia_stadtteil, st.wikipedia_stolpersteine,
+                    sd.name AS stadt
+               FROM stadtteile st
+               LEFT JOIN staedte sd ON sd.id = st.stadt_id
+              WHERE st.id = ?'
         );
         $stmt->execute([$id]);
         $row = $stmt->fetch();
@@ -790,6 +1245,7 @@ class ExportService
                 str.name                        AS strasse,
                 str.wikipedia_name              AS strasse_wikipedia_name,
                 v.hausnummer_aktuell            AS hausnummer,
+                st.id                           AS stadtteil_id,
                 st.name                         AS stadtteil,
                 sta.name                        AS stadt,
                 plz.plz,
