@@ -3631,8 +3631,18 @@
                                                         <span style="color:var(--pico-ins-color);" x-text="'+' + diffPaare.filter(p => p.live === null).length + ' lokal neu'"></span>
                                                         &nbsp;
                                                         <span style="color:var(--pico-del-color);" x-text="'−' + diffPaare.filter(p => p.lokal === null).length + ' lokal entfernt'"></span>
+                                                        <template x-if="diffFormatIgnorieren && diffNurFormat > 0">
+                                                            <span style="color:var(--pico-muted-color);" x-text="'· ' + diffNurFormat + ' nur Formatierung (ausgeblendet)'"></span>
+                                                        </template>
                                                     </span>
-                                                    <div style="display:flex; gap:0.5rem;">
+                                                    <div style="display:flex; gap:0.5rem; align-items:center;">
+                                                        <label style="margin:0 0.5rem 0 0; font-size:0.8rem; display:flex; align-items:center; gap:0.3rem;"
+                                                               title="Leerzeichen (auch um = und |), Dateinamen mit _ oder %-Kodierung und Groß-/Kleinschreibung am Anfang von Vorlagennamen nicht als Änderung werten">
+                                                            <input type="checkbox" role="switch" style="margin:0;"
+                                                                   x-model="diffFormatIgnorieren"
+                                                                   @change="berechneDiffPaare()">
+                                                            Formatierung ignorieren
+                                                        </label>
                                                         <button type="button"
                                                                 :class="diffNurAenderungen ? '' : 'outline'"
                                                                 style="margin:0; padding:0.2rem 0.65rem; font-size:0.8rem;"
@@ -3650,7 +3660,7 @@
 
                                                 <div style="border:1px solid var(--pico-muted-border-color); border-radius:4px; overflow:hidden; max-height:600px; overflow-y:auto;">
                                                     <!-- Kein Unterschied -->
-                                                    <template x-if="diffPaare.filter(p => p.typ !== 'gleich').length === 0">
+                                                    <template x-if="diffPaare.filter(p => p.typ === 'geaendert').length === 0">
                                                         <p style="margin:0.75rem 1rem; color:var(--pico-muted-color);">Kein Unterschied – Texte sind identisch.</p>
                                                     </template>
                                                     <table style="width:100%; border-collapse:collapse; font-family:monospace; font-size:0.78rem; table-layout:fixed;">
@@ -3661,20 +3671,24 @@
                                                             </tr>
                                                         </thead>
                                                         <tbody>
-                                                            <template x-for="(paar, idx) in (diffNurAenderungen ? diffPaare.filter(p => p.typ !== 'gleich') : diffPaare)" :key="idx">
+                                                            <template x-for="(paar, idx) in (diffNurAenderungen ? diffPaare.filter(p => p.typ === 'geaendert') : diffPaare)" :key="idx">
                                                                 <tr>
                                                                     <td :style="paar.lokal === null
                                                                                     ? 'background:rgba(200,0,0,0.07);'
-                                                                                    : paar.typ !== 'gleich'
+                                                                                    : paar.typ === 'geaendert'
                                                                                         ? 'background:rgba(0,160,0,0.10);'
-                                                                                        : 'color:var(--pico-muted-color);'"
+                                                                                        : paar.typ === 'format'
+                                                                                            ? 'color:var(--pico-muted-color); background:rgba(120,120,120,0.06);'
+                                                                                            : 'color:var(--pico-muted-color);'"
                                                                         style="padding:1px 8px; white-space:pre-wrap; word-break:break-all; border-bottom:1px solid var(--pico-muted-border-color); border-right:1px solid var(--pico-muted-border-color); vertical-align:top;"
                                                                         x-html="paar.lokalHtml ?? ''"></td>
                                                                     <td :style="paar.live === null
                                                                                     ? 'background:rgba(0,160,0,0.07);'
-                                                                                    : paar.typ !== 'gleich'
+                                                                                    : paar.typ === 'geaendert'
                                                                                         ? 'background:rgba(200,0,0,0.08);'
-                                                                                        : 'color:var(--pico-muted-color);'"
+                                                                                        : paar.typ === 'format'
+                                                                                            ? 'color:var(--pico-muted-color); background:rgba(120,120,120,0.06);'
+                                                                                            : 'color:var(--pico-muted-color);'"
                                                                         style="padding:1px 8px; white-space:pre-wrap; word-break:break-all; border-bottom:1px solid var(--pico-muted-border-color); vertical-align:top;"
                                                                         x-html="paar.liveHtml ?? ''"></td>
                                                                 </tr>

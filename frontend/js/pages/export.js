@@ -36,6 +36,8 @@ document.addEventListener('alpine:init', () => {
         // ----- Diff-Ergebnis -------------------------------------------------
         diffPaare:          null,
         diffNurAenderungen: true,
+        diffFormatIgnorieren: true,   // Leerraum/Dateinamen-Schreibweise nicht als Änderung werten
+        diffNurFormat:      0,        // Zeilen, die sich nur in der Formatierung unterscheiden
 
         // ----- Linkprüfung Personenregister (nur Übersichtsseite) ------------
         linkpruefung:          null,
@@ -292,22 +294,35 @@ document.addEventListener('alpine:init', () => {
             const lokalLines = toLines(this.wikitext);
             if (!liveLines.length || !lokalLines.length) { this.diffPaare = null; return; }
 
-            const changes = Diff.diffArrays(liveLines, lokalLines);
+            const ignorieren = this.diffFormatIgnorieren;
+            const norm = l => this.diffNormalisieren(l);
+            const changes = Diff.diffArrays(liveLines, lokalLines,
+                ignorieren ? { comparator: (a, b) => a === b || norm(a) === norm(b) } : {});
             const paare = [];
+            let nurFormat = 0;
+            let iLive = 0, iLokal = 0;   // Positionen in den Originalzeilen
             let i = 0;
             while (i < changes.length) {
                 const block = changes[i];
                 if (!block.added && !block.removed) {
-                    for (const line of block.value) {
-                        paare.push({ lokal: line, live: line, lokalHtml: esc(line), liveHtml: esc(line), typ: 'gleich' });
+                    // Originalzeilen beider Seiten zeigen; können sich in der Formatierung unterscheiden
+                    for (let k = 0; k < block.count; k++) {
+                        const live  = liveLines[iLive++];
+                        const lokal = lokalLines[iLokal++];
+                        if (live === lokal) {
+                            paare.push({ lokal, live, lokalHtml: esc(lokal), liveHtml: esc(live), typ: 'gleich' });
+                        } else {
+                            nurFormat++;
+                            paare.push({ lokal, live, ...charHtml(live, lokal), typ: 'format' });
+                        }
                     }
                     i++;
                 } else {
                     const removedLines = [];
                     const addedLines   = [];
                     while (i < changes.length && (changes[i].added || changes[i].removed)) {
-                        if (changes[i].removed) removedLines.push(...changes[i].value);
-                        else                    addedLines.push(...changes[i].value);
+                        if (changes[i].removed) { removedLines.push(...changes[i].value); iLive  += changes[i].count; }
+                        else                    { addedLines.push(...changes[i].value);   iLokal += changes[i].count; }
                         i++;
                     }
                     const max = Math.max(removedLines.length, addedLines.length);
@@ -322,7 +337,27 @@ document.addEventListener('alpine:init', () => {
                     }
                 }
             }
-            this.diffPaare = paare;
+            this.diffPaare   = paare;
+            this.diffNurFormat = nurFormat;
+        },
+
+        // Zeile für „Formatierung ignorieren“ vereinheitlichen:
+        // Leerraum (auch um = und |, vor <br />), Dateinamen mit _ bzw. %-Kodierung,
+        // Großschreibung des ersten Buchstabens bei Vorlagennamen.
+        diffNormalisieren(zeile) {
+            let z = zeile.normalize('NFC');
+            // Datei-Parameter (Bild, BildHaus) und [[Datei:…]]: _ → Leerzeichen, %XX dekodieren
+            const datei = s => { try { s = decodeURIComponent(s); } catch { /* ungültige Kodierung: so lassen */ } return s.replace(/_/g, ' '); };
+            z = z.replace(/^(\s*\|?\s*Bild(?:Haus)?\s*=)(.*)$/, (m, k, v) => k + datei(v));
+            z = z.replace(/\[\[(Datei|File|Bild):([^|\]]+)/gi, (m, ns, name) => '[[' + ns + ':' + datei(name));
+            // Vorlagenname: erster Buchstabe groß ({{commonscat|…}} = {{Commonscat|…}})
+            z = z.replace(/\{\{\s*([a-zäöü])/g, (m, c) => '{{' + c.toUpperCase());
+            return z
+                .replace(/\s+/g, ' ')
+                .replace(/\s*=\s*/g, '=')
+                .replace(/\s*\|\s*/g, '|')
+                .replace(/\s*(<br\s*\/?>)\s*/gi, '<br />')
+                .trim();
         },
 
         // =====================================================================

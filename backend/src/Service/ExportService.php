@@ -497,6 +497,12 @@ class ExportService
         return preg_match('/^[A-Z]$/', $b) ? $b : '#';
     }
 
+    /** Bindestrich zwischen zwei Zahlen („3-7“, „28 - 32“) durch Halbgeviertstrich ersetzen („3–7“). */
+    private function bisStrich(string $text): string
+    {
+        return preg_replace('/(?<=\d)\s*-\s*(?=\d)/u', '–', $text);
+    }
+
     /** Zahl als Text, 0 als leere Zelle. */
     private function zahlOderLeer(int $n): string
     {
@@ -1306,6 +1312,12 @@ class ExportService
     private function renderZeile(string $vorlage, array $stein): string
     {
         $vars = $this->buildRenderVars($stein);
+
+        // Wikipedia-Typografie: Nummernbereiche im Ort mit Halbgeviertstrich („3–7“).
+        // Nur hier, nicht in buildRenderVars(): OSM erwartet addr:housenumber=3-7.
+        foreach (['[[ORT.ADRESSE]]', '[[ORT.ADRESSE_WIKIPEDIA]]', '[[ORT.HAUSNUMMER]]', '[[ORT.BESCHREIBUNG]]'] as $key) {
+            $vars[$key] = $this->bisStrich($vars[$key]);
+        }
 
         // [[PERSON.BIOGRAFIE_LANG]] nur im Wikipedia-Kontext (aufwändige Berechnung)
         $vars['[[PERSON.BIOGRAFIE_LANG]]'] = $this->formatBiografieLang(
