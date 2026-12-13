@@ -233,7 +233,16 @@ document.addEventListener('alpine:init', () => {
             this.modalOpen = true;
         },
 
-        openEdit(stein) {
+        async openEdit(stein) {
+            // Listendaten können veraltet sein (z. B. Raster in anderem Fenster geändert) → frisch laden
+            try {
+                const frisch = await api.get('/stolpersteine/' + stein.id);
+                stein = { ...stein, ...frisch };
+                const i = this.steine.findIndex(s => s.id === stein.id);
+                if (i >= 0) this.steine[i] = { ...this.steine[i], ...frisch };
+            } catch {
+                // Fallback: mit den Listendaten weiterarbeiten
+            }
             this.formError       = null;
             this.fotoFehler      = null;
             this.fotoVergleich   = null;

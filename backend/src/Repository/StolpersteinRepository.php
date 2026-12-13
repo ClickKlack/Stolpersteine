@@ -128,6 +128,8 @@ class StolpersteinRepository
                     v.beschreibung AS verlegeort_beschreibung,
                     st.name  AS stadtteil,
                     v.lat, v.lon,
+                    v.lat AS verlegeort_lat, v.lon AS verlegeort_lon,
+                    v.grid_n, v.grid_m,
                     v.status  AS verlegeort_status,
                     si.aktualisiert_am AS suchindex_aktualisiert_am
              FROM stolpersteine s
