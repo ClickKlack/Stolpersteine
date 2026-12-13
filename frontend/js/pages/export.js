@@ -67,6 +67,8 @@ document.addEventListener('alpine:init', () => {
                     { key: '[[SEITE.STOLPERSTEINE_WIKIPEDIA]]',  info: 'Wikipedia-Seite der Stolpersteinliste' },
                     { key: '[[SEITE.ZEILEN]]',              info: 'Alle generierten Tabellenzeilen' },
                     { key: '[[SEITE.ANZAHL_ZEILEN]]',       info: 'Anzahl der Stolpersteine' },
+                    { key: '[[SEITE.ANZAHL_STOLPERSTEINE]]', info: 'Anzahl mit passendem Wort: „einen Stolperstein“ bzw. „12 Stolpersteine“' },
+                    { key: '[[WENN_MEHRERE]]…[[/WENN_MEHRERE]]', info: 'Text dazwischen erscheint nur bei mehr als einem Stolperstein' },
                     { key: '[[SEITE.COMMONS_KATEGORIE]]',   info: 'Commons-Kategorie „Stolpersteine in Stadt-Stadtteil“; leer, wenn sie auf Commons nicht existiert' },
                     { key: '[[SEITE.WEBLINKS]]',            info: 'Abschnitt „== Weblinks ==“ mit {{Commonscat|…}} samt Leerzeile; leer, wenn die Commons-Kategorie nicht existiert' },
                 ]},
@@ -551,6 +553,12 @@ document.addEventListener('alpine:init', () => {
 
         platzhalterEinfuegen(tpl, placeholder) {
             const ta = document.getElementById('tpl-textarea-' + tpl.id);
+            // Block-Platzhalter „[[X]]…[[/X]]“ umschließen den markierten Text
+            if (placeholder.includes('…')) {
+                const [anfang, ende] = placeholder.split('…');
+                const markiert = ta ? ta.value.substring(ta.selectionStart, ta.selectionEnd) : '';
+                placeholder = anfang + markiert + ende;
+            }
             if (ta) {
                 ta.focus();
                 document.execCommand('insertText', false, placeholder);

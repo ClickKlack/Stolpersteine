@@ -86,12 +86,16 @@ class ExportService
             '[[SEITE.STOLPERSTEINE_WIKIPEDIA]]'     => $stadtteil['wikipedia_stolpersteine'] ?? '',
             '[[SEITE.ZEILEN]]'                      => $zeilenWikitext,
             '[[SEITE.ANZAHL_ZEILEN]]'               => (string) count($steine),
+            '[[SEITE.ANZAHL_STOLPERSTEINE]]'        => count($steine) === 1
+                ? 'einen Stolperstein'
+                : count($steine) . ' Stolpersteine',
             '[[SEITE.COMMONS_KATEGORIE]]'           => $commonsKategorie ?? '',
             '[[SEITE.WEBLINKS]]'                    => $commonsKategorie !== null
                 ? "== Weblinks ==\n{{Commonscat|" . $commonsKategorie . "}}\n\n"
                 : '',
         ];
-        $wikitext = strtr($seitenTemplate['inhalt'], $seitenVars);
+        $inhalt   = $this->wendeBedingungAn($seitenTemplate['inhalt'], 'WENN_MEHRERE', count($steine) > 1);
+        $wikitext = strtr($inhalt, $seitenVars);
 
         Logger::get()->info('Wikipedia-Export erzeugt', [
             'stadtteil_id' => $stadtteilId,
@@ -125,6 +129,17 @@ class ExportService
             'seitenname' => $result['wikipedia_name'] ?? '',
             'anzahl'     => $result['anzahl'],
         ];
+    }
+
+    /**
+     * Wertet einen Bedingungsblock [[NAME]]…[[/NAME]] im Template aus:
+     * Ist die Bedingung erfüllt, bleibt der Inhalt stehen (nur die Markierungen
+     * entfallen), sonst wird der ganze Block entfernt.
+     */
+    private function wendeBedingungAn(string $text, string $name, bool $bedingung): string
+    {
+        $muster = '/\[\[' . preg_quote($name, '/') . '\]\](.*?)\[\[\/' . preg_quote($name, '/') . '\]\]/s';
+        return preg_replace($muster, $bedingung ? '$1' : '', $text) ?? $text;
     }
 
     // =========================================================================
