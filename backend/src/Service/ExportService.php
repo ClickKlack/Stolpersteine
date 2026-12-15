@@ -17,6 +17,9 @@ class ExportService
     private ?array $strassen = null;
 
     // Deutsche Monatsnamen für Datumsformatierung
+    /** Ab so vielen Einträgen bekommt eine Wikipedia-Liste das Buchstaben-Inhaltsverzeichnis. */
+    private const VERZEICHNIS_AB_ZEILEN = 50;
+
     private const MONATE = [
         1  => 'Januar',   2  => 'Februar',  3  => 'März',
         4  => 'April',    5  => 'Mai',      6  => 'Juni',
@@ -64,10 +67,14 @@ class ExportService
         // Alle Stolpersteine des Stadtteils laden (sortiert nach Nachname, Vorname)
         $steine = $this->loadSteineForStadtteil($stadtteilId);
 
+        // Buchstaben-Inhaltsverzeichnis (wie in den Berliner Listen): Die erste Zeile je
+        // Anfangsbuchstabe bekommt Anker=A, B, …; fehlende Buchstaben als {{Anker|…}} davor.
+        [$zeilenAnker, $inhaltsverzeichnis] = $this->buchstabenVerzeichnis($steine);
+
         // Jede Zeile rendern
         $zeilen = [];
-        foreach ($steine as $stein) {
-            $zeilen[] = $this->renderZeile($zeilenTemplate['inhalt'], $stein);
+        foreach ($steine as $i => $stein) {
+            $zeilen[] = $this->renderZeile($zeilenTemplate['inhalt'], $stein, $zeilenAnker[$i] ?? '');
         }
         $zeilenWikitext = implode("\n", $zeilen);
 
@@ -88,6 +95,7 @@ class ExportService
             '[[SEITE.STOLPERSTEINE_WIKIPEDIA]]'     => $stadtteil['wikipedia_stolpersteine'] ?? '',
             '[[SEITE.ZEILEN]]'                      => $zeilenWikitext,
             '[[SEITE.ANZAHL_ZEILEN]]'               => (string) count($steine),
+            '[[SEITE.INHALTSVERZEICHNIS]]'          => $inhaltsverzeichnis,
             '[[SEITE.ANZAHL_STOLPERSTEINE]]'        => count($steine) === 1
                 ? 'einen Stolperstein'
                 : count($steine) . ' Stolpersteine',
@@ -103,6 +111,7 @@ class ExportService
             'stadtteil_id' => $stadtteilId,
             'stadtteil'    => $stadtteil['name'],
             'anzahl'       => count($steine),
+            'verzeichnis'  => $inhaltsverzeichnis !== '',
         ]);
 
         return [
@@ -138,6 +147,61 @@ class ExportService
      * Ist die Bedingung erfüllt, bleibt der Inhalt stehen (nur die Markierungen
      * entfallen), sonst wird der ganze Block entfernt.
      */
+    /**
+     * Buchstaben-Inhaltsverzeichnis für eine nach Familienname sortierte Liste.
+     *
+     * Liefert je Zeilenindex den Anker (nur die erste Zeile eines Anfangsbuchstabens: „A“, „B“, …)
+     * und den Wikitext für [[SEITE.INHALTSVERZEICHNIS]]: {{TOC}} (A–Z), davor {{Anker|…}} für
+     * Buchstaben ohne Eintrag, damit jeder Link ein Ziel hat (Q, X, Y blendet {{TOC}} selbst aus),
+     * gefolgt von einer Leerzeile.
+     * Unter VERZEICHNIS_AB_ZEILEN Einträgen bleibt beides leer – kurze Listen brauchen keins.
+     *
+     * @param list<array<string, mixed>> $steine
+     * @return array{0: array<int, string>, 1: string}
+     */
+    private function buchstabenVerzeichnis(array $steine): array
+    {
+        if (count($steine) < self::VERZEICHNIS_AB_ZEILEN) {
+            return [[], ''];
+        }
+
+        $anker = [];
+        foreach ($steine as $i => $stein) {
+            $b = $this->anfangsbuchstabe((string) ($stein['nachname'] ?? ''));
+            if ($b !== '' && !in_array($b, $anker, true)) {
+                $anker[$i] = $b;
+            }
+        }
+
+        $fehlend = array_values(array_diff(range('A', 'Z'), $anker));
+        $toc     = '{{TOC';
+        $anderen = [];
+        foreach ($fehlend as $b) {
+            if (in_array($b, ['Q', 'X', 'Y'], true)) {
+                $toc .= ' |-' . $b . '=1';      // Vorlage:TOC kann diese drei ausblenden
+            } else {
+                $anderen[] = $b;
+            }
+        }
+        $toc .= '}}';
+
+        // Mit Leerzeile dahinter, damit das Template ohne Verzeichnis keine Leerzeilen erzeugt
+        $wikitext = ($anderen !== [] ? '{{Anker|' . implode('|', $anderen) . "}}\n" : '') . $toc . "\n\n";
+        return [$anker, $wikitext];
+    }
+
+    /** Erster Buchstabe A–Z eines Familiennamens, Umlaute/Akzente aufgelöst (Ä → A); sonst ''. */
+    private function anfangsbuchstabe(string $name): string
+    {
+        $name = trim($name);
+        if ($name === '') {
+            return '';
+        }
+        $erster = mb_substr(\Normalizer::normalize($name, \Normalizer::FORM_D) ?: $name, 0, 1);
+        $erster = strtoupper($erster);
+        return preg_match('/^[A-Z]$/', $erster) ? $erster : '';
+    }
+
     private function wendeBedingungAn(string $text, string $name, bool $bedingung): string
     {
         $muster = '/\[\[' . preg_quote($name, '/') . '\]\](.*?)\[\[\/' . preg_quote($name, '/') . '\]\]/s';
@@ -1424,9 +1488,10 @@ class ExportService
         return $row ? $row['wert'] : null;
     }
 
-    private function renderZeile(string $vorlage, array $stein): string
+    private function renderZeile(string $vorlage, array $stein, string $anker = ''): string
     {
         $vars = $this->buildRenderVars($stein, wikitext: true);
+        $vars['[[STEIN.ANKER]]'] = $anker;
 
         // Wikipedia-Typografie: Nummernbereiche im Ort mit Halbgeviertstrich („3–7“).
         // Nur hier, nicht in buildRenderVars(): OSM erwartet addr:housenumber=3-7.
