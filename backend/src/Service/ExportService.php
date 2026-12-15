@@ -815,43 +815,160 @@ class ExportService
 
     /**
      * Generiert eine .osm XML-Datei (JOSM-kompatibel).
+     *
+     * Vorhandene Knoten (osm_id) werden vorher über die OSM-API geladen: JOSM braucht
+     * deren aktuelle Version. Unsere Tags und Koordinaten ersetzen die OSM-Werte vollständig
+     * (auch Tags, die das Template nicht kennt, fallen weg) – entschieden wird im Diff in JOSM.
+     * Ohne eigene Koordinaten bleibt die OSM-Position. action='modify' nur bei Änderung.
+     * Gelöschte oder nicht vorhandene Knoten werden als neue Knoten ausgegeben.
      */
     public function osmDatei(?int $stadtteilId): string
     {
         $exportData = $this->osmExport($stadtteilId);
         $steine = $exportData['steine'];
 
+        $osmIds = array_values(array_unique(array_filter(array_column($steine, 'osm_id'))));
+        $vorhanden = $osmIds ? $this->fetchOsmNodes($osmIds) : [];
+
         $xml  = "<?xml version='1.0' encoding='UTF-8'?>\n";
-        $xml .= "<osm version='0.6' generator='Stolpersteine-Verwaltungssystem'>\n";
+        $xml .= "<osm version='0.6' upload='true' generator='Stolpersteine-Verwaltungssystem'>\n";
 
         $negId = -1;
+        $zaehler = ['neu' => 0, 'geaendert' => 0, 'unveraendert' => 0, 'osm_fehlt' => 0, 'ohne_koordinaten' => 0];
         foreach ($steine as $stein) {
-            $lat = $stein['koordinaten']['lat'];
-            $lon = $stein['koordinaten']['lon'];
-            if ($lat === null || $lon === null) {
-                continue; // Kein Koordinaten → überspringen
+            $osmNode = $stein['osm_id'] !== null ? ($vorhanden[$stein['osm_id']] ?? null) : null;
+
+            if ($osmNode !== null) {
+                $tags = $stein['tags'];
+                $lat  = $stein['koordinaten']['lat'] ?? $osmNode['lat'];
+                $lon  = $stein['koordinaten']['lon'] ?? $osmNode['lon'];
+                ksort($tags);
+                $osmTags = $osmNode['tags'];
+                ksort($osmTags);
+                $geaendert = $tags !== $osmTags
+                    || sprintf('%.7f %.7f', $lat, $lon) !== sprintf('%.7f %.7f', $osmNode['lat'], $osmNode['lon']);
+                $kopf = sprintf(
+                    "  <node id='%d'%s version='%d' visible='true' lat='%.7f' lon='%.7f'>\n",
+                    $osmNode['id'], $geaendert ? " action='modify'" : '', $osmNode['version'], $lat, $lon
+                );
+                $zaehler[$geaendert ? 'geaendert' : 'unveraendert']++;
+            } else {
+                $lat = $stein['koordinaten']['lat'];
+                $lon = $stein['koordinaten']['lon'];
+                if ($lat === null || $lon === null) {
+                    $zaehler['ohne_koordinaten']++;
+                    continue; // Keine Koordinaten → überspringen
+                }
+                if ($stein['osm_id'] !== null) {
+                    $zaehler['osm_fehlt']++;
+                    Logger::get()->warning('OSM-Datei: Knoten in OSM nicht (mehr) vorhanden, wird neu angelegt', [
+                        'stein_id' => $stein['lokal_id'], 'osm_id' => $stein['osm_id'],
+                    ]);
+                }
+                $tags = $stein['tags'];
+                $kopf = sprintf(
+                    "  <node id='%d' action='modify' visible='true' lat='%.7f' lon='%.7f'>\n",
+                    $negId--, $lat, $lon
+                );
+                $zaehler['neu']++;
             }
 
-            $hasOsmId = $stein['osm_id'] !== null;
-            $id     = $hasOsmId ? $stein['osm_id'] : $negId--;
-            $action = $hasOsmId ? 'modify' : 'create';
-
-            $xml .= sprintf(
-                "  <node id='%d' action='%s' visible='true' lat='%.8f' lon='%.8f'>\n",
-                $id, $action, $lat, $lon
-            );
-            foreach ($stein['tags'] as $k => $v) {
+            $xml .= $kopf;
+            foreach ($tags as $k => $v) {
                 $xml .= sprintf(
                     "    <tag k='%s' v='%s'/>\n",
-                    htmlspecialchars($k, ENT_XML1 | ENT_QUOTES, 'UTF-8'),
-                    htmlspecialchars($v, ENT_XML1 | ENT_QUOTES, 'UTF-8')
+                    htmlspecialchars((string) $k, ENT_XML1 | ENT_QUOTES, 'UTF-8'),
+                    htmlspecialchars((string) $v, ENT_XML1 | ENT_QUOTES, 'UTF-8')
                 );
             }
             $xml .= "  </node>\n";
         }
         $xml .= "</osm>\n";
 
+        Logger::get()->info('OSM-Datei erzeugt', ['stadtteil_id' => $stadtteilId] + $zaehler);
+
         return $xml;
+    }
+
+    /**
+     * Lädt Knoten über die OSM-API (aktuelle Version, Position, Tags).
+     * Gelöschte Knoten fehlen im Ergebnis.
+     *
+     * @param list<int> $ids
+     * @return array<int, array{id: int, version: int, lat: float, lon: float, tags: array<string,string>}>
+     * @throws \RuntimeException bei Netzwerkfehler oder ungültiger Antwort
+     */
+    private function fetchOsmNodes(array $ids): array
+    {
+        $ergebnis = [];
+        foreach (array_chunk($ids, 200) as $teil) {
+            [$http, $body] = $this->osmApiGet('nodes.json?nodes=' . implode(',', $teil));
+            if ($http === 404) {
+                // Mindestens eine ID existiert nicht → einzeln abrufen
+                foreach ($teil as $id) {
+                    [$h, $b] = $this->osmApiGet('node/' . $id . '.json');
+                    if ($h === 404 || $h === 410) continue;
+                    if ($h !== 200) {
+                        throw new \RuntimeException("OSM-API antwortete mit HTTP $h (Knoten $id).");
+                    }
+                    $ergebnis += $this->parseOsmNodes($b);
+                }
+                continue;
+            }
+            if ($http !== 200) {
+                throw new \RuntimeException("OSM-API antwortete mit HTTP $http.");
+            }
+            $ergebnis += $this->parseOsmNodes($body);
+        }
+        Logger::get()->debug('OSM-API: Knoten geladen', ['angefragt' => count($ids), 'gefunden' => count($ergebnis)]);
+        return $ergebnis;
+    }
+
+    /** @return array{0: int, 1: string} HTTP-Status und Antwort */
+    private function osmApiGet(string $pfad): array
+    {
+        $ch = curl_init('https://api.openstreetmap.org/api/0.6/' . $pfad);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT        => 60,
+            CURLOPT_HTTPHEADER     => [
+                'User-Agent: Stolpersteine-Verwaltung/1.0 (https://github.com/stolpersteine)',
+                'Accept: application/json',
+            ],
+        ]);
+        $body  = curl_exec($ch);
+        $http  = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $errno = curl_errno($ch);
+        curl_close($ch);
+
+        if ($errno || $body === false) {
+            Logger::get()->error('OSM-API nicht erreichbar', ['pfad' => $pfad, 'errno' => $errno]);
+            throw new \RuntimeException('OSM-API nicht erreichbar (cURL-Fehler).');
+        }
+        return [(int) $http, (string) $body];
+    }
+
+    /** @return array<int, array{id: int, version: int, lat: float, lon: float, tags: array<string,string>}> */
+    private function parseOsmNodes(string $body): array
+    {
+        $data = json_decode($body, true);
+        if (!isset($data['elements']) || !is_array($data['elements'])) {
+            throw new \RuntimeException('OSM-API-Antwort enthält kein "elements"-Feld.');
+        }
+        $nodes = [];
+        foreach ($data['elements'] as $el) {
+            if (($el['type'] ?? '') !== 'node' || ($el['visible'] ?? true) === false || !isset($el['lat'])) {
+                continue; // gelöscht
+            }
+            $nodes[(int) $el['id']] = [
+                'id'      => (int) $el['id'],
+                'version' => (int) $el['version'],
+                'lat'     => (float) $el['lat'],
+                'lon'     => (float) $el['lon'],
+                'tags'    => $el['tags'] ?? [],
+            ];
+        }
+        return $nodes;
     }
 
     /**
@@ -904,8 +1021,8 @@ class ExportService
 
     /**
      * Matched lokale Steine gegen OSM-Nodes.
-     * Pass 1: OSM-ID-Match (alle Status)
-     * Pass 2: Koordinaten-Match (nur freigegeben, ≤ 15 m)
+     * Pass 1: OSM-ID-Match (alle Status); danach für freigegebene Steine
+     * Wikidata, Name+Ort und zuletzt der nächste Knoten (siehe unten)
      *
      * @param array $alleSteineVerarbeitet Vereinheitlichtes Array mit lokal_id, status, koordinaten, tags, …
      */
@@ -946,17 +1063,67 @@ class ExportService
             }
         }
 
-        // Pass 2: Koordinaten-Match für freigegeben-Steine ohne bisherigen Match
+        // Pass 2–4 nur für freigegebene Steine ohne bisherigen Match. Reihenfolge:
+        //   2. wikidata-Tag gleich (sicher)
+        //   3. name-Tag gleich und ≤ 15 m (sicher, wenn genau ein solcher Knoten)
+        //   4. nächster Knoten ≤ 15 m (unsicher, nur einzeln übernehmen)
+        $offen = function (array $stein) use (&$gematchteLokalIds): bool {
+            return $stein['status'] === 'freigegeben' && !isset($gematchteLokalIds[$stein['lokal_id']]);
+        };
+        $zuordnen = function (array $stein, array $node, string $typ) use (&$gematchte, &$gematchteOsmIds, &$gematchteLokalIds): void {
+            $gematchteOsmIds[$node['id']]         = true;
+            $gematchteLokalIds[$stein['lokal_id']] = true;
+            $gematchte[] = ['lokal' => $stein, 'osm' => $node, 'match_typ' => $typ];
+        };
+
+        // Pass 2: Wikidata – nur wenn genau ein freier OSM-Knoten das Item trägt
+        $osmByWikidata = [];
+        foreach ($osmNodes as $node) {
+            $qid = $node['tags']['wikidata'] ?? '';
+            if ($qid !== '' && !isset($gematchteOsmIds[$node['id']])) {
+                $osmByWikidata[$qid][] = $node;
+            }
+        }
         foreach ($alleSteineVerarbeitet as $stein) {
-            if ($stein['status'] !== 'freigegeben') continue;
-            if (isset($gematchteLokalIds[$stein['lokal_id']])) continue;
+            if (!$offen($stein)) continue;
+            $qid = $stein['tags']['wikidata'] ?? '';
+            $kandidaten = $qid !== '' ? ($osmByWikidata[$qid] ?? []) : [];
+            $kandidaten = array_values(array_filter($kandidaten, fn($n) => !isset($gematchteOsmIds[$n['id']])));
+            if (count($kandidaten) === 1) {
+                $zuordnen($stein, $kandidaten[0], 'wikidata');
+            }
+        }
+
+        // Pass 3: gleicher Name in der Nähe
+        foreach ($alleSteineVerarbeitet as $stein) {
+            if (!$offen($stein)) continue;
+            $name = $stein['tags']['name'] ?? '';
+            $lat  = $stein['koordinaten']['lat'];
+            $lon  = $stein['koordinaten']['lon'];
+            if ($name === '' || $lat === null || $lon === null) continue;
+
+            $kandidaten = [];
+            foreach ($osmNodes as $node) {
+                if (isset($gematchteOsmIds[$node['id']])) continue;
+                if (($node['tags']['name'] ?? '') !== $name) continue;
+                if ($this->haversine($lat, $lon, $node['lat'], $node['lon']) <= 15.0) {
+                    $kandidaten[] = $node;
+                }
+            }
+            if (count($kandidaten) === 1) {
+                $zuordnen($stein, $kandidaten[0], 'name');
+            }
+        }
+
+        // Pass 4: nächster freier Knoten im Umkreis (unsicher)
+        foreach ($alleSteineVerarbeitet as $stein) {
+            if (!$offen($stein)) continue;
             $lat = $stein['koordinaten']['lat'];
             $lon = $stein['koordinaten']['lon'];
             if ($lat === null || $lon === null) continue;
 
             $naechsterNode    = null;
             $naechsterAbstand = PHP_FLOAT_MAX;
-
             foreach ($osmNodes as $node) {
                 if (isset($gematchteOsmIds[$node['id']])) continue;
                 $abstand = $this->haversine($lat, $lon, $node['lat'], $node['lon']);
@@ -965,15 +1132,8 @@ class ExportService
                     $naechsterNode    = $node;
                 }
             }
-
             if ($naechsterNode !== null && $naechsterAbstand <= 15.0) {
-                $gematchteOsmIds[$naechsterNode['id']]   = true;
-                $gematchteLokalIds[$stein['lokal_id']]   = true;
-                $gematchte[] = [
-                    'lokal'     => $stein,
-                    'osm'       => $naechsterNode,
-                    'match_typ' => 'koordinaten',
-                ];
+                $zuordnen($stein, $naechsterNode, 'koordinaten');
             }
         }
 
@@ -1006,17 +1166,20 @@ class ExportService
         $inOsmNichtFreigErgebnis   = [];
         $matchedOsmId              = 0;
         $matchedKoord              = 0;
+        $matchedWikidata           = 0;
+        $matchedName               = 0;
 
         // Hilfsfunktion: Diff-Eintrag für ein Paar bauen
-        $buildPaarDiff = function(array $paar) use (&$matchedOsmId, &$matchedKoord): array {
+        $buildPaarDiff = function(array $paar) use (&$matchedOsmId, &$matchedKoord, &$matchedWikidata, &$matchedName): array {
             $lokalStein = $paar['lokal'];
             $osmNode    = $paar['osm'];
 
-            if ($paar['match_typ'] === 'osm_id') {
-                $matchedOsmId++;
-            } else {
-                $matchedKoord++;
-            }
+            match ($paar['match_typ']) {
+                'osm_id'   => $matchedOsmId++,
+                'wikidata' => $matchedWikidata++,
+                'name'     => $matchedName++,
+                default    => $matchedKoord++,
+            };
 
             $lokalLat = $lokalStein['koordinaten']['lat'];
             $lokalLon = $lokalStein['koordinaten']['lon'];
@@ -1088,6 +1251,11 @@ class ExportService
                 'adresse'          => $lokalStein['adresse'],
                 'status'           => $lokalStein['status'],
                 'match_typ'        => $paar['match_typ'],
+                // Zuordnung über Wikidata oder Name+Ort: sammelweise übernehmbar –
+                // aber nicht, wenn der Stein schon eine (in OSM nicht gefundene) OSM-ID hat
+                'sicher'           => in_array($paar['match_typ'], ['wikidata', 'name'], true)
+                                      && $lokalStein['osm_id'] === null,
+                'osm_id_lokal'     => $lokalStein['osm_id'],
                 'koordinaten'      => [
                     'lokal'     => ['lat' => $lokalLat, 'lon' => $lokalLon],
                     'osm'       => ['lat' => $osmLat,   'lon' => $osmLon],
@@ -1114,7 +1282,10 @@ class ExportService
                 'lokal_gesamt'               => count($matching['gematchte']) + count($matching['nurLokal']) + count($matching['inOsmNichtFreigegeben']),
                 'osm_gesamt'                 => count($osmNodes),
                 'gematched_osm_id'           => $matchedOsmId,
+                'gematched_wikidata'         => $matchedWikidata,
+                'gematched_name'             => $matchedName,
                 'gematched_koordinaten'      => $matchedKoord,
+                'uebernehmbar'               => count(array_filter($gematchteErgebnis, fn($g) => $g['sicher'])),
                 'nur_lokal'                  => count($matching['nurLokal']),
                 'nur_osm'                    => count($matching['nurOsm']),
                 'in_osm_nicht_freigegeben'   => count($matching['inOsmNichtFreigegeben']),

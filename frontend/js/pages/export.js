@@ -55,6 +55,7 @@ document.addEventListener('alpine:init', () => {
         osmScopes:           [],           // [{id: null, name: 'Gesamte Stadt'}, ...Stadtteile]
         osmGewaehlterScope:  null,         // null = Gesamte Stadt, sonst {id, name}
         osmLaden:            false,
+        osmIdsBusy:          false,
         osmFehler:           null,
         osmDiffDaten:        null,
         osmFilter:           'unterschiede', // 'alle' | 'unterschiede' | 'nur_lokal' | 'nur_osm' | 'nicht_freigegeben'
@@ -508,20 +509,54 @@ document.addEventListener('alpine:init', () => {
             return alle;
         },
 
-        async osmIdUebernehmen(lokalId, osmId) {
+        osmMatchLabel(typ) {
+            return { osm_id: 'ID', wikidata: 'Wikidata', name: 'Name + Ort', koordinaten: 'Koord. – unsicher' }[typ] || typ;
+        },
+
+        osmSichereZuordnungen() {
+            if (!this.osmDiffDaten) return [];
+            return this.osmDiffDaten.gematchte.filter(g => g.sicher && g.match_typ !== 'osm_id');
+        },
+
+        // Übernimmt OSM-IDs (nur das Feld osm_id) und markiert die Zeilen im Diff als ID-Match.
+        async osmIdsSpeichern(paare) {
+            if (paare.length === 0 || this.osmIdsBusy) return;
+            this.osmIdsBusy = true;
             try {
-                await api.put('/stolpersteine/' + lokalId, { osm_id: osmId });
-                // Diff aktualisieren: match_typ ändern, osm_id in lokal setzen
-                if (this.osmDiffDaten) {
-                    const g = this.osmDiffDaten.gematchte.find(x => x.lokal_id === lokalId);
-                    if (g) {
-                        g.match_typ = 'osm_id';
-                        g.osm_id    = osmId;
-                    }
+                const res = await api.post('/export/osm/ids', {
+                    zuordnungen: paare.map(p => ({ lokal_id: p.lokal_id, osm_id: p.osm_id })),
+                });
+                const ok = new Set((res.ergebnis || []).filter(r => r.ok).map(r => r.lokal_id));
+                for (const g of this.osmDiffDaten?.gematchte || []) {
+                    if (!ok.has(g.lokal_id)) continue;
+                    const z = this.osmDiffDaten.zusammenfassung;
+                    const feld = { wikidata: 'gematched_wikidata', name: 'gematched_name', koordinaten: 'gematched_koordinaten' }[g.match_typ];
+                    if (feld && z[feld] > 0) z[feld]--;
+                    if (g.sicher && z.uebernehmbar > 0) z.uebernehmbar--;
+                    z.gematched_osm_id++;
+                    g.match_typ    = 'osm_id';
+                    g.sicher       = false;
+                    g.osm_id_lokal = g.osm_id;
+                }
+                const fehler = (res.ergebnis || []).filter(r => !r.ok);
+                if (fehler.length) {
+                    alert('Nicht übernommen: ' + fehler.map(f => 'Stein ' + f.lokal_id + ' (' + f.fehler + ')').join(', '));
                 }
             } catch (e) {
-                alert('Fehler beim Übernehmen der OSM-ID: ' + (e.message || 'Unbekannter Fehler'));
+                alert('Fehler beim Übernehmen der OSM-IDs: ' + (e.message || 'Unbekannter Fehler'));
+            } finally {
+                this.osmIdsBusy = false;
             }
+        },
+
+        osmIdUebernehmen(lokalId, osmId) {
+            return this.osmIdsSpeichern([{ lokal_id: lokalId, osm_id: osmId }]);
+        },
+
+        osmAlleSicherenUebernehmen() {
+            const paare = this.osmSichereZuordnungen();
+            if (!confirm(paare.length + ' OSM-ID(s) übernehmen (Zuordnung über Wikidata bzw. Name + Ort)?')) return;
+            return this.osmIdsSpeichern(paare);
         },
 
         osmTagFarbe(diff) {

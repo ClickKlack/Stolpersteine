@@ -3985,7 +3985,13 @@
                                                 Gematcht (ID): <strong x-text="osmDiffDaten.zusammenfassung.gematched_osm_id"></strong>
                                             </span>
                                             <span style="background:var(--pico-background-color); border:1px solid var(--pico-muted-border-color); border-radius:4px; padding:0.2rem 0.5rem; font-size:0.8rem;">
-                                                Gematcht (Koord.): <strong x-text="osmDiffDaten.zusammenfassung.gematched_koordinaten"></strong>
+                                                Gematcht (Wikidata): <strong x-text="osmDiffDaten.zusammenfassung.gematched_wikidata"></strong>
+                                            </span>
+                                            <span style="background:var(--pico-background-color); border:1px solid var(--pico-muted-border-color); border-radius:4px; padding:0.2rem 0.5rem; font-size:0.8rem;">
+                                                Gematcht (Name + Ort): <strong x-text="osmDiffDaten.zusammenfassung.gematched_name"></strong>
+                                            </span>
+                                            <span style="background:var(--pico-background-color); border:1px solid var(--pico-muted-border-color); border-radius:4px; padding:0.2rem 0.5rem; font-size:0.8rem;">
+                                                Gematcht (Koord., unsicher): <strong x-text="osmDiffDaten.zusammenfassung.gematched_koordinaten"></strong>
                                             </span>
                                             <span style="background:rgba(220,38,38,0.1); border:1px solid rgba(220,38,38,0.3); border-radius:4px; padding:0.2rem 0.5rem; font-size:0.8rem;"
                                                   x-show="osmDiffDaten.zusammenfassung.nur_lokal > 0">
@@ -4006,6 +4012,18 @@
                                                   @click="osmFilter = 'unterschiede'">
                                                 Mit Tag-Unterschieden: <strong x-text="osmDiffDaten.zusammenfassung.mit_tag_unterschieden"></strong>
                                             </span>
+                                        </div>
+
+                                        <!-- OSM-IDs sammelweise übernehmen -->
+                                        <div x-show="osmSichereZuordnungen().length > 0" style="margin-bottom:1rem;">
+                                            <button type="button" style="margin:0; padding:0.3rem 0.8rem; font-size:0.85rem;"
+                                                    :disabled="!!osmIdsBusy"
+                                                    @click="osmAlleSicherenUebernehmen()">
+                                                Alle eindeutigen OSM-IDs übernehmen (<span x-text="osmSichereZuordnungen().length"></span>)
+                                            </button>
+                                            <small style="display:block; color:var(--pico-muted-color); margin-top:0.25rem;">
+                                                Zuordnung über Wikidata oder gleichen Namen am selben Ort. Treffer nur über Koordinaten bitte einzeln prüfen und übernehmen.
+                                            </small>
                                         </div>
 
                                         <!-- Filter-Leiste -->
@@ -4039,8 +4057,9 @@
                                                              style="display:flex; align-items:center; gap:0.75rem; padding:0.5rem 0.75rem; cursor:pointer; background:var(--pico-card-background-color);">
                                                             <span style="flex:2; font-weight:500;" x-text="g.person"></span>
                                                             <span style="flex:2; font-size:0.875rem; color:var(--pico-muted-color);" x-text="g.adresse"></span>
-                                                            <span style="flex:0 0 auto; font-size:0.75rem; background:var(--pico-secondary-background); border-radius:3px; padding:0 0.4rem;"
-                                                                  x-text="g.match_typ === 'osm_id' ? 'ID' : 'Koord.'"></span>
+                                                            <span style="flex:0 0 auto; font-size:0.75rem; border-radius:3px; padding:0 0.4rem;"
+                                                                  :style="g.match_typ === 'koordinaten' ? 'background:rgba(217,119,6,0.15); color:var(--pico-color-orange-500,#d97706);' : 'background:var(--pico-secondary-background);'"
+                                                                  x-text="osmMatchLabel(g.match_typ)"></span>
                                                             <span style="flex:0 0 auto; font-size:0.75rem;"
                                                                   :style="osmKoordFarbe(g.koordinaten.abstand_m)"
                                                                   x-show="g.koordinaten.abstand_m !== null"
@@ -4057,9 +4076,12 @@
                                                                   style="color:var(--pico-muted-color);"></span>
                                                         </div>
                                                         <div x-show="osmAufgeklappt[g.lokal_id]" style="padding:0.75rem;">
-                                                            <div x-show="g.match_typ === 'koordinaten'" style="margin-bottom:0.75rem;">
+                                                            <div x-show="g.match_typ !== 'osm_id'" style="margin-bottom:0.75rem;">
+                                                                <small x-show="g.osm_id_lokal" style="display:block; color:var(--pico-color-orange-500,#d97706); margin-bottom:0.25rem;"
+                                                                       x-text="'Gespeicherte OSM-ID ' + g.osm_id_lokal + ' wurde in OSM nicht gefunden.'"></small>
                                                                 <button type="button" class="outline"
                                                                         style="margin:0; padding:0.2rem 0.6rem; font-size:0.8rem;"
+                                                                        :disabled="!!osmIdsBusy"
                                                                         @click="osmIdUebernehmen(g.lokal_id, g.osm_id)">
                                                                     OSM-ID <strong x-text="g.osm_id"></strong> übernehmen
                                                                 </button>

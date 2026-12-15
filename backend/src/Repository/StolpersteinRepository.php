@@ -249,6 +249,13 @@ class StolpersteinRepository
             ->execute([$lat, $lon, $benutzer, $id]);
     }
 
+    /** Setzt nur die OSM-ID (Übernahme aus dem OSM-Abgleich). */
+    public function setOsmId(int $id, ?int $osmId, string $benutzer): void
+    {
+        $this->pdo->prepare('UPDATE stolpersteine SET osm_id = ?, geaendert_von = ? WHERE id = ?')
+            ->execute([$osmId, $benutzer, $id]);
+    }
+
     /** Setzt nur die Inschrift (Übernahme aus der Foto-Erfassung). */
     public function updateInschrift(int $id, ?string $inschrift, string $benutzer): void
     {

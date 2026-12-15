@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace Stolpersteine\Api;
 
 use Stolpersteine\Auth\Auth;
+use Stolpersteine\Config\Logger;
+use Stolpersteine\Repository\AuditRepository;
+use Stolpersteine\Repository\StolpersteinRepository;
 use Stolpersteine\Service\ExportService;
+use Stolpersteine\Service\SuchindexService;
 
 class ExportHandler extends BaseHandler
 {
@@ -154,5 +158,68 @@ class ExportHandler extends BaseHandler
         header('Content-Disposition: attachment; filename="stolpersteine-' . $dateiSuffix . '.osm"');
         echo $xml;
         exit;
+    }
+
+    /**
+     * POST /api/export/osm/ids
+     * Body: {"zuordnungen": [{"lokal_id": 12, "osm_id": 2118454901}, …]}
+     * Setzt nur die OSM-IDs (Übernahme aus dem OSM-Abgleich), andere Felder bleiben unberührt.
+     */
+    public function osmIdsUebernehmen(array $params): void
+    {
+        $user = Auth::requireAdmin();
+        $body = $this->jsonBody();
+        $zuordnungen = $body['zuordnungen'] ?? null;
+        if (!is_array($zuordnungen) || $zuordnungen === []) {
+            Response::error('zuordnungen (Liste aus lokal_id und osm_id) ist erforderlich.', 422);
+        }
+
+        $paare  = [];
+        $osmIds = [];
+        foreach ($zuordnungen as $z) {
+            $lokalId = $z['lokal_id'] ?? null;
+            $osmId   = $z['osm_id'] ?? null;
+            if (!is_int($lokalId) || !is_int($osmId) || $lokalId <= 0 || $osmId <= 0) {
+                Response::error('lokal_id und osm_id müssen positive Zahlen sein.', 422);
+            }
+            if (isset($paare[$lokalId]) || isset($osmIds[$osmId])) {
+                Response::error("Doppelte Zuordnung (Stein $lokalId / OSM $osmId).", 422);
+            }
+            $paare[$lokalId] = $osmId;
+            $osmIds[$osmId]  = true;
+        }
+
+        $repo      = new StolpersteinRepository();
+        $suchindex = new SuchindexService();
+        $benutzer  = $user['benutzername'];
+        $ergebnis  = [];
+
+        try {
+            foreach ($paare as $lokalId => $osmId) {
+                $alt = $repo->findById($lokalId);
+                if ($alt === null) {
+                    $ergebnis[] = ['lokal_id' => $lokalId, 'osm_id' => $osmId, 'ok' => false, 'fehler' => 'Stein nicht gefunden'];
+                    continue;
+                }
+                $repo->setOsmId($lokalId, $osmId, $benutzer);
+                $neu = $repo->findById($lokalId);
+                AuditRepository::log($benutzer, 'UPDATE', 'stolpersteine', $lokalId, $alt, $neu);
+                $suchindex->update($lokalId);
+                $ergebnis[] = ['lokal_id' => $lokalId, 'osm_id' => $osmId, 'ok' => true];
+            }
+        } catch (\Throwable $e) {
+            Logger::get()->error('OSM-IDs übernehmen fehlgeschlagen', ['fehler' => $e->getMessage(), 'von' => $benutzer]);
+            Response::error('OSM-IDs konnten nicht übernommen werden: ' . $e->getMessage(), 500);
+        }
+
+        $ok = count(array_filter($ergebnis, fn($r) => $r['ok']));
+        Logger::get()->info('OSM-IDs übernommen', [
+            'anzahl'  => $ok,
+            'fehler'  => count($ergebnis) - $ok,
+            'steine'  => array_keys($paare),
+            'von'     => $benutzer,
+        ]);
+
+        Response::success(['uebernommen' => $ok, 'ergebnis' => $ergebnis]);
     }
 }
