@@ -564,3 +564,12 @@ Ausstehend: –
 ### Phase 10: Feinschliff & Erweiterungen
 - Wikidata/OSM-Validierung (Phase 6)
 - Optimierungen und erweiterte Filter
+- **Wikilinks in Verlegeort-Beschreibungen** (`verlegeorte.beschreibung`): Der Wikipedia-Export übernimmt
+  die Beschreibung unverändert, Links wie `[[Knochenhauerufer]]` oder `[[Ziel|Text]]` landen also korrekt
+  im Wikitext. Die öffentliche Website zeigt sie aber roh an (`website/templates/seiten/ort.php`
+  Lagehinweis, `stein.php` Ortsangabe), betroffen ist z. B. schon Verlegeort 131 (Goldschmidt).
+  Umsetzung: Hilfsfunktion für die Website, die `[[Ziel|Text]]` → `Text` und `[[Ziel]]` → `Ziel`
+  wandelt (optional als Link auf de.wikipedia), vor dem Escapen; Suchindex ebenso bereinigen.
+  Danach Links aus den Wikipedia-Listen in die Beschreibungen übernehmen: Otto-von-Guericke-Denkmal
+  (VO 347), Knochenhauerufer (VO 297, 378), Peterstraße bei Weitlingstraße, Berlin-Link bei
+  Herbert Goldschmidt, Johann Schellheimer (Gerhart-Hauptmann-Straße).
