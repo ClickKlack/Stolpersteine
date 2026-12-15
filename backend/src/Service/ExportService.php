@@ -1330,6 +1330,19 @@ class ExportService
     /**
      * Rendert einen einzelnen OSM-Tag-Wert mit Platzhaltern.
      */
+    /** ISO-Datum nach Genauigkeit: „jahr“ → 1908, „monat“ → 1942-03, sonst 1942-03-15. */
+    private static function datumIso(?string $iso, ?string $genauigkeit): string
+    {
+        if ($iso === null || !preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $iso, $m) || $m[1] === '0000') {
+            return '';
+        }
+        return match ($genauigkeit) {
+            'jahr'  => $m[1],
+            'monat' => $m[1] . '-' . $m[2],
+            default => $m[1] . '-' . $m[2] . '-' . $m[3],
+        };
+    }
+
     /**
      * Link auf die Commons-Dateiseite, kodiert wie MediaWiki (wfUrlencode):
      * Leerzeichen → „_“, Sonderzeichen prozentkodiert, ( ) , : ; usw. bleiben stehen.
@@ -1386,6 +1399,14 @@ class ExportService
             '[[PERSON.GEBURTSNAME]]'      => $stein['geburtsname']          ?? '',
             '[[PERSON.GEBURTSDATUM]]'     => $this->formatDatum($stein['geburtsdatum'], $stein['geburtsdatum_genauigkeit']),
             '[[PERSON.STERBEDATUM]]'      => $this->formatDatum($stein['sterbedatum'],  $stein['sterbedatum_genauigkeit']),
+            // ISO nach Genauigkeit: 1908 / 1942-03 / 1942-03-15 (OSM person:date_of_*)
+            '[[PERSON.GEBURTSDATUM_ISO]]' => self::datumIso($stein['geburtsdatum'] ?? null, $stein['geburtsdatum_genauigkeit'] ?? null),
+            '[[PERSON.STERBEDATUM_ISO]]'  => self::datumIso($stein['sterbedatum'] ?? null,  $stein['sterbedatum_genauigkeit'] ?? null),
+            // „Nachname, Vorname“ (OSM sorting_name)
+            '[[PERSON.SORTIERNAME]]'      => implode(', ', array_filter(
+                [trim((string) ($stein['nachname'] ?? '')), trim((string) ($stein['vorname'] ?? ''))],
+                fn($t) => $t !== ''
+            )),
             '[[PERSON.WIKIPEDIA_NAME]]'   => $stein['person_wikipedia_name'] ?? '',
             '[[PERSON.WIKIDATA_ID]]'      => $stein['wikidata_id_person']   ?? '',
             '[[PERSON.BIOGRAFIE_KURZ]]'   => $stein['biografie_kurz']       ?? '',
@@ -1413,6 +1434,11 @@ class ExportService
             '[[ORT.STRASSE_WIKIPEDIA]]'    => $stein['strasse_wikipedia_name'] ?? '',
             '[[ORT.HAUSNUMMER]]'           => $stein['hausnummer']           ?? '',
             '[[ORT.STADTTEIL]]'            => $stein['stadtteil']            ?? '',
+            // „Straße Hausnummer, Stadt“ (OSM memorial:addr), ohne Ortsbeschreibung
+            '[[ORT.ADRESSE_KURZ]]'         => implode(', ', array_filter([
+                trim(($stein['strasse'] ?? '') . ' ' . ($stein['hausnummer'] ?? '')),
+                trim((string) ($stein['stadt'] ?? '')),
+            ], fn($t) => $t !== '')),
             '[[ORT.STADT]]'               => $stein['stadt']               ?? '',
             '[[ORT.PLZ]]'                  => $stein['plz']                  ?? '',
             '[[ORT.BEMERKUNG_HISTORISCH]]' => $stein['bemerkung_historisch'] ?? '',
@@ -1456,8 +1482,8 @@ class ExportService
             '[[STEIN.INSCHRIFT_BR]]'          => str_replace("\n", "<br />", mb_strtoupper($stein['inschrift'] ?? '', 'UTF-8')),
             // OSM-spezifisch: Inschrift wie in der DB, Zeilenumbrüche als " | "
             '[[STEIN.INSCHRIFT_ORIGINAL]]'    => str_replace("\n", ' | ', $stein['inschrift'] ?? ''),
-            // OSM-Standard: Zeilenumbruch als „|“ ohne Leerzeichen
-            '[[STEIN.INSCHRIFT_OSM]]'         => implode('|', array_filter(
+            // OSM: Inschrift fortlaufend, Zeilen durch Leerzeichen getrennt
+            '[[STEIN.INSCHRIFT_OSM]]'         => implode(' ', array_filter(
                 array_map('trim', preg_split('/\R/u', (string) ($stein['inschrift'] ?? ''))),
                 fn($z) => $z !== ''
             )),
