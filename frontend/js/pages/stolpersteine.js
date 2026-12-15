@@ -33,6 +33,7 @@ document.addEventListener('alpine:init', () => {
             verlegeort_id:          null,
             verlegedatum:           '',
             inschrift:              '',
+            hinweis:                '',
             status:                 'neu',
             zustand:                'verfuegbar',
             wikidata_id_stein:      '',
@@ -217,7 +218,7 @@ document.addEventListener('alpine:init', () => {
             this.editId                   = null;
             this.form             = {
                 person_id: null, verlegeort_id: null, verlegedatum: '',
-                inschrift: '', status: 'neu', zustand: 'verfuegbar',
+                inschrift: '', hinweis: '', status: 'neu', zustand: 'verfuegbar',
                 wikidata_id_stein: '', osm_id: '', foto_pfad: '',
                 wikimedia_commons: '', wikimedia_commons_eingabe: '',
                 foto_lizenz_autor: '', foto_lizenz_name: '', foto_lizenz_url: '',
@@ -255,6 +256,7 @@ document.addEventListener('alpine:init', () => {
                 verlegeort_id:             stein.verlegeort_id,
                 verlegedatum:              stein.verlegedatum          ?? '',
                 inschrift:                 stein.inschrift             ?? '',
+                hinweis:                   stein.hinweis               ?? '',
                 status:                    stein.status                ?? 'neu',
                 zustand:                   stein.zustand               ?? 'verfuegbar',
                 wikidata_id_stein:         stein.wikidata_id_stein     ?? '',
@@ -455,6 +457,7 @@ document.addEventListener('alpine:init', () => {
                     verlegeort_id:     this.form.verlegeort_id,
                     verlegedatum:      this.form.verlegedatum      || null,
                     inschrift:         this.form.inschrift          || null,
+                    hinweis:           this.form.hinweis            || null,
                     status:            this.form.status,
                     zustand:           this.form.zustand,
                     wikidata_id_stein: this.form.wikidata_id_stein  || null,

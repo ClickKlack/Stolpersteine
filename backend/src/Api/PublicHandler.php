@@ -7,6 +7,7 @@ namespace Stolpersteine\Api;
 use Stolpersteine\Config\Database;
 use Stolpersteine\Config\Logger;
 use Stolpersteine\Repository\OeffentlichRepository;
+use Stolpersteine\Service\Wikitext;
 
 /**
  * Öffentliche API – keine Authentifizierung erforderlich.
@@ -159,6 +160,13 @@ class PublicHandler extends BaseHandler
 
         if (!$row) {
             Response::error('Nicht gefunden.', 404);
+        }
+
+        // Wikitext (Wikilinks, <br />) ist nur für den Wikipedia-Export gedacht
+        foreach (['verlegeort_beschreibung', 'bemerkung_historisch'] as $feld) {
+            if ($row[$feld] !== null) {
+                $row[$feld] = Wikitext::klartext($row[$feld]);
+            }
         }
 
         Response::success($row);

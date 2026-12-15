@@ -27,7 +27,7 @@ $richtung = $lageplan->obenRichtung();
             <p class="unterzeile">Historische Adresse: <?= e(implode('; ', $adresse_alt)) ?></p>
         <?php endif; ?>
         <?php if (!empty($ort['beschreibung'])): ?>
-            <p class="lagehinweis"><?= icon('standort') ?> <?= e($ort['beschreibung']) ?></p>
+            <p class="lagehinweis"><?= icon('standort') ?> <?= Format::wikitext($ort['beschreibung']) ?></p>
         <?php endif; ?>
     </header>
 
@@ -126,7 +126,7 @@ $richtung = $lageplan->obenRichtung();
     <?php if (!empty($ort['bemerkung_historisch'])): ?>
         <section>
             <h2>Zum Ort</h2>
-            <p><?= e_nl($ort['bemerkung_historisch']) ?></p>
+            <p><?= nl2br(Format::wikitext($ort['bemerkung_historisch']), false) ?></p>
         </section>
     <?php endif; ?>
 

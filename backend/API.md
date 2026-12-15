@@ -704,6 +704,7 @@ Neuen Stolperstein anlegen. Erfordert Login.
   "verlegeort_id": 1,
   "verlegedatum": "2005-11-10",
   "inschrift": "HIER WOHNTE ...",
+  "hinweis": null,
   "status": "neu",
   "zustand": "verfuegbar",
   "pos_x": null,

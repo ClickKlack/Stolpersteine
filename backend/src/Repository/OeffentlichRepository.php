@@ -43,7 +43,7 @@ class OeffentlichRepository
     private function steinSelect(): string
     {
         $erlaubt = self::fotoErlaubt('f2');
-        return "SELECT s.id, s.person_id, s.verlegeort_id, s.verlegedatum, s.inschrift, s.zustand, s.pos_x, s.pos_y,
+        return "SELECT s.id, s.person_id, s.verlegeort_id, s.verlegedatum, s.inschrift, s.hinweis, s.zustand, s.pos_x, s.pos_y,
                        s.foto_pfad, s.wikimedia_commons, s.foto_eigenes, s.foto_lizenz_autor, s.foto_lizenz_name, s.foto_lizenz_url,
                        p.titel, p.vorname, p.nachname, p.geburtsname,
                        p.geburtsdatum, p.geburtsdatum_genauigkeit, p.sterbedatum, p.sterbedatum_genauigkeit,
@@ -390,7 +390,7 @@ class OeffentlichRepository
         return $this->pdo->query(
             "SELECT v.id, ROUND(v.lat, 6) AS lat, ROUND(v.lon, 6) AS lon,
                     str.name AS strasse, v.hausnummer_aktuell AS hausnummer, st.name AS stadtteil,
-                    COUNT(DISTINCT s.id) AS steine,
+                    COUNT(DISTINCT CASE WHEN s.zustand <> 'kein_stein' THEN s.id END) AS steine,
                     GROUP_CONCAT(DISTINCT CONCAT_WS(' ', p.vorname, p.nachname) ORDER BY p.nachname, p.vorname SEPARATOR '; ') AS namen
              FROM verlegeorte v
              " . self::ADRESSE_JOINS . "

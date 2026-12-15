@@ -1164,6 +1164,14 @@
                                                   @paste="inschriftEinfuegen($event)"></textarea>
                                     </div>
 
+                                    <!-- Öffentlicher Hinweis (v. a. für Gedenkeinträge ohne Stein) -->
+                                    <label style="margin-top:var(--pico-spacing);">
+                                        Hinweis (öffentlich)
+                                        <textarea x-model="form.hinweis" rows="2" :disabled="saving"
+                                                  placeholder="z. B. Kein Stein in Magdeburg, da hier nie gelebt."></textarea>
+                                        <small>Gilt nur für diese Person, Angaben zum Ort gehören in die Beschreibung des Verlegeorts. Erscheint auf der Website; im Wikipedia-Export ersetzt er bei „Kein Stein“ die Ortsangabe, sonst steht er dahinter. Wikilinks und &lt;br /&gt; erlaubt.</small>
+                                    </label>
+
                                     <!-- Wikidata + OSM -->
                                     <div class="grid">
                                         <label style="margin:0;">

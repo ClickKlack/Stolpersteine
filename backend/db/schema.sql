@@ -199,6 +199,7 @@ CREATE TABLE IF NOT EXISTS stolpersteine (
     verlegeort_id   INT             NOT NULL,
     verlegedatum    DATE,
     inschrift       TEXT,
+    hinweis         TEXT            COMMENT 'Öffentlicher Hinweis zur Person; Wikipedia-Ort: ersetzt bei kein_stein, sonst angehängt (Wikitext erlaubt)',
     pos_x           INT             COMMENT 'Spalte am Verlegeort, 1-basiert',
     pos_y           INT             COMMENT 'Zeile am Verlegeort, 1-basiert',
     lat_override    DECIMAL(10,8)   COMMENT 'Überschreibt lat des Verlegeorts',

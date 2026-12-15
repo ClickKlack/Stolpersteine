@@ -76,7 +76,7 @@ class SuchindexService
     private function loadStoneData(int $id): ?array
     {
         $stmt = $this->pdo->prepare(
-            'SELECT s.id, s.inschrift, s.verlegedatum,
+            'SELECT s.id, s.inschrift, s.hinweis, s.verlegedatum,
                     p.titel, p.vorname, p.nachname, p.geburtsname, p.geburtsdatum, p.sterbedatum, p.biografie_kurz,
                     str.name AS strasse_aktuell, v.hausnummer_aktuell,
                     st.name  AS stadtteil, pl.plz AS plz_aktuell,
@@ -117,8 +117,9 @@ class SuchindexService
             $stein['hausnummer_aktuell'],
             $stein['plz_aktuell'],
             $stein['stadtteil'],
-            $stein['ort_beschreibung'],
-            $stein['bemerkung_historisch'],
+            Wikitext::klartext($stein['ort_beschreibung']),
+            Wikitext::klartext($stein['bemerkung_historisch']),
+            Wikitext::klartext($stein['hinweis'] ?? null),
         ]);
         return implode(' ', $teile);
     }

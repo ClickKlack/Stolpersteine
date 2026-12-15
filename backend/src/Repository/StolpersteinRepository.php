@@ -150,13 +150,13 @@ class StolpersteinRepository
     {
         $stmt = $this->pdo->prepare(
             'INSERT INTO stolpersteine
-                (person_id, verlegeort_id, verlegedatum, inschrift,
+                (person_id, verlegeort_id, verlegedatum, inschrift, hinweis,
                  pos_x, pos_y, lat_override, lon_override,
                  foto_pfad, wikimedia_commons,
                  foto_lizenz_autor, foto_lizenz_name, foto_lizenz_url, foto_eigenes, foto_aufnahme_datum,
                  wikidata_id_stein, osm_id,
                  status, zustand, erstellt_von, geaendert_von)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
 
         $stmt->execute([
@@ -164,6 +164,7 @@ class StolpersteinRepository
             (int) $data['verlegeort_id'],
             $data['verlegedatum']        ?? null,
             self::inschriftNormalisieren($data['inschrift'] ?? null),
+            self::hinweisNormalisieren($data['hinweis'] ?? null),
             isset($data['pos_x'])        ? (int) $data['pos_x'] : null,
             isset($data['pos_y'])        ? (int) $data['pos_y'] : null,
             $data['lat_override']        ?? null,
@@ -194,6 +195,7 @@ class StolpersteinRepository
                 verlegeort_id     = ?,
                 verlegedatum      = ?,
                 inschrift         = ?,
+                hinweis           = ?,
                 pos_x             = ?,
                 pos_y             = ?,
                 lat_override      = ?,
@@ -214,6 +216,7 @@ class StolpersteinRepository
             (int) $data['verlegeort_id'],
             $data['verlegedatum']        ?? null,
             self::inschriftNormalisieren($data['inschrift'] ?? null),
+            self::hinweisNormalisieren($data['hinweis'] ?? null),
             isset($data['pos_x'])        ? (int) $data['pos_x'] : null,
             isset($data['pos_y'])        ? (int) $data['pos_y'] : null,
             $data['lat_override']        ?? null,
@@ -258,6 +261,13 @@ class StolpersteinRepository
      * mehrfache/geschützte Leerzeichen, Tabs, \r und Leerzeilen am Ende.
      * Zeilenumbrüche innerhalb der Inschrift bleiben erhalten; leer → null.
      */
+    /** Hinweis trimmen; leer → null */
+    public static function hinweisNormalisieren(?string $hinweis): ?string
+    {
+        $text = trim(str_replace("\r", '', (string) $hinweis));
+        return $text === '' ? null : $text;
+    }
+
     public static function inschriftNormalisieren(?string $inschrift): ?string
     {
         if ($inschrift === null) {

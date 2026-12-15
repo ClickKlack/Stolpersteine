@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Stolpersteine\Website;
 
+use Stolpersteine\Service\Wikitext;
+
 /**
  * Formatierung für die öffentliche Website: Namen, Daten nach Genauigkeit, Adressen, Slugs.
  */
@@ -146,6 +148,15 @@ final class Format
     {
         $w = [1 => 'einem', 2 => 'zwei', 3 => 'drei', 4 => 'vier', 5 => 'fünf', 6 => 'sechs', 7 => 'sieben', 8 => 'acht', 9 => 'neun', 10 => 'zehn', 11 => 'elf', 12 => 'zwölf'];
         return $w[$n] ?? (string) $n;
+    }
+
+    /**
+     * Wikitext aus Feldern, die auch in den Wikipedia-Export gehen (Verlegeort-Beschreibung,
+     * Hinweis), als sicheres HTML: Wikilinks als Links auf de.wikipedia, <br /> als Umbruch.
+     */
+    public static function wikitext(?string $text): string
+    {
+        return Wikitext::html($text);
     }
 
     /** Text kürzen an Wortgrenze */

@@ -232,6 +232,12 @@ Etwas falsch oder fehlt? Hinweis senden ›
 
 **Zustand:** `beschaedigt`, `unleserlich`, `stein_fehlend` erzeugen einen sachlichen Hinweis („Der Stein ist derzeit nicht vorhanden.“).
 `kein_stein` bedeutet: Person ist dokumentiert, ein Stein liegt (noch) nicht – die Seite heißt dann „Gedenkeintrag“ statt „Stolperstein“.
+Gedenkeinträge hängen an einem echten Verlegeort: an der Gedenktafel o. Ä. oder, wenn es in der Stadt keinen Ort gibt, am Ort eines
+Angehörigen (z. B. Margarethe Goldschmidt bei Herbert Goldschmidt). Der öffentliche `hinweis` („Kein Stein in Magdeburg …“) erscheint
+auf der Detailseite (Wikilinks werden zu Links) und ersetzt im Wikipedia-Export die Ortsangabe. Bei Einträgen mit Stein
+steht ein Hinweis im Wikipedia-Export hinter der Ortsangabe (z. B. „Ein Stolperstein … liegt auch in Berlin“).
+Wikitext in Beschreibungen und Hinweisen (`[[Lemma|Text]]`, `<br />`) wird auf der Website als Link bzw. Umbruch dargestellt. Gedenkeinträge zählen nie als Steine
+(Statistik, Karte, Wikipedia „verlegte Steine“) und gehen nicht in den OSM-Export.
 
 **Inschrift** wird immer als Text gezeigt, auch wenn ein Foto vorhanden ist: für Screenreader, für die Suche und weil Fotos oft schwer lesbar sind.
 

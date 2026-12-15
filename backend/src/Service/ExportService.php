@@ -13,6 +13,8 @@ class ExportService
 {
     private PDO $pdo;
     private TemplateRepository $templateRepo;
+    /** @var array{muster: string, lemma: array<string, string>}|null Straßennamen für strassenVerlinken() */
+    private ?array $strassen = null;
 
     // Deutsche Monatsnamen für Datumsformatierung
     private const MONATE = [
@@ -512,6 +514,70 @@ class ExportService
         return preg_match('/^[A-Z]$/', $b) ? $b : '#';
     }
 
+    /**
+     * Verlinkt im Wikitext einer Beschreibung die Straßen, die in der Straßentabelle ein
+     * Wikipedia-Lemma haben („östlich Peterstraße 1“ → „östlich [[Peterstraße (Magdeburg)|Peterstraße]] 1“).
+     * So muss niemand Straßenlinks in Beschreibungen von Hand pflegen.
+     *  - nur ganze Namen; längere Namen haben Vorrang („Große Klosterstraße“ vor „Klosterstraße“)
+     *  - vorhandene Links bleiben unangetastet und zählen als „schon verlinkt“
+     *  - jede Straße höchstens einmal je Text (Wikipedia: einmal verlinken)
+     *
+     * @param list<string> $schonVerlinkt Straßennamen, die davor in derselben Zeile schon verlinkt sind
+     */
+    private function strassenVerlinken(string $text, array $schonVerlinkt = []): string
+    {
+        if ($text === '') {
+            return $text;
+        }
+        if ($this->strassen === null) {
+            $zeilen = $this->pdo->query('SELECT name, wikipedia_name FROM strassen WHERE name <> \'\'')->fetchAll();
+            $namen  = array_unique(array_map(fn($z) => $z['name'], $zeilen));
+            usort($namen, fn($a, $b) => mb_strlen($b) <=> mb_strlen($a));
+            $lemma = [];
+            foreach ($zeilen as $z) {
+                if (trim((string) $z['wikipedia_name']) !== '') {
+                    $lemma[$z['name']] = trim($z['wikipedia_name']);
+                }
+            }
+            $this->strassen = [
+                'muster' => $namen === [] ? '' : '/(?<![\p{L}\p{N}-])(' . implode('|', array_map(fn($n) => preg_quote($n, '/'), $namen)) . ')(?![\p{L}\p{N}-])/u',
+                'lemma'  => $lemma,
+            ];
+        }
+        if ($this->strassen['muster'] === '' || $this->strassen['lemma'] === []) {
+            return $text;
+        }
+
+        $verlinkt = array_fill_keys($schonVerlinkt, true);
+        $teile    = preg_split('/(\[\[[^\[\]]+\]\])/u', $text, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$text];
+        // Vorhandene Links: verlinkte Straßen merken, damit sie nicht doppelt verlinkt werden
+        foreach ($teile as $teil) {
+            if (str_starts_with($teil, '[[') && preg_match('/^\[\[([^|\]]+)(?:\|([^\]]*))?\]\]$/u', $teil, $m)) {
+                $verlinkt[trim($m[2] ?? '') !== '' ? trim($m[2]) : trim($m[1])] = true;
+                foreach ($this->strassen['lemma'] as $name => $lemma) {
+                    if ($lemma === trim($m[1])) {
+                        $verlinkt[$name] = true;
+                    }
+                }
+            }
+        }
+        foreach ($teile as $i => $teil) {
+            if (str_starts_with($teil, '[[')) {
+                continue;
+            }
+            $teile[$i] = preg_replace_callback($this->strassen['muster'], function ($m) use (&$verlinkt) {
+                $name  = $m[1];
+                $lemma = $this->strassen['lemma'][$name] ?? null;
+                if ($lemma === null || isset($verlinkt[$name])) {
+                    return $name;
+                }
+                $verlinkt[$name] = true;
+                return $lemma === $name ? '[[' . $name . ']]' : '[[' . $lemma . '|' . $name . ']]';
+            }, $teil) ?? $teil;
+        }
+        return implode('', $teile);
+    }
+
     /** Bindestrich zwischen zwei Zahlen („3-7“, „28 - 32“) durch Halbgeviertstrich ersetzen („3–7“). */
     private function bisStrich(string $text): string
     {
@@ -558,9 +624,9 @@ class ExportService
             throw new \RuntimeException('Kein aktives OSM-Tags-Template gefunden (name="tags", zielsystem="osm").');
         }
 
-        $steine = $stadtteilId !== null
+        $steine = $this->ohneGedenkeintraege($stadtteilId !== null
             ? $this->loadSteineForStadtteil($stadtteilId)
-            : $this->loadAlleSteineFreigegeben();
+            : $this->loadAlleSteineFreigegeben());
 
         $stadtteilName = null;
         if ($stadtteilId !== null) {
@@ -638,9 +704,9 @@ class ExportService
         $osmNodes = $this->fetchOverpass($query);
 
         // ALLE Steine laden (alle Status) und Tags für jeden rendern
-        $rohdaten = $stadtteilId !== null
+        $rohdaten = $this->ohneGedenkeintraege($stadtteilId !== null
             ? $this->loadSteineAlleStatusFuerStadtteil($stadtteilId)
-            : $this->loadSteineAlleStatus();
+            : $this->loadSteineAlleStatus());
 
         $alleSteineVerarbeitet = [];
         foreach ($rohdaten as $stein) {
@@ -668,6 +734,20 @@ class ExportService
 
         $matching = $this->matchOsmNodes($alleSteineVerarbeitet, $osmNodes);
         return $this->buildOsmDiff($matching, $osmNodes);
+    }
+
+    /**
+     * Entfernt Gedenkeinträge (Zustand „kein_stein“): Ohne Stein gibt es nichts,
+     * was in OSM als memorial=stolperstein erfasst werden dürfte.
+     */
+    private function ohneGedenkeintraege(array $steine): array
+    {
+        $gefiltert = array_values(array_filter($steine, fn($s) => ($s['zustand'] ?? '') !== 'kein_stein'));
+        $anzahl    = count($steine) - count($gefiltert);
+        if ($anzahl > 0) {
+            Logger::get()->debug('OSM: Gedenkeinträge ohne Stein übersprungen', ['anzahl' => $anzahl]);
+        }
+        return $gefiltert;
     }
 
     /**
@@ -1008,12 +1088,24 @@ class ExportService
         return trim($result);
     }
 
+    /** Freitextfelder, in denen Wikitext (Wikilinks, <br />) stehen darf – nur Wikipedia bekommt ihn roh */
+    private const WIKITEXT_FELDER = ['verlegeort_beschreibung', 'bemerkung_historisch', 'hinweis'];
+
     /**
      * Baut das vollständige Variablen-Array für Platzhalter-Substitution.
-     * Wird von renderZeile() und renderOsmWert() genutzt.
+     * Wird von renderZeile() (Wikipedia, $wikitext = true) und renderOsmWert() genutzt.
+     * Ohne $wikitext werden Wikilinks und <br /> in Freitextfeldern zu reinem Text.
      */
-    private function buildRenderVars(array $stein): array
+    private function buildRenderVars(array $stein, bool $wikitext = false): array
     {
+        if (!$wikitext) {
+            foreach (self::WIKITEXT_FELDER as $feld) {
+                if (isset($stein[$feld]) && $stein[$feld] !== '') {
+                    $stein[$feld] = Wikitext::klartext($stein[$feld]);
+                }
+            }
+        }
+
         return [
             '[[PERSON.TITEL]]'            => $stein['titel']                ?? '',
             '[[PERSON.VORNAME]]'          => $stein['vorname']              ?? '',
@@ -1051,7 +1143,9 @@ class ExportService
             '[[ORT.STADT]]'               => $stein['stadt']               ?? '',
             '[[ORT.PLZ]]'                  => $stein['plz']                  ?? '',
             '[[ORT.BEMERKUNG_HISTORISCH]]' => $stein['bemerkung_historisch'] ?? '',
-            '[[ORT.BESCHREIBUNG]]'         => $stein['verlegeort_beschreibung'] ?? '',
+            '[[ORT.BESCHREIBUNG]]'         => $wikitext
+                ? $this->strassenVerlinken($stein['verlegeort_beschreibung'] ?? '')
+                : ($stein['verlegeort_beschreibung'] ?? ''),
             // Foto des Verlegeorts (Hauptbild bzw. erstes Foto mit Commons-Datei)
             '[[ORT.FOTO]]'                 => $stein['ort_foto']            ?? '',
             '[[ORT.FOTO_AUTOR]]'           => $stein['ort_foto_autor']      ?? '',
@@ -1062,11 +1156,16 @@ class ExportService
                 . (($stein['hausnummer'] ?? '') !== '' ? ' ' . $stein['hausnummer'] : '')
                 . (($stein['verlegeort_beschreibung'] ?? '') !== '' ? ', ' . $stein['verlegeort_beschreibung'] : '')
             ),
-            '[[ORT.ADRESSE_WIKIPEDIA]]'    => (function() use ($stein): string {
+            '[[ORT.ADRESSE_WIKIPEDIA]]'    => (function() use ($stein, $wikitext): string {
                 $strasse   = $stein['strasse'] ?? '';
                 $wpName    = $stein['strasse_wikipedia_name'] ?? '';
                 $hausnr    = ($stein['hausnummer'] ?? '') !== '' ? ' ' . $stein['hausnummer'] : '';
-                $beschr    = ($stein['verlegeort_beschreibung'] ?? '') !== '' ? ', ' . $stein['verlegeort_beschreibung'] : '';
+                $beschr    = $stein['verlegeort_beschreibung'] ?? '';
+                if ($wikitext && $beschr !== '') {
+                    // Hauptstraße ist schon verlinkt (falls Lemma) – in der Beschreibung nicht noch einmal
+                    $beschr = $this->strassenVerlinken($beschr, $wpName !== '' ? [$strasse] : []);
+                }
+                $beschr    = $beschr !== '' ? ', ' . $beschr : '';
                 if ($wpName === '') {
                     $strasseLink = $strasse;
                 } elseif ($wpName === $strasse) {
@@ -1077,6 +1176,7 @@ class ExportService
                 return trim($strasseLink . $hausnr . $beschr);
             })(),
 
+            '[[STEIN.HINWEIS]]'               => $stein['hinweis']              ?? '',
             '[[STEIN.VERLEGEDATUM]]'          => $this->formatDatumKurz($stein['verlegedatum']),
             '[[STEIN.VERLEGEDATUM_ISO]]'      => $stein['verlegedatum'] ?? '',
             '[[STEIN.INSCHRIFT]]'             => mb_strtoupper($stein['inschrift']  ?? '', 'UTF-8'),
@@ -1274,6 +1374,7 @@ class ExportService
                 v.beschreibung          AS verlegeort_beschreibung,
                 s.verlegedatum,
                 s.inschrift,
+                s.hinweis,
                 COALESCE(s.lat_override, v.lat) AS lat,
                 COALESCE(s.lon_override, v.lon) AS lon,
                 s.wikimedia_commons,
@@ -1326,12 +1427,24 @@ class ExportService
 
     private function renderZeile(string $vorlage, array $stein): string
     {
-        $vars = $this->buildRenderVars($stein);
+        $vars = $this->buildRenderVars($stein, wikitext: true);
 
         // Wikipedia-Typografie: Nummernbereiche im Ort mit Halbgeviertstrich („3–7“).
         // Nur hier, nicht in buildRenderVars(): OSM erwartet addr:housenumber=3-7.
         foreach (['[[ORT.ADRESSE]]', '[[ORT.ADRESSE_WIKIPEDIA]]', '[[ORT.HAUSNUMMER]]', '[[ORT.BESCHREIBUNG]]'] as $key) {
             $vars[$key] = $this->bisStrich($vars[$key]);
+        }
+
+        // Hinweis zum Eintrag (Wikitext): Beim Gedenkeintrag ohne Stein, der am Ort eines
+        // Angehörigen geführt wird, ersetzt er die Ortsangabe („Kein Stein in Magdeburg …“),
+        // sonst steht er nach einer Leerzeile dahinter (z. B. „Ein Stolperstein … liegt auch in Berlin“).
+        $hinweis = trim((string) ($stein['hinweis'] ?? ''));
+        if ($hinweis !== '') {
+            foreach (['[[ORT.ADRESSE]]', '[[ORT.ADRESSE_WIKIPEDIA]]'] as $key) {
+                $vars[$key] = ($stein['zustand'] ?? '') === 'kein_stein'
+                    ? $hinweis
+                    : $vars[$key] . ' <br /><br />' . $hinweis;
+            }
         }
 
         // [[PERSON.BIOGRAFIE_LANG]] nur im Wikipedia-Kontext (aufwändige Berechnung)

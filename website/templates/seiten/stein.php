@@ -65,6 +65,7 @@ $dokumentLink = function (array $d, string $ueberschrift) {
             <?php endif; ?>
 
             <?php if ($zustandText): ?><p class="zustand-hinweis"><?= icon('info') ?> <?= e($zustandText) ?></p><?php endif; ?>
+            <?php if (trim((string) ($stein['hinweis'] ?? '')) !== ''): ?><p class="zustand-hinweis"><?= Format::wikitext($stein['hinweis']) ?></p><?php endif; ?>
 
             <?php if (!empty($stein['inschrift'])): ?>
                 <figure class="inschrift">
@@ -84,7 +85,7 @@ $dokumentLink = function (array $d, string $ueberschrift) {
             <?php if ($gest): ?><dt>Gestorben</dt><dd><?= e($gest) ?></dd><?php endif; ?>
             <dt>Verlegeort</dt>
             <dd><a href="<?= e(Links::ort($ort)) ?>"><?= e($adresse) ?></a><?= !empty($stein['stadtteil']) ? ', ' . e($stein['stadtteil']) : '' ?>
-                <?php if (!empty($stein['ort_beschreibung'])): ?><br><span class="gedaempft"><?= e($stein['ort_beschreibung']) ?></span><?php endif; ?></dd>
+                <?php if (!empty($stein['ort_beschreibung'])): ?><br><span class="gedaempft"><?= Format::wikitext($stein['ort_beschreibung']) ?></span><?php endif; ?></dd>
             <?php if ($lage): ?><dt>Lage am Ort</dt><dd><?= e($lage) ?> (<a href="<?= e(Links::ort($ort)) ?>#lageplan-titel">Lageplan</a>)</dd><?php endif; ?>
             <?php if (!empty($stein['verlegedatum']) && $stein['zustand'] !== 'kein_stein'): ?><dt>Verlegt am</dt><dd><?= e(Format::datum($stein['verlegedatum'])) ?></dd><?php endif; ?>
         </dl>
