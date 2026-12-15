@@ -581,7 +581,7 @@ document.addEventListener('alpine:init', () => {
             ],
             tags: [
                 { gruppe: 'Person', items: [
-                    { key: '[[PERSON.NAME_OSM]]',    info: 'Titel Vorname Nachname (geb. Geburtsname) – OSM-Format' },
+                    { key: '[[PERSON.NAME_OSM]]',    info: 'Titel Vorname Nachname, ohne Geburtsname – OSM-Format (für name)' },
                     { key: '[[PERSON.NAME_VOLL]]',   info: 'Nachname, Titel Vorname geb. Geburtsname – Wikipedia-Format' },
                     { key: '[[PERSON.TITEL]]',       info: 'Akademischer Titel, z. B. Dr.' },
                     { key: '[[PERSON.VORNAME]]',     info: 'Vorname' },
@@ -589,19 +589,21 @@ document.addEventListener('alpine:init', () => {
                     { key: '[[PERSON.WIKIDATA_ID]]', info: 'Wikidata-ID der Person (für subject:wikidata)' },
                 ]},
                 { gruppe: 'Ort', items: [
-                    { key: '[[ORT.STRASSE]]',    info: 'Straßenname (für addr:street)' },
-                    { key: '[[ORT.HAUSNUMMER]]', info: 'Hausnummer (für addr:housenumber)' },
-                    { key: '[[ORT.PLZ]]',        info: 'Postleitzahl (für addr:postcode)' },
+                    { key: '[[ORT.STRASSE]]',    info: 'Straßenname (für object:street)' },
+                    { key: '[[ORT.HAUSNUMMER]]', info: 'Hausnummer (für object:housenumber)' },
+                    { key: '[[ORT.PLZ]]',        info: 'Postleitzahl (für object:postcode)' },
                     { key: '[[ORT.STADTTEIL]]',  info: 'Stadtteil' },
-                    { key: '[[ORT.STADT]]',      info: 'Stadtname (für addr:city)' },
+                    { key: '[[ORT.STADT]]',      info: 'Stadtname (für object:city)' },
                 ]},
                 { gruppe: 'Stein', items: [
-                    { key: '[[STEIN.INSCHRIFT_ORIGINAL]]', info: 'Inschrift wie in der DB, Zeilenumbrüche als " | " (für inscription)' },
+                    { key: '[[STEIN.INSCHRIFT_OSM]]',      info: 'Inschrift, Zeilenumbrüche als „|“ ohne Leerzeichen (OSM-Standard, für inscription)' },
+                    { key: '[[STEIN.INSCHRIFT_ORIGINAL]]', info: 'Inschrift wie in der DB, Zeilenumbrüche als " | "' },
                     { key: '[[STEIN.INSCHRIFT]]',          info: 'Inschrift in Großbuchstaben' },
                     { key: '[[STEIN.VERLEGEDATUM_ISO]]',   info: 'Verlegedatum ISO YYYY-MM-DD (für start_date)' },
                     { key: '[[STEIN.WIKIDATA_ID]]',        info: 'Wikidata-ID des Steins (für wikidata)' },
                     { key: '[[STEIN.OSM_ID]]',             info: 'OSM-ID' },
-                    { key: '[[STEIN.WIKIMEDIA_COMMONS]]',  info: 'Wikimedia-Commons-Dateiname (für wikimedia_commons)' },
+                    { key: '[[STEIN.WIKIMEDIA_COMMONS_URL]]', info: 'Link auf die Commons-Dateiseite (für image)' },
+                    { key: '[[STEIN.WIKIMEDIA_COMMONS]]',  info: 'Wikimedia-Commons-Dateiname ohne „File:“ (für wikimedia_commons: "File:[[STEIN.WIKIMEDIA_COMMONS]]"; Tag entfällt, wenn alle Platzhalter leer sind)' },
                 ]},
                 { gruppe: 'Dokument', items: [
                     { key: '[[DOK.URL]]', info: 'URL des Biografie-Dokuments der Person (für website); leer = Tag wird weggelassen' },

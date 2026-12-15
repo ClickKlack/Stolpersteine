@@ -1330,12 +1330,36 @@ class ExportService
     /**
      * Rendert einen einzelnen OSM-Tag-Wert mit Platzhaltern.
      */
+    /**
+     * Link auf die Commons-Dateiseite, kodiert wie MediaWiki (wfUrlencode):
+     * Leerzeichen → „_“, Sonderzeichen prozentkodiert, ( ) , : ; usw. bleiben stehen.
+     */
+    private static function commonsDateiUrl(string $datei): string
+    {
+        $datei = trim(preg_replace('/^(File|Datei):/i', '', trim($datei)));
+        if ($datei === '') {
+            return '';
+        }
+        $kodiert = str_ireplace(
+            ['%3B', '%40', '%24', '%21', '%2A', '%28', '%29', '%2C', '%2F', '%7E', '%3A'],
+            [';', '@', '$', '!', '*', '(', ')', ',', '/', '~', ':'],
+            rawurlencode(str_replace(' ', '_', $datei))
+        );
+        return 'https://commons.wikimedia.org/wiki/File:' . $kodiert;
+    }
+
     private function renderOsmWert(string $vorlage, array $stein): string
     {
         $vars = $this->buildRenderVars($stein);
-        $result = strtr($vorlage, $vars);
-        // Wenn keine Platzhalter enthalten waren (Literal-Wert), direkt zurückgeben
-        return trim($result);
+        // Enthält der Wert Platzhalter und sind alle leer, entfällt das Tag –
+        // sonst bliebe ein fester Vorsatz wie „File:“ allein stehen.
+        if (preg_match_all('/\[\[[A-Z0-9_.]+\]\]/', $vorlage, $m)) {
+            $gefuellt = array_filter($m[0], fn($p) => trim((string) ($vars[$p] ?? '')) !== '');
+            if ($gefuellt === []) {
+                return '';
+            }
+        }
+        return trim(strtr($vorlage, $vars));
     }
 
     /** Freitextfelder, in denen Wikitext (Wikilinks, <br />) stehen darf – nur Wikipedia bekommt ihn roh */
@@ -1379,10 +1403,10 @@ class ExportService
                 if ($wpName === $nameVoll) return '[[' . $nameVoll . ']]';
                 return '[[' . $wpName . '|' . $nameVoll . ']]';
             })(),
-            // OSM-spezifisch: Vorname Nachname (geb. Geburtsname)
+            // OSM-spezifisch: Titel Vorname Nachname – ohne Geburtsname, der steht in der Inschrift
+            // (https://wiki.openstreetmap.org/wiki/DE:Stolpersteine: name = Name der Person)
             '[[PERSON.NAME_OSM]]'         => trim(
                 $this->vornameMitTitel($stein) . ' ' . ($stein['nachname'] ?? '')
-                . (($stein['geburtsname'] ?? '') !== '' ? ' (geb. ' . $stein['geburtsname'] . ')' : '')
             ),
 
             '[[ORT.STRASSE]]'              => $stein['strasse']              ?? '',
@@ -1432,9 +1456,15 @@ class ExportService
             '[[STEIN.INSCHRIFT_BR]]'          => str_replace("\n", "<br />", mb_strtoupper($stein['inschrift'] ?? '', 'UTF-8')),
             // OSM-spezifisch: Inschrift wie in der DB, Zeilenumbrüche als " | "
             '[[STEIN.INSCHRIFT_ORIGINAL]]'    => str_replace("\n", ' | ', $stein['inschrift'] ?? ''),
+            // OSM-Standard: Zeilenumbruch als „|“ ohne Leerzeichen
+            '[[STEIN.INSCHRIFT_OSM]]'         => implode('|', array_filter(
+                array_map('trim', preg_split('/\R/u', (string) ($stein['inschrift'] ?? ''))),
+                fn($z) => $z !== ''
+            )),
             '[[STEIN.LAT]]'               => $stein['lat'] !== null ? rtrim(rtrim((string)$stein['lat'], '0'), '.') : '',
             '[[STEIN.LON]]'               => $stein['lon'] !== null ? rtrim(rtrim((string)$stein['lon'], '0'), '.') : '',
             '[[STEIN.WIKIMEDIA_COMMONS]]' => $stein['wikimedia_commons']    ?? '',
+            '[[STEIN.WIKIMEDIA_COMMONS_URL]]' => self::commonsDateiUrl($stein['wikimedia_commons'] ?? ''),
             '[[STEIN.FOTO_AUTOR]]'        => $stein['foto_lizenz_autor']    ?? '',
             '[[STEIN.FOTO_LIZENZ]]'       => $stein['foto_lizenz_name']     ?? '',
             '[[STEIN.FOTO_LIZENZ_URL]]'   => $stein['foto_lizenz_url']      ?? '',
