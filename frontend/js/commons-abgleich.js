@@ -153,13 +153,23 @@ document.addEventListener('alpine:init', () => {
             return u?.v ? u.dateiname.trim() + '.' + u.v.endung : '';
         },
 
+        /**
+         * Beschreibungstext für Special:Upload: Das Formular setzt selbst
+         * „== {{int:filedesc}} ==“ davor – unsere eigene Überschrift daher weglassen,
+         * sonst steht sie doppelt auf der Dateiseite.
+         */
+        get browserUploadText() {
+            const text = this.upload?.text ?? '';
+            return text.replace(/^\s*==\s*\{\{int:filedesc\}\}\s*==[ \t]*\r?\n/, '');
+        },
+
         /** Commons-Upload-Seite mit vorausgefülltem Dateinamen und Beschreibungstext */
         get browserUploadUrl() {
             const u = this.upload;
             if (!u?.v) return '#';
             return u.v.wiki + '/wiki/Special:Upload?uploadformstyle=basic&uselang=de'
                 + '&wpDestFile=' + encodeURIComponent(this.uploadName)
-                + '&wpUploadDescription=' + encodeURIComponent(u.text);
+                + '&wpUploadDescription=' + encodeURIComponent(this.browserUploadText);
         },
 
         /** Nach dem Browser-Upload: Datei per Prüfsumme finden, verknüpfen, Verweise anbieten */
