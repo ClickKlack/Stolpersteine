@@ -971,52 +971,68 @@ class ExportService
         return $nodes;
     }
 
+    /** Overpass-Server in Reihenfolge; bei Störung (HTTP-Fehler, Laufzeitfehler, kein JSON) der nächste. */
+    private const OVERPASS_SERVER = [
+        'https://overpass-api.de/api/interpreter',
+        'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+    ];
+
     /**
      * POST an Overpass API, gibt Array von Nodes zurück.
      *
      * @return list<array{id: int, lat: float, lon: float, tags: array<string,string>}>
-     * @throws \RuntimeException bei Netzwerkfehler oder ungültiger Antwort
+     * @throws \RuntimeException wenn kein Server eine gültige Antwort liefert
      */
     private function fetchOverpass(string $query): array
     {
-        $ch = curl_init('https://overpass-api.de/api/interpreter');
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_POST           => true,
-            CURLOPT_POSTFIELDS     => 'data=' . urlencode($query),
-            CURLOPT_TIMEOUT        => 90,
-            CURLOPT_HTTPHEADER     => [
-                'User-Agent: Stolpersteine-Verwaltung/1.0 (https://github.com/stolpersteine)',
-            ],
-        ]);
-        $body = curl_exec($ch);
-        $http  = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $errno = curl_errno($ch);
-        curl_close($ch);
+        $fehler = [];
+        foreach (self::OVERPASS_SERVER as $url) {
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_POST           => true,
+                CURLOPT_POSTFIELDS     => 'data=' . urlencode($query),
+                CURLOPT_TIMEOUT        => 90,
+                CURLOPT_HTTPHEADER     => [
+                    'User-Agent: Stolpersteine-Verwaltung/1.0 (https://github.com/stolpersteine)',
+                ],
+            ]);
+            $body  = curl_exec($ch);
+            $http  = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $errno = curl_errno($ch);
+            curl_close($ch);
 
-        if ($errno || $body === false) {
-            throw new \RuntimeException('Overpass API nicht erreichbar (cURL-Fehler).');
-        }
-        if ($http !== 200) {
-            throw new \RuntimeException("Overpass API antwortete mit HTTP $http.");
+            $host = parse_url($url, PHP_URL_HOST);
+            $data = is_string($body) ? json_decode($body, true) : null;
+            $remark = is_array($data) ? (string) ($data['remark'] ?? '') : '';
+            if ($errno || $body === false) {
+                $fehler[] = "$host: nicht erreichbar";
+            } elseif ($http !== 200) {
+                $fehler[] = "$host: HTTP $http";
+            } elseif (!isset($data['elements']) || !is_array($data['elements'])) {
+                $fehler[] = "$host: keine gültige Antwort";
+            } elseif (stripos($remark, 'error') !== false) {
+                $fehler[] = "$host: $remark";
+            } else {
+                if ($fehler) {
+                    Logger::get()->warning('Overpass: Ausweichserver genutzt', ['server' => $host, 'fehler' => $fehler]);
+                }
+                $nodes = [];
+                foreach ($data['elements'] as $el) {
+                    if ($el['type'] !== 'node') continue;
+                    $nodes[] = [
+                        'id'   => (int) $el['id'],
+                        'lat'  => (float) $el['lat'],
+                        'lon'  => (float) $el['lon'],
+                        'tags' => $el['tags'] ?? [],
+                    ];
+                }
+                return $nodes;
+            }
         }
 
-        $data = json_decode($body, true);
-        if (!isset($data['elements'])) {
-            throw new \RuntimeException('Overpass-Antwort enthält kein "elements"-Feld.');
-        }
-
-        $nodes = [];
-        foreach ($data['elements'] as $el) {
-            if ($el['type'] !== 'node') continue;
-            $nodes[] = [
-                'id'   => (int) $el['id'],
-                'lat'  => (float) $el['lat'],
-                'lon'  => (float) $el['lon'],
-                'tags' => $el['tags'] ?? [],
-            ];
-        }
-        return $nodes;
+        Logger::get()->error('Overpass: kein Server lieferte eine gültige Antwort', ['fehler' => $fehler]);
+        throw new \RuntimeException('Overpass API nicht verfügbar (' . implode('; ', $fehler) . '). Bitte später erneut versuchen.');
     }
 
     /**
