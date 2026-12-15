@@ -1660,3 +1660,18 @@ dialog.bz-dialog > article.bz-artikel {
 .bild-option img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 4px; }
 .bild-option:hover { border-color: var(--pico-muted-border-color); }
 .bild-option.gewaehlt { border-color: var(--pico-primary); }
+
+/* Wikipedia-Prüfung unter Wikitext- und Lemma-Feldern (js/wikitext.js) */
+.wp-pruefung { display: flex; flex-direction: column; gap: 0.2rem; margin-top: 0.25rem; font-size: 0.8rem; font-weight: normal; }
+.wp-pruefung:empty { display: none; }
+.wp-zeile { display: flex; align-items: baseline; gap: 0.4rem; line-height: 1.35; }
+.wp-zeile > span:first-child { flex: 0 0 auto; }
+.wp-ok     { color: #1e7e34; }
+.wp-info   { color: var(--pico-muted-color); }
+.wp-warn   { color: #a04000; }
+.wp-fehler { color: var(--pico-del-color); }
+.wp-knopf  { width: auto; margin: 0; padding: 0.1rem 0.5rem; font-size: 0.75rem;
+             background: transparent; color: var(--pico-primary); border: 1px solid var(--pico-primary); }
+.wp-knopf[disabled] { opacity: 0.6; }
+.wp-tabelle td { vertical-align: top; font-size: 0.85rem; }
+.wp-tabelle .wp-text { white-space: pre-wrap; color: var(--pico-muted-color); }

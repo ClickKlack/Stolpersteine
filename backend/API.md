@@ -1248,6 +1248,33 @@ Bei `uebersicht=1` enthält die Antwort zusätzlich `linkpruefung`: ob die Links
 
 ---
 
+## Wikipedia-Prüfung
+
+Prüft Wikitext-Felder (`verlegeorte.beschreibung`, `verlegeorte.bemerkung_historisch`, `stolpersteine.hinweis`)
+und Lemma-Felder (`strassen.wikipedia_name`, `personen.wikipedia_name`, `stadtteile.wikipedia_*`) gegen die
+deutschsprachige Wikipedia. In den Wikitext-Feldern sind nur Wikilinks und echte Zeilenumbrüche vorgesehen;
+der Wikipedia-Export macht `<br />` aus den Umbrüchen. Gleiche Syntaxregeln im Frontend (`js/wikitext.js`).
+
+Status je Link: `ok`, `weiterleitung`, `bkl` (Begriffsklärung), `anker_fehlt`, `fehlt` (Rotlink), `ungueltig`,
+`fehler` (Wikipedia nicht erreichbar). `automatisch: true` = Straße mit Lemma, die der Export ohnehin verlinkt.
+
+### `POST /api/wikipedia/pruefen`
+
+Angemeldete Benutzer. Body `{"text": "…"}` (Freitext) oder `{"lemma": "…"}` (Artikelname).
+
+```json
+{ "syntax": [{ "code": "br", "meldung": "HTML-Umbruch „<br />“: …" }],
+  "links":  [{ "text": "Knochenhauerufer", "ziel": "Knochenhauerufer", "status": "ok", "lemma": "Knochenhauerufer", "meldung": "Artikel vorhanden." }] }
+```
+
+Syntax-Codes: `br`, `html`, `vorlage`, `extern`, `klammer`, `leer`, `namensraum`, `anker`, `lemma`.
+
+### `GET /api/wikipedia/pruefen-bestand`
+
+Nur Admin. Prüft alle Felder im Bestand und liefert nur Einträge mit Befund:
+`{"eintraege": [{"typ": "verlegeort|stein|person|strasse|stadtteil", "id", "bez", "feld", "text", "befunde": [...]}], "geprueft": {"texte", "lemmata", "links"}}`.
+Befunde sind Syntaxmeldungen (`art: "syntax"`) oder Linkergebnisse (`art: "link"`, Felder wie oben).
+
 ## Templates
 
 Alle Template-Endpunkte erfordern **Admin**-Rolle.

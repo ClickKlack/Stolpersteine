@@ -1094,15 +1094,14 @@ class ExportService
     /**
      * Baut das vollständige Variablen-Array für Platzhalter-Substitution.
      * Wird von renderZeile() (Wikipedia, $wikitext = true) und renderOsmWert() genutzt.
-     * Ohne $wikitext werden Wikilinks und <br /> in Freitextfeldern zu reinem Text.
+     * Mit $wikitext werden Zeilenumbrüche in Freitextfeldern zu <br />, ohne zu reinem Text.
      */
     private function buildRenderVars(array $stein, bool $wikitext = false): array
     {
-        if (!$wikitext) {
-            foreach (self::WIKITEXT_FELDER as $feld) {
-                if (isset($stein[$feld]) && $stein[$feld] !== '') {
-                    $stein[$feld] = Wikitext::klartext($stein[$feld]);
-                }
+        // Wikipedia: Zeilenumbrüche → <br />; alle anderen Exporte: reiner Text
+        foreach (self::WIKITEXT_FELDER as $feld) {
+            if (isset($stein[$feld]) && $stein[$feld] !== '') {
+                $stein[$feld] = $wikitext ? Wikitext::wikipedia($stein[$feld]) : Wikitext::klartext($stein[$feld]);
             }
         }
 
@@ -1438,7 +1437,7 @@ class ExportService
         // Hinweis zum Eintrag (Wikitext): Beim Gedenkeintrag ohne Stein, der am Ort eines
         // Angehörigen geführt wird, ersetzt er die Ortsangabe („Kein Stein in Magdeburg …“),
         // sonst steht er nach einer Leerzeile dahinter (z. B. „Ein Stolperstein … liegt auch in Berlin“).
-        $hinweis = trim((string) ($stein['hinweis'] ?? ''));
+        $hinweis = Wikitext::wikipedia($stein['hinweis'] ?? null);
         if ($hinweis !== '') {
             foreach (['[[ORT.ADRESSE]]', '[[ORT.ADRESSE_WIKIPEDIA]]'] as $key) {
                 $vars[$key] = ($stein['zustand'] ?? '') === 'kein_stein'

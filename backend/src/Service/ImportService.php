@@ -257,7 +257,8 @@ class ImportService
                 } else {
                     $cellValue = $cellValue !== null ? trim((string) $cellValue) : null;
                     if ($cellValue !== null && in_array($field, self::HTML_STRIP_FIELDS, true)) {
-                        $cellValue = trim(strip_tags($cellValue)) ?: null;
+                        // <br /> als echter Zeilenumbruch erhalten (Wikipedia-Export macht wieder <br /> daraus)
+                        $cellValue = trim(strip_tags(preg_replace('/[ \t]*<br\s*\/?>[ \t]*/i', "\n", $cellValue) ?? $cellValue)) ?: null;
                     }
                     if ($cellValue !== null && in_array($field, self::DATE_FIELDS, true)) {
                         $cellValue = $this->normalizeDate($cellValue);

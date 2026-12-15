@@ -576,3 +576,7 @@ Ausstehend: –
   Links anderer Bearbeiter aus den Listen übernommen (Dezember 2026): Otto-von-Guericke-Denkmal (VO 347),
   Knochenhauerufer (VO 297, 378), Berliner Stein Herbert Goldschmidt als `hinweis`. Bewusst nicht übernommen:
   „Mehr Infos zu Johann Schellheimer“ (doppelt zu NameArtikel).
+- ✅ **Wikipedia-Prüfung** (`Service\WikipediaLinkService`, `js/wikitext.js`): In Wikitext-Feldern echte
+  Zeilenumbrüche statt `<br />` (Export wandelt um). Syntaxprüfung beim Tippen und Linkprüfung (Artikel,
+  Weiterleitung, Begriffsklärung, Abschnitt, „Straße verlinkt der Export ohnehin“) unter Beschreibung,
+  historischer Bemerkung, Hinweis und den Lemma-Feldern; Gesamtprüfung unter Export → Wikipedia → Linkprüfung.

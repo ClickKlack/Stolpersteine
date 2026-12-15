@@ -4,7 +4,7 @@
 -- Personenbezogener Zusatz zur Ortsangabe, z. B. „Kein Stein in Magdeburg, da hier nie gelebt.“
 -- (Gedenkeintrag ohne Stein am Ort eines Angehörigen) oder „Ein Stolperstein … liegt auch in Berlin“.
 -- Im Wikipedia-Export ersetzt der Hinweis bei „kein_stein“ die Ortsangabe, sonst folgt er
--- nach <br /><br />. Die Website zeigt ihn auf der Detailseite. Wikilinks und <br /> sind erlaubt.
+-- nach <br /><br />. Die Website zeigt ihn auf der Detailseite. Wikilinks und Zeilenumbrüche sind erlaubt.
 
 ALTER TABLE stolpersteine
     ADD COLUMN IF NOT EXISTS hinweis TEXT NULL

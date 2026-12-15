@@ -140,6 +140,10 @@ $router->add('DELETE', '/dokumente/{id}',         'Stolpersteine\Api\DokumenteHa
 // Suche
 $router->add('GET', '/suche', 'Stolpersteine\Api\SucheHandler', 'search');
 
+// Wikipedia-Prüfung (Wikitext-Felder, Lemmata)
+$router->add('POST', '/wikipedia/pruefen',        'Stolpersteine\Api\WikipediaHandler', 'pruefen');
+$router->add('GET',  '/wikipedia/pruefen-bestand', 'Stolpersteine\Api\WikipediaHandler', 'pruefenBestand');
+
 // Export
 $router->add('GET', '/export/wikipedia/diff', 'Stolpersteine\Api\ExportHandler', 'diff');
 $router->add('GET', '/export/osm/diff',       'Stolpersteine\Api\ExportHandler', 'osmDiff');

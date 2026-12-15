@@ -516,9 +516,23 @@
                                             Geburtsname
                                             <input type="text" x-model="form.geburtsname" :disabled="saving">
                                         </label>
-                                        <label>
+                                        <label x-data="wikiPruefer(() => form.wikipedia_name, null, 'lemma')" @focusout="pruefen(true)">
                                             Wikipedia-Artikelname
                                             <input type="text" x-model="form.wikipedia_name" placeholder="z. B. Max Mustermann (Magdeburg)" :disabled="saving">
+                                            <div class="wp-pruefung">
+                                                <template x-for="p in syntax" :key="p.code">
+                                                    <div class="wp-zeile wp-warn"><span>⚠</span><span x-text="p.meldung"></span>
+                                                        <button type="button" class="wp-knopf" x-show="!!p.fix" @click="fix(p.code)" x-text="p.fix"></button></div>
+                                                </template>
+                                                <template x-for="l in sichtbareLinks" :key="l.ziel">
+                                                    <div class="wp-zeile" :class="wikiStatus(l).klasse"><span x-text="wikiStatus(l).symbol"></span>
+                                                        <span><a href="#" @click.prevent="wikiOeffnen(l.lemma || l.ziel)" x-text="l.ziel"></a>: <span x-text="l.meldung"></span></span></div>
+                                                </template>
+                                                <div class="wp-zeile" x-show="pruefbar && !aktuell">
+                                                    <button type="button" class="wp-knopf" @click="pruefen()" :disabled="!!laeuft"
+                                                            x-text="laeuft ? 'Prüfe bei Wikipedia …' : (art === 'lemma' ? 'Artikel bei Wikipedia prüfen' : 'Links bei Wikipedia prüfen')"></button></div>
+                                                <div class="wp-zeile wp-fehler" x-show="!!fehler" x-text="fehler"></div>
+                                            </div>
                                         </label>
                                     </div>
                                     <div>
@@ -1166,11 +1180,26 @@
                                     </div>
 
                                     <!-- Öffentlicher Hinweis (v. a. für Gedenkeinträge ohne Stein) -->
-                                    <label style="margin-top:var(--pico-spacing);">
+                                    <label style="margin-top:var(--pico-spacing);"
+                                           x-data="wikiPruefer(() => form.hinweis, v => form.hinweis = v)" @focusout="pruefen(true)">
                                         Hinweis (öffentlich)
                                         <textarea x-model="form.hinweis" rows="2" :disabled="saving"
                                                   placeholder="z. B. Kein Stein in Magdeburg, da hier nie gelebt."></textarea>
-                                        <small>Gilt nur für diese Person, Angaben zum Ort gehören in die Beschreibung des Verlegeorts. Erscheint auf der Website; im Wikipedia-Export ersetzt er bei „Kein Stein“ die Ortsangabe, sonst steht er dahinter. Wikilinks und &lt;br /&gt; erlaubt.</small>
+                                        <small>Gilt nur für diese Person, Angaben zum Ort gehören in die Beschreibung des Verlegeorts. Erscheint auf der Website; im Wikipedia-Export ersetzt er bei „Kein Stein“ die Ortsangabe, sonst steht er dahinter. Wikilinks [[…]] erlaubt, Umbrüche mit Enter.</small>
+                                        <div class="wp-pruefung">
+                                            <template x-for="p in syntax" :key="p.code">
+                                                <div class="wp-zeile wp-warn"><span>⚠</span><span x-text="p.meldung"></span>
+                                                    <button type="button" class="wp-knopf" x-show="!!p.fix" @click="fix(p.code)" x-text="p.fix"></button></div>
+                                            </template>
+                                            <template x-for="l in sichtbareLinks" :key="l.ziel">
+                                                <div class="wp-zeile" :class="wikiStatus(l).klasse"><span x-text="wikiStatus(l).symbol"></span>
+                                                    <span><a href="#" @click.prevent="wikiOeffnen(l.lemma || l.ziel)" x-text="l.ziel"></a>: <span x-text="l.meldung"></span></span></div>
+                                            </template>
+                                            <div class="wp-zeile" x-show="pruefbar && !aktuell">
+                                                <button type="button" class="wp-knopf" @click="pruefen()" :disabled="!!laeuft"
+                                                        x-text="laeuft ? 'Prüfe bei Wikipedia …' : (art === 'lemma' ? 'Artikel bei Wikipedia prüfen' : 'Links bei Wikipedia prüfen')"></button></div>
+                                            <div class="wp-zeile wp-fehler" x-show="!!fehler" x-text="fehler"></div>
+                                        </div>
                                     </label>
 
                                     <!-- Wikidata + OSM -->
@@ -1806,14 +1835,43 @@
                                         <p style="font-size:0.8rem; color:var(--pico-muted-color); margin:0.4rem 0 0;">Auf die Karte klicken oder Marker ziehen, um Koordinaten zu setzen.</p>
                                     </fieldset>
 
-                                    <label>
+                                    <label x-data="wikiPruefer(() => form.beschreibung, v => form.beschreibung = v)" @focusout="pruefen(true)">
                                         Beschreibung
                                         <textarea x-model="form.beschreibung" rows="2" :disabled="saving" placeholder="z.B. vor dem Eingang, linke Seite …"></textarea>
+                                        <small>Geht in die Wikipedia-Liste. Wikilinks [[…]] erlaubt, Umbrüche mit Enter; Straßen mit Lemma verlinkt der Export selbst.</small>
+                                        <div class="wp-pruefung">
+                                            <template x-for="p in syntax" :key="p.code">
+                                                <div class="wp-zeile wp-warn"><span>⚠</span><span x-text="p.meldung"></span>
+                                                    <button type="button" class="wp-knopf" x-show="!!p.fix" @click="fix(p.code)" x-text="p.fix"></button></div>
+                                            </template>
+                                            <template x-for="l in sichtbareLinks" :key="l.ziel">
+                                                <div class="wp-zeile" :class="wikiStatus(l).klasse"><span x-text="wikiStatus(l).symbol"></span>
+                                                    <span><a href="#" @click.prevent="wikiOeffnen(l.lemma || l.ziel)" x-text="l.ziel"></a>: <span x-text="l.meldung"></span></span></div>
+                                            </template>
+                                            <div class="wp-zeile" x-show="pruefbar && !aktuell">
+                                                <button type="button" class="wp-knopf" @click="pruefen()" :disabled="!!laeuft"
+                                                        x-text="laeuft ? 'Prüfe bei Wikipedia …' : (art === 'lemma' ? 'Artikel bei Wikipedia prüfen' : 'Links bei Wikipedia prüfen')"></button></div>
+                                            <div class="wp-zeile wp-fehler" x-show="!!fehler" x-text="fehler"></div>
+                                        </div>
                                     </label>
 
-                                    <label>
+                                    <label x-data="wikiPruefer(() => form.bemerkung_historisch, v => form.bemerkung_historisch = v)" @focusout="pruefen(true)">
                                         Historische Bemerkung
                                         <textarea x-model="form.bemerkung_historisch" rows="2" :disabled="saving" placeholder="Frühere Adresse, Umbenennungen …"></textarea>
+                                        <div class="wp-pruefung">
+                                            <template x-for="p in syntax" :key="p.code">
+                                                <div class="wp-zeile wp-warn"><span>⚠</span><span x-text="p.meldung"></span>
+                                                    <button type="button" class="wp-knopf" x-show="!!p.fix" @click="fix(p.code)" x-text="p.fix"></button></div>
+                                            </template>
+                                            <template x-for="l in sichtbareLinks" :key="l.ziel">
+                                                <div class="wp-zeile" :class="wikiStatus(l).klasse"><span x-text="wikiStatus(l).symbol"></span>
+                                                    <span><a href="#" @click.prevent="wikiOeffnen(l.lemma || l.ziel)" x-text="l.ziel"></a>: <span x-text="l.meldung"></span></span></div>
+                                            </template>
+                                            <div class="wp-zeile" x-show="pruefbar && !aktuell">
+                                                <button type="button" class="wp-knopf" @click="pruefen()" :disabled="!!laeuft"
+                                                        x-text="laeuft ? 'Prüfe bei Wikipedia …' : (art === 'lemma' ? 'Artikel bei Wikipedia prüfen' : 'Links bei Wikipedia prüfen')"></button></div>
+                                            <div class="wp-zeile wp-fehler" x-show="!!fehler" x-text="fehler"></div>
+                                        </div>
                                     </label>
 
                                     <label>
@@ -3475,6 +3533,10 @@
                                         :class="wpTab === 'templates' ? '' : 'outline'"
                                         style="margin:0; padding:0.2rem 0.65rem; font-size:0.85rem;"
                                         @click="wpTabWaehlen('templates')">Templates</button>
+                                <button type="button"
+                                        :class="wpTab === 'links' ? '' : 'outline'"
+                                        style="margin:0; padding:0.2rem 0.65rem; font-size:0.85rem;"
+                                        @click="wpTab = 'links'">Linkprüfung</button>
                             </div>
 
                             <!-- Sub: Export -->
@@ -3722,6 +3784,62 @@
                                     </div>
                                 </template>
 
+                            </div>
+
+                            <!-- Sub: Linkprüfung (Wikitext-Felder und Lemmata im Bestand) -->
+                            <div x-show="wpTab === 'links'">
+                                <p style="font-size:0.9rem; margin-bottom:0.75rem;">
+                                    Prüft alle Verlegeort-Beschreibungen, historischen Bemerkungen und Hinweise an Steinen
+                                    (Syntax und Wikilinks) sowie die Wikipedia-Lemmata von Straßen, Personen und Stadtteilen.
+                                    Gut vor einem Listen-Upload oder nachdem Links aus den Wikipedia-Listen übernommen wurden.
+                                </p>
+                                <button type="button" @click="linkpruefung()" :disabled="!!lpLaden" style="width:auto;"
+                                        x-text="lpLaden ? 'Prüfe bei Wikipedia … (kann etwas dauern)' : 'Bestand prüfen'"></button>
+                                <p x-show="!!lpFehler" class="re-warnung" x-text="lpFehler"></p>
+
+                                <template x-if="lpErgebnis">
+                                    <div style="margin-top:1rem;">
+                                        <p style="font-size:0.85rem; color:var(--pico-muted-color);">
+                                            Geprüft: <span x-text="lpErgebnis.geprueft.texte"></span> Texte,
+                                            <span x-text="lpErgebnis.geprueft.lemmata"></span> Lemmata,
+                                            <span x-text="lpErgebnis.geprueft.links"></span> verschiedene Linkziele.
+                                            <span x-text="lpErgebnis.eintraege.length === 0 ? 'Keine Befunde.' : lpErgebnis.eintraege.length + ' Einträge mit Befund:'"></span>
+                                        </p>
+                                        <label x-show="lpErgebnis.eintraege.length > 0" style="font-size:0.85rem;">
+                                            <input type="checkbox" x-model="lpNurProbleme"> Nur Probleme (ohne Hinweise wie Weiterleitungen und „Link kann entfallen“)
+                                        </label>
+                                        <table class="wp-tabelle" x-show="lpGefiltert.length > 0">
+                                            <thead><tr><th>Eintrag</th><th>Feld</th><th>Befund</th></tr></thead>
+                                            <tbody>
+                                                <template x-for="e in lpGefiltert" :key="e.typ + e.id + e.feld">
+                                                    <tr>
+                                                        <td>
+                                                            <a href="#" @click.prevent="lpOeffnen(e)" x-text="e.bez || ('#' + e.id)"></a>
+                                                            <br><small x-text="lpTypName[e.typ] + ' ' + e.id"></small>
+                                                        </td>
+                                                        <td>
+                                                            <span x-text="e.feld"></span>
+                                                            <div class="wp-text" x-text="e.text"></div>
+                                                        </td>
+                                                        <td>
+                                                            <template x-for="(b, i) in e.befunde" :key="i">
+                                                                <div class="wp-zeile" :class="wikiStatus(b).klasse">
+                                                                    <span x-text="wikiStatus(b).symbol"></span>
+                                                                    <span>
+                                                                        <template x-if="b.art === 'link'">
+                                                                            <span><a href="#" @click.prevent="wikiOeffnen(b.lemma || b.ziel)" x-text="b.ziel"></a>: </span>
+                                                                        </template>
+                                                                        <span x-text="b.meldung"></span>
+                                                                    </span>
+                                                                </div>
+                                                            </template>
+                                                        </td>
+                                                    </tr>
+                                                </template>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </template>
                             </div>
 
                             <!-- Sub: Templates -->
@@ -4626,13 +4744,41 @@
                                                 </template>
                                             </select>
                                         </label>
-                                        <label>Wikipedia-Stadtteil-Seite
+                                        <label x-data="wikiPruefer(() => editObj.wikipedia_stadtteil, null, 'lemma')" @focusout="pruefen(true)">Wikipedia-Stadtteil-Seite
                                             <input type="text" x-model="editObj.wikipedia_stadtteil"
                                                    placeholder="z. B. Altstadt (Magdeburg)">
+                                            <div class="wp-pruefung">
+                                                <template x-for="p in syntax" :key="p.code">
+                                                    <div class="wp-zeile wp-warn"><span>⚠</span><span x-text="p.meldung"></span>
+                                                        <button type="button" class="wp-knopf" x-show="!!p.fix" @click="fix(p.code)" x-text="p.fix"></button></div>
+                                                </template>
+                                                <template x-for="l in sichtbareLinks" :key="l.ziel">
+                                                    <div class="wp-zeile" :class="wikiStatus(l).klasse"><span x-text="wikiStatus(l).symbol"></span>
+                                                        <span><a href="#" @click.prevent="wikiOeffnen(l.lemma || l.ziel)" x-text="l.ziel"></a>: <span x-text="l.meldung"></span></span></div>
+                                                </template>
+                                                <div class="wp-zeile" x-show="pruefbar && !aktuell">
+                                                    <button type="button" class="wp-knopf" @click="pruefen()" :disabled="!!laeuft"
+                                                            x-text="laeuft ? 'Prüfe bei Wikipedia …' : (art === 'lemma' ? 'Artikel bei Wikipedia prüfen' : 'Links bei Wikipedia prüfen')"></button></div>
+                                                <div class="wp-zeile wp-fehler" x-show="!!fehler" x-text="fehler"></div>
+                                            </div>
                                         </label>
-                                        <label>Wikipedia-Stolpersteinliste
+                                        <label x-data="wikiPruefer(() => editObj.wikipedia_stolpersteine, null, 'lemma')" @focusout="pruefen(true)">Wikipedia-Stolpersteinliste
                                             <input type="text" x-model="editObj.wikipedia_stolpersteine"
                                                    placeholder="z. B. Stolpersteine in Magdeburg-Altstadt">
+                                            <div class="wp-pruefung">
+                                                <template x-for="p in syntax" :key="p.code">
+                                                    <div class="wp-zeile wp-warn"><span>⚠</span><span x-text="p.meldung"></span>
+                                                        <button type="button" class="wp-knopf" x-show="!!p.fix" @click="fix(p.code)" x-text="p.fix"></button></div>
+                                                </template>
+                                                <template x-for="l in sichtbareLinks" :key="l.ziel">
+                                                    <div class="wp-zeile" :class="wikiStatus(l).klasse"><span x-text="wikiStatus(l).symbol"></span>
+                                                        <span><a href="#" @click.prevent="wikiOeffnen(l.lemma || l.ziel)" x-text="l.ziel"></a>: <span x-text="l.meldung"></span></span></div>
+                                                </template>
+                                                <div class="wp-zeile" x-show="pruefbar && !aktuell">
+                                                    <button type="button" class="wp-knopf" @click="pruefen()" :disabled="!!laeuft"
+                                                            x-text="laeuft ? 'Prüfe bei Wikipedia …' : (art === 'lemma' ? 'Artikel bei Wikipedia prüfen' : 'Links bei Wikipedia prüfen')"></button></div>
+                                                <div class="wp-zeile wp-fehler" x-show="!!fehler" x-text="fehler"></div>
+                                            </div>
                                         </label>
                                         <label>Wikidata-ID
                                             <div style="display:flex; gap:0.5rem;">
@@ -4660,9 +4806,23 @@
                                                 </template>
                                             </select>
                                         </label>
-                                        <label>Wikipedia-Artikelname
+                                        <label x-data="wikiPruefer(() => editObj.wikipedia_name, null, 'lemma')" @focusout="pruefen(true)">Wikipedia-Artikelname
                                             <input type="text" x-model="editObj.wikipedia_name"
                                                    placeholder="z. B. Breiter Weg (Magdeburg)">
+                                            <div class="wp-pruefung">
+                                                <template x-for="p in syntax" :key="p.code">
+                                                    <div class="wp-zeile wp-warn"><span>⚠</span><span x-text="p.meldung"></span>
+                                                        <button type="button" class="wp-knopf" x-show="!!p.fix" @click="fix(p.code)" x-text="p.fix"></button></div>
+                                                </template>
+                                                <template x-for="l in sichtbareLinks" :key="l.ziel">
+                                                    <div class="wp-zeile" :class="wikiStatus(l).klasse"><span x-text="wikiStatus(l).symbol"></span>
+                                                        <span><a href="#" @click.prevent="wikiOeffnen(l.lemma || l.ziel)" x-text="l.ziel"></a>: <span x-text="l.meldung"></span></span></div>
+                                                </template>
+                                                <div class="wp-zeile" x-show="pruefbar && !aktuell">
+                                                    <button type="button" class="wp-knopf" @click="pruefen()" :disabled="!!laeuft"
+                                                            x-text="laeuft ? 'Prüfe bei Wikipedia …' : (art === 'lemma' ? 'Artikel bei Wikipedia prüfen' : 'Links bei Wikipedia prüfen')"></button></div>
+                                                <div class="wp-zeile wp-fehler" x-show="!!fehler" x-text="fehler"></div>
+                                            </div>
                                         </label>
                                         <label>Wikidata-ID
                                             <div style="display:flex; gap:0.5rem;">

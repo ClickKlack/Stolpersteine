@@ -126,7 +126,7 @@ $richtung = $lageplan->obenRichtung();
     <?php if (!empty($ort['bemerkung_historisch'])): ?>
         <section>
             <h2>Zum Ort</h2>
-            <p><?= nl2br(Format::wikitext($ort['bemerkung_historisch']), false) ?></p>
+            <p><?= Format::wikitext($ort['bemerkung_historisch']) ?></p>
         </section>
     <?php endif; ?>
 

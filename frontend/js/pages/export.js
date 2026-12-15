@@ -10,6 +10,13 @@ document.addEventListener('alpine:init', () => {
         tplLaden:    false,
         tplFehler:   null,
 
+        // ----- Linkprüfung (Bestand) -----------------------------------------
+        lpLaden:       false,
+        lpFehler:      null,
+        lpErgebnis:    null,
+        lpNurProbleme: false,
+        lpTypName:     { verlegeort: 'Verlegeort', stein: 'Stein', person: 'Person', strasse: 'Straße', stadtteil: 'Stadtteil' },
+
         // ----- Stadtteile mit Wikipedia-Stolpersteinliste --------------------
         stadtteile:    [],
         loading:       false,
@@ -205,6 +212,33 @@ document.addEventListener('alpine:init', () => {
             if (kat === 'openstreetmap' && this.osmScopes.length === 0) {
                 this.osmGewaehlterScope = { id: null, name: 'Gesamte Stadt' };
             }
+        },
+
+        // ----- Linkprüfung (Bestand) -----------------------------------------
+        get lpGefiltert() {
+            if (!this.lpErgebnis) return [];
+            if (!this.lpNurProbleme) return this.lpErgebnis.eintraege;
+            const hinweis = b => b.art === 'link' && (b.status === 'weiterleitung' || b.automatisch);
+            return this.lpErgebnis.eintraege
+                .map(e => ({ ...e, befunde: e.befunde.filter(b => !hinweis(b)) }))
+                .filter(e => e.befunde.length > 0);
+        },
+
+        async linkpruefung() {
+            this.lpLaden  = true;
+            this.lpFehler = null;
+            try {
+                this.lpErgebnis = await api.get('/wikipedia/pruefen-bestand');
+            } catch (e) {
+                this.lpFehler = 'Prüfung fehlgeschlagen: ' + (e.message || e);
+            } finally {
+                this.lpLaden = false;
+            }
+        },
+
+        lpOeffnen(e) {
+            const ziel = { verlegeort: 'verlegeorte', stein: 'stolpersteine', person: 'personen', strasse: 'adressen', stadtteil: 'adressen' }[e.typ];
+            navigateTo(ziel, ['verlegeort', 'stein', 'person'].includes(e.typ) ? { openEditId: e.id } : {});
         },
 
         async wpTabWaehlen(tab) {
