@@ -17,9 +17,6 @@ class ExportService
     private ?array $strassen = null;
 
     // Deutsche Monatsnamen für Datumsformatierung
-    /** Ab so vielen Einträgen bekommt eine Wikipedia-Liste das Buchstaben-Inhaltsverzeichnis. */
-    private const VERZEICHNIS_AB_ZEILEN = 50;
-
     private const MONATE = [
         1  => 'Januar',   2  => 'Februar',  3  => 'März',
         4  => 'April',    5  => 'Mai',      6  => 'Juni',
@@ -154,14 +151,16 @@ class ExportService
      * und den Wikitext für [[SEITE.INHALTSVERZEICHNIS]]: {{TOC}} (A–Z), davor {{Anker|…}} für
      * Buchstaben ohne Eintrag, damit jeder Link ein Ziel hat (Q, X, Y blendet {{TOC}} selbst aus),
      * gefolgt von einer Leerzeile.
-     * Unter VERZEICHNIS_AB_ZEILEN Einträgen bleibt beides leer – kurze Listen brauchen keins.
+     * Ab wie vielen Einträgen, steht in der Konfiguration „wikipedia_verzeichnis_ab“ (Verwaltung:
+     * Website → Konfiguration). Darunter, oder wenn der Wert leer/0 ist, bleibt beides leer.
      *
      * @param list<array<string, mixed>> $steine
      * @return array{0: array<int, string>, 1: string}
      */
     private function buchstabenVerzeichnis(array $steine): array
     {
-        if (count($steine) < self::VERZEICHNIS_AB_ZEILEN) {
+        $ab = (int) ($this->loadKonfigurationswert('wikipedia_verzeichnis_ab') ?? 0);
+        if ($ab <= 0 || count($steine) < $ab) {
             return [[], ''];
         }
 

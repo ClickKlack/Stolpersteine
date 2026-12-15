@@ -74,7 +74,7 @@ document.addEventListener('alpine:init', () => {
                     { key: '[[SEITE.STOLPERSTEINE_WIKIPEDIA]]',  info: 'Wikipedia-Seite der Stolpersteinliste' },
                     { key: '[[SEITE.ZEILEN]]',              info: 'Alle generierten Tabellenzeilen' },
                     { key: '[[SEITE.ANZAHL_ZEILEN]]',       info: 'Anzahl der Stolpersteine' },
-                    { key: '[[SEITE.INHALTSVERZEICHNIS]]',  info: 'Buchstaben-Inhaltsverzeichnis {{TOC}} (A–Z) samt {{Anker|…}} für fehlende Buchstaben und Leerzeile danach; leer bei weniger als 50 Einträgen. Gehört direkt vor {{Stolpersteinliste Tabellenkopf}}' },
+                    { key: '[[SEITE.INHALTSVERZEICHNIS]]',  info: 'Buchstaben-Inhaltsverzeichnis {{TOC}} (A–Z) samt {{Anker|…}} für fehlende Buchstaben und Leerzeile danach; leer unter der Grenze aus Website → Konfiguration „wikipedia_verzeichnis_ab“ (Standard 50; leer/0 = nie). Gehört direkt vor {{Stolpersteinliste Tabellenkopf}}' },
                     { key: '[[SEITE.ANZAHL_STOLPERSTEINE]]', info: 'Anzahl mit passendem Wort: „einen Stolperstein“ bzw. „12 Stolpersteine“' },
                     { key: '[[WENN_MEHRERE]]…[[/WENN_MEHRERE]]', info: 'Text dazwischen erscheint nur bei mehr als einem Stolperstein' },
                     { key: '[[SEITE.COMMONS_KATEGORIE]]',   info: 'Commons-Kategorie „Stolpersteine in Stadt-Stadtteil“; leer, wenn sie auf Commons nicht existiert' },

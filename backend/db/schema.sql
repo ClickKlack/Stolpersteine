@@ -51,6 +51,7 @@ INSERT INTO konfiguration (schluessel, wert, beschreibung) VALUES
     ('osm_city_id',     NULL,           'OSM-Relation-ID der Stadt'),
     ('wikidata_city_id',NULL,           'Wikidata-ID der Stadt (z.B. Q1733)'),
     ('wikipedia_seite', NULL,           'Titel der Wikipedia-Listenseite'),
+    ('wikipedia_verzeichnis_ab',      '50', 'Wikipedia-Export: Buchstaben-Inhaltsverzeichnis (A–Z) ab so vielen Einträgen (leer oder 0 = nie)'),
     ('website_titel',                 'Stolpersteine in Magdeburg', 'Titel der öffentlichen Website'),
     ('website_untertitel',            'Erinnerung an Menschen, die im Nationalsozialismus verfolgt, deportiert und ermordet wurden.', 'Untertitel auf der Startseite'),
     ('bildnachweis_eigen',            'Stolpersteine Magdeburg', 'Bildnachweis für eigene Fotos'),
