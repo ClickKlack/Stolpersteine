@@ -740,7 +740,7 @@ document.addEventListener('alpine:init', () => {
         // ----- Hilfsfunktionen ---------------------------------------------
         adresseAnzeige(ort) {
             const adresse = [ort.strasse_aktuell, ort.hausnummer_aktuell].filter(Boolean).join(' ');
-            return ort.beschreibung ? adresse + ' (' + ort.beschreibung + ')' : adresse;
+            return ort.beschreibung ? adresse + ' (' + wikiKlartext(ort.beschreibung) + ')' : adresse;
         },
 
         koordinatenAnzeige(ort) {

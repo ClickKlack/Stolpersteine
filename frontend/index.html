@@ -20,6 +20,7 @@
 <script src="js/config.js"></script>
 <script src="js/icons.js"></script>
 <script src="js/api.js"></script>
+<script src="js/wikitext.js"></script>
 <script src="js/commons-abgleich.js"></script>
 <script src="js/bild-zuschnitt.js"></script>
 <script src="js/ungespeichert.js"></script>
@@ -988,7 +989,7 @@
                                                     <span x-text="[verlegeortDisplay.strasse, verlegeortDisplay.hausnummer].filter(Boolean).join(' ')"></span>
                                                     <template x-if="verlegeortDisplay.beschreibung">
                                                         <em style="color:var(--pico-muted-color);"
-                                                            x-text="'(' + (verlegeortDisplay.beschreibung.length > 60 ? verlegeortDisplay.beschreibung.substring(0, 60) + ' …' : verlegeortDisplay.beschreibung) + ')'"
+                                                            x-text="'(' + kuerzen(wikiKlartext(verlegeortDisplay.beschreibung), 60) + ')'"
                                                             :title="verlegeortDisplay.beschreibung"></em>
                                                     </template>
                                                     <template x-if="verlegeortDisplay.stadtteil || verlegeortDisplay.plz">
@@ -1030,7 +1031,7 @@
                                                                 <span x-text="[ort.strasse_aktuell, ort.hausnummer_aktuell].filter(Boolean).join(' ')"></span>
                                                                 <template x-if="ort.beschreibung">
                                                                     <em style="color:var(--pico-muted-color);"
-                                                                        x-text="'– ' + (ort.beschreibung.length > 50 ? ort.beschreibung.substring(0, 50) + ' …' : ort.beschreibung)"></em>
+                                                                        x-text="'– ' + kuerzen(wikiKlartext(ort.beschreibung), 50)"></em>
                                                                 </template>
                                                             </span>
                                                             <small style="color:var(--pico-muted-color); white-space:nowrap;"
