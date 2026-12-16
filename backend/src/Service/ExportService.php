@@ -442,7 +442,7 @@ class ExportService
      *
      * @return array<string, string>  Titel → Wikitext (nur gefundene Seiten)
      */
-    private function fetchWikipediaLiveMehrere(array $titel): array
+    protected function fetchWikipediaLiveMehrere(array $titel): array
     {
         $ergebnis = [];
         foreach (array_chunk($titel, 50) as $teil) {
@@ -898,7 +898,7 @@ class ExportService
      * @return array<int, array{id: int, version: int, lat: float, lon: float, tags: array<string,string>}>
      * @throws \RuntimeException bei Netzwerkfehler oder ungültiger Antwort
      */
-    private function fetchOsmNodes(array $ids): array
+    protected function fetchOsmNodes(array $ids): array
     {
         $ergebnis = [];
         foreach (array_chunk($ids, 200) as $teil) {
@@ -983,7 +983,7 @@ class ExportService
      * @return list<array{id: int, lat: float, lon: float, tags: array<string,string>}>
      * @throws \RuntimeException wenn kein Server eine gültige Antwort liefert
      */
-    private function fetchOverpass(string $query): array
+    protected function fetchOverpass(string $query): array
     {
         $fehler = [];
         foreach (self::OVERPASS_SERVER as $url) {
@@ -1517,7 +1517,7 @@ class ExportService
      * und prüft per Commons-API, ob sie existiert.
      * Gibt null zurück, wenn sie nicht existiert oder Commons nicht erreichbar ist.
      */
-    private function ermittleCommonsKategorie(array $stadtteil): ?string
+    protected function ermittleCommonsKategorie(array $stadtteil): ?string
     {
         $stadt = $stadtteil['stadt'] ?? '';
         if ($stadt === '') {
@@ -1568,7 +1568,7 @@ class ExportService
      * Holt den aktuellen Wikitext einer Wikipedia-Seite via REST-API.
      * Gibt null zurück wenn die Seite nicht gefunden wird oder ein Fehler auftritt.
      */
-    private function fetchWikipediaLive(string $seitenname): ?string
+    protected function fetchWikipediaLive(string $seitenname): ?string
     {
         $url = 'https://de.wikipedia.org/w/api.php?' . http_build_query([
             'action'  => 'query',

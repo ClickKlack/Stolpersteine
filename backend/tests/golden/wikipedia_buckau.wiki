@@ -1,0 +1,29 @@
+Die '''Liste der Stolpersteine in Magdeburg-Buckau''' enthält die [[Stolpersteine]] im [[Magdeburg]]er Stadtteil [[Buckau]], die an das Schicksal der Menschen erinnern, die im Nationalsozialismus ermordet, deportiert, vertrieben oder in den Suizid getrieben wurden.<ref>{{Internetquelle | url=https://www.magdeburg.de/Start/B%c3%bcrger-Stadt/Stadt/Ehrungen-Preise/Stolpersteine/index.php?La=1&NavID=37.701&object=tx,698.5844.1&kat=&kuo=1&sub=0 | titel=Verlegte Stolpersteine | hrsg=Stadt Magdeburg | abruf=2019-07-22}}</ref> Die Tabelle erfasst insgesamt einen Stolperstein.
+
+{{Stolpersteinliste Tabellenkopf}}
+{{Stolpersteinliste Tabellenzeile |
+Anker        =  |
+Bild         =  |
+Inschrift    = HIER WOHNTE<br />PAUL BRANDT<br />JG. 1901<br />VERHAFTET 1938<br />BUCHENWALD<br />TOT 1940 |
+NS           = 52.11005 |
+EW           = 11.63505 |
+Region       = DE-ST |
+Name         = Brandt |
+NameTitel    =  |
+NameArtikel  =  |
+Vorname      = Paul |
+Ort          = [[Schönebecker Straße]] 50 |
+Verlegedatum =  |
+Anmerkungen  = 
+}}
+|}
+
+== Einzelnachweise ==
+<references />
+
+{{Hinweis Seiten-Koordinaten}}
+
+{{Navigationsleiste Stolpersteine Magdeburg}}
+
+[[Kategorie:Liste (Stolpersteine in Magdeburg)|Buckau]]
+[[Kategorie:Wikipedia:Liste|Stolpersteine Magdeburg Buckau]]

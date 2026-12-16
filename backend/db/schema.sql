@@ -32,6 +32,19 @@ CREATE TABLE IF NOT EXISTS benutzer (
     PRIMARY KEY (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Persistentes Login („angemeldet bleiben“): ein Datensatz pro Gerät (Migration 003)
+CREATE TABLE IF NOT EXISTS remember_tokens (
+    id          INT          NOT NULL AUTO_INCREMENT,
+    benutzer_id INT          NOT NULL,
+    token_hash  VARCHAR(64)  NOT NULL  COMMENT 'SHA-256-Hash des Raw-Tokens (nie Klartext)',
+    ablauf      DATETIME     NOT NULL,
+    erstellt_am DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE  KEY uq_token_hash (token_hash),
+    INDEX   idx_benutzer    (benutzer_id),
+    FOREIGN KEY (benutzer_id) REFERENCES benutzer(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 
 -- ------------------------------------------------------------
 -- Konfiguration (städteübergreifend konfigurierbar)

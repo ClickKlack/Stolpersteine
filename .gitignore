@@ -50,3 +50,4 @@ backups/
 
 # Lokale Notizen für Claude Code
 CLAUDE.local.md
+.phpunit.cache/

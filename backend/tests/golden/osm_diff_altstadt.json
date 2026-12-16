@@ -1,0 +1,425 @@
+{
+    "zusammenfassung": {
+        "lokal_gesamt": 3,
+        "osm_gesamt": 3,
+        "gematched_osm_id": 1,
+        "gematched_wikidata": 0,
+        "gematched_name": 1,
+        "gematched_koordinaten": 0,
+        "uebernehmbar": 1,
+        "nur_lokal": 1,
+        "nur_osm": 1,
+        "in_osm_nicht_freigegeben": 0,
+        "mit_tag_unterschieden": 2,
+        "mit_koordinaten_abweichung": 0
+    },
+    "gematchte": [
+        {
+            "lokal_id": 1,
+            "osm_id": 900000001,
+            "person": "Cohn, Dr. Max",
+            "adresse": "Breiter Weg 12",
+            "status": "freigegeben",
+            "match_typ": "osm_id",
+            "sicher": false,
+            "osm_id_lokal": 900000001,
+            "koordinaten": {
+                "lokal": {
+                    "lat": 52.1301234,
+                    "lon": 11.6391234
+                },
+                "osm": {
+                    "lat": 52.1301234,
+                    "lon": 11.6391234
+                },
+                "abstand_m": 0
+            },
+            "tag_diffs": [
+                {
+                    "tag": "lat",
+                    "lokal": "52.130123",
+                    "osm": "52.130123",
+                    "in_lokal": true,
+                    "in_osm": true,
+                    "gleich": true,
+                    "abstand_m": 0
+                },
+                {
+                    "tag": "lon",
+                    "lokal": "11.639123",
+                    "osm": "11.639123",
+                    "in_lokal": true,
+                    "in_osm": true,
+                    "gleich": true,
+                    "abstand_m": 0
+                },
+                {
+                    "tag": "historic",
+                    "lokal": "memorial",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false
+                },
+                {
+                    "tag": "image",
+                    "lokal": "https://commons.wikimedia.org/wiki/File:Stolperstein_Magdeburg_Breiter_Weg_12_Max_Cohn.jpg",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false
+                },
+                {
+                    "tag": "inscription",
+                    "lokal": "HIER WOHNTE DR. MAX COHN JG. 1880 DEPORTIERT 1942 THERESIENSTADT ERMORDET",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false
+                },
+                {
+                    "tag": "memorial",
+                    "lokal": "stolperstein",
+                    "osm": "stolperstein",
+                    "in_lokal": true,
+                    "in_osm": true,
+                    "gleich": true
+                },
+                {
+                    "tag": "memorial:addr",
+                    "lokal": "Breiter Weg 12, Magdeburg",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false
+                },
+                {
+                    "tag": "name",
+                    "lokal": "Dr. Max Cohn",
+                    "osm": "Max Cohn",
+                    "in_lokal": true,
+                    "in_osm": true,
+                    "gleich": false
+                },
+                {
+                    "tag": "network",
+                    "lokal": "Stolpersteine Magdeburg",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false
+                },
+                {
+                    "tag": "object:city",
+                    "lokal": "Magdeburg",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false
+                },
+                {
+                    "tag": "object:country",
+                    "lokal": "DE",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false
+                },
+                {
+                    "tag": "object:housenumber",
+                    "lokal": "12",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false
+                },
+                {
+                    "tag": "object:postcode",
+                    "lokal": "39104",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false
+                },
+                {
+                    "tag": "object:street",
+                    "lokal": "Breiter Weg",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false
+                },
+                {
+                    "tag": "object:suburb",
+                    "lokal": "Altstadt",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false
+                },
+                {
+                    "tag": "person:date_of_birth",
+                    "lokal": "1880-03-15",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false
+                },
+                {
+                    "tag": "person:date_of_death",
+                    "lokal": "1942",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false
+                },
+                {
+                    "tag": "sorting_name",
+                    "lokal": "Cohn, Max",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false
+                },
+                {
+                    "tag": "start_date",
+                    "lokal": "2012-05-10",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false
+                },
+                {
+                    "tag": "subject:wikidata",
+                    "lokal": "Q2000001",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false
+                },
+                {
+                    "tag": "website",
+                    "lokal": "https://www.example.org/stolpersteine/Cohn_Max.pdf",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false
+                },
+                {
+                    "tag": "wikidata",
+                    "lokal": "Q3000001",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false
+                },
+                {
+                    "tag": "wikimedia_commons",
+                    "lokal": "File:Stolperstein Magdeburg Breiter Weg 12 Max Cohn.jpg",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false
+                }
+            ],
+            "hat_unterschiede": true
+        },
+        {
+            "lokal_id": 3,
+            "osm_id": 900000002,
+            "person": "Ölze, Ännchen",
+            "adresse": "Krökentorstraße 3a",
+            "status": "freigegeben",
+            "match_typ": "name",
+            "sicher": true,
+            "osm_id_lokal": null,
+            "koordinaten": {
+                "lokal": {
+                    "lat": 52.135,
+                    "lon": 11.64
+                },
+                "osm": {
+                    "lat": 52.1350001,
+                    "lon": 11.6400001
+                },
+                "abstand_m": 0
+            },
+            "tag_diffs": [
+                {
+                    "tag": "lat",
+                    "lokal": "52.135",
+                    "osm": "52.135",
+                    "in_lokal": true,
+                    "in_osm": true,
+                    "gleich": true,
+                    "abstand_m": 0
+                },
+                {
+                    "tag": "lon",
+                    "lokal": "11.64",
+                    "osm": "11.64",
+                    "in_lokal": true,
+                    "in_osm": true,
+                    "gleich": true,
+                    "abstand_m": 0
+                },
+                {
+                    "tag": "historic",
+                    "lokal": "memorial",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false
+                },
+                {
+                    "tag": "inscription",
+                    "lokal": "HIER LEBTE ÄNNCHEN ÖLZE JG 1892 FLUCHT 1939 HOLLAND",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false
+                },
+                {
+                    "tag": "memorial",
+                    "lokal": "stolperstein",
+                    "osm": "stolperstein",
+                    "in_lokal": true,
+                    "in_osm": true,
+                    "gleich": true
+                },
+                {
+                    "tag": "memorial:addr",
+                    "lokal": "Krökentorstraße 3a, Magdeburg",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false
+                },
+                {
+                    "tag": "name",
+                    "lokal": "Ännchen Ölze",
+                    "osm": "Ännchen Ölze",
+                    "in_lokal": true,
+                    "in_osm": true,
+                    "gleich": true
+                },
+                {
+                    "tag": "network",
+                    "lokal": "Stolpersteine Magdeburg",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false
+                },
+                {
+                    "tag": "object:city",
+                    "lokal": "Magdeburg",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false
+                },
+                {
+                    "tag": "object:country",
+                    "lokal": "DE",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false
+                },
+                {
+                    "tag": "object:housenumber",
+                    "lokal": "3a",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false
+                },
+                {
+                    "tag": "object:postcode",
+                    "lokal": "39104",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false
+                },
+                {
+                    "tag": "object:street",
+                    "lokal": "Krökentorstraße",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false
+                },
+                {
+                    "tag": "object:suburb",
+                    "lokal": "Altstadt",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false
+                },
+                {
+                    "tag": "person:date_of_death",
+                    "lokal": "1943-02-20",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false
+                },
+                {
+                    "tag": "sorting_name",
+                    "lokal": "Ölze, Ännchen",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false
+                }
+            ],
+            "hat_unterschiede": true
+        }
+    ],
+    "nur_lokal": [
+        {
+            "lokal_id": 2,
+            "person": "Cohn, Rosa",
+            "adresse": "Breiter Weg 12",
+            "osm_id": null,
+            "stadtteil": "Altstadt",
+            "status": "freigegeben",
+            "koordinaten": {
+                "lat": 52.1301234,
+                "lon": 11.6391234
+            },
+            "tags": {
+                "historic": "memorial",
+                "memorial": "stolperstein",
+                "name": "Rosa Cohn",
+                "sorting_name": "Cohn, Rosa",
+                "inscription": "HIER WOHNTE ROSA COHN GEB. LEVI JG. 1885 DEPORTIERT 1942 SCHICKSAL ???",
+                "person:date_of_birth": "1885-06",
+                "start_date": "2012-05-10",
+                "memorial:addr": "Breiter Weg 12, Magdeburg",
+                "object:street": "Breiter Weg",
+                "object:housenumber": "12",
+                "object:postcode": "39104",
+                "object:suburb": "Altstadt",
+                "object:city": "Magdeburg",
+                "object:country": "DE",
+                "network": "Stolpersteine Magdeburg"
+            }
+        }
+    ],
+    "nur_osm": [
+        {
+            "id": 900000003,
+            "lat": 52.2,
+            "lon": 11.7,
+            "tags": {
+                "memorial": "stolperstein",
+                "name": "Unbekannt"
+            }
+        }
+    ],
+    "in_osm_nicht_freigegeben": []
+}

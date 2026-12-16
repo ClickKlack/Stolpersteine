@@ -1,0 +1,88 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<osm version='0.6' upload='true' generator='Stolpersteine-Verwaltungssystem'>
+  <node id='-1' action='modify' visible='true' lat='52.1100500' lon='11.6350500'>
+    <tag k='historic' v='memorial'/>
+    <tag k='memorial' v='stolperstein'/>
+    <tag k='name' v='Paul Brandt'/>
+    <tag k='sorting_name' v='Brandt, Paul'/>
+    <tag k='inscription' v='HIER WOHNTE PAUL BRANDT JG. 1901 VERHAFTET 1938 BUCHENWALD TOT 1940'/>
+    <tag k='person:date_of_birth' v='1901'/>
+    <tag k='memorial:addr' v='Schönebecker Straße 50, Magdeburg'/>
+    <tag k='object:street' v='Schönebecker Straße'/>
+    <tag k='object:housenumber' v='50'/>
+    <tag k='object:suburb' v='Buckau'/>
+    <tag k='object:city' v='Magdeburg'/>
+    <tag k='object:country' v='DE'/>
+    <tag k='network' v='Stolpersteine Magdeburg'/>
+  </node>
+  <node id='900000001' action='modify' version='7' visible='true' lat='52.1301234' lon='11.6391234'>
+    <tag k='historic' v='memorial'/>
+    <tag k='image' v='https://commons.wikimedia.org/wiki/File:Stolperstein_Magdeburg_Breiter_Weg_12_Max_Cohn.jpg'/>
+    <tag k='inscription' v='HIER WOHNTE DR. MAX COHN JG. 1880 DEPORTIERT 1942 THERESIENSTADT ERMORDET'/>
+    <tag k='memorial' v='stolperstein'/>
+    <tag k='memorial:addr' v='Breiter Weg 12, Magdeburg'/>
+    <tag k='name' v='Dr. Max Cohn'/>
+    <tag k='network' v='Stolpersteine Magdeburg'/>
+    <tag k='object:city' v='Magdeburg'/>
+    <tag k='object:country' v='DE'/>
+    <tag k='object:housenumber' v='12'/>
+    <tag k='object:postcode' v='39104'/>
+    <tag k='object:street' v='Breiter Weg'/>
+    <tag k='object:suburb' v='Altstadt'/>
+    <tag k='person:date_of_birth' v='1880-03-15'/>
+    <tag k='person:date_of_death' v='1942'/>
+    <tag k='sorting_name' v='Cohn, Max'/>
+    <tag k='start_date' v='2012-05-10'/>
+    <tag k='subject:wikidata' v='Q2000001'/>
+    <tag k='website' v='https://www.example.org/stolpersteine/Cohn_Max.pdf'/>
+    <tag k='wikidata' v='Q3000001'/>
+    <tag k='wikimedia_commons' v='File:Stolperstein Magdeburg Breiter Weg 12 Max Cohn.jpg'/>
+  </node>
+  <node id='-2' action='modify' visible='true' lat='52.1301234' lon='11.6391234'>
+    <tag k='historic' v='memorial'/>
+    <tag k='memorial' v='stolperstein'/>
+    <tag k='name' v='Rosa Cohn'/>
+    <tag k='sorting_name' v='Cohn, Rosa'/>
+    <tag k='inscription' v='HIER WOHNTE ROSA COHN GEB. LEVI JG. 1885 DEPORTIERT 1942 SCHICKSAL ???'/>
+    <tag k='person:date_of_birth' v='1885-06'/>
+    <tag k='start_date' v='2012-05-10'/>
+    <tag k='memorial:addr' v='Breiter Weg 12, Magdeburg'/>
+    <tag k='object:street' v='Breiter Weg'/>
+    <tag k='object:housenumber' v='12'/>
+    <tag k='object:postcode' v='39104'/>
+    <tag k='object:suburb' v='Altstadt'/>
+    <tag k='object:city' v='Magdeburg'/>
+    <tag k='object:country' v='DE'/>
+    <tag k='network' v='Stolpersteine Magdeburg'/>
+  </node>
+  <node id='-3' action='modify' visible='true' lat='52.1350000' lon='11.6400000'>
+    <tag k='historic' v='memorial'/>
+    <tag k='memorial' v='stolperstein'/>
+    <tag k='name' v='Ännchen Ölze'/>
+    <tag k='sorting_name' v='Ölze, Ännchen'/>
+    <tag k='inscription' v='HIER LEBTE ÄNNCHEN ÖLZE JG 1892 FLUCHT 1939 HOLLAND'/>
+    <tag k='person:date_of_death' v='1943-02-20'/>
+    <tag k='memorial:addr' v='Krökentorstraße 3a, Magdeburg'/>
+    <tag k='object:street' v='Krökentorstraße'/>
+    <tag k='object:housenumber' v='3a'/>
+    <tag k='object:postcode' v='39104'/>
+    <tag k='object:suburb' v='Altstadt'/>
+    <tag k='object:city' v='Magdeburg'/>
+    <tag k='object:country' v='DE'/>
+    <tag k='network' v='Stolpersteine Magdeburg'/>
+  </node>
+  <node id='-4' action='modify' visible='true' lat='52.0800000' lon='11.6800000'>
+    <tag k='historic' v='memorial'/>
+    <tag k='memorial' v='stolperstein'/>
+    <tag k='name' v='Ida West'/>
+    <tag k='sorting_name' v='West, Ida'/>
+    <tag k='inscription' v='HIER WOHNTE IDA WEST'/>
+    <tag k='memorial:addr' v='Alt Westerhüsen 1, Magdeburg'/>
+    <tag k='object:street' v='Alt Westerhüsen'/>
+    <tag k='object:housenumber' v='1'/>
+    <tag k='object:suburb' v='Westerhüsen'/>
+    <tag k='object:city' v='Magdeburg'/>
+    <tag k='object:country' v='DE'/>
+    <tag k='network' v='Stolpersteine Magdeburg'/>
+  </node>
+</osm>

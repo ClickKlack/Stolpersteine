@@ -15,10 +15,10 @@ use Stolpersteine\Config\Logger;
 use Stolpersteine\Api\Router;
 use Stolpersteine\Api\Response;
 
-// Konfiguration laden
-Config::load(file_exists(__DIR__ . '/config.php')
+// Konfiguration laden (STST_CONFIG: abweichende Datei, nur für die automatisierten Tests)
+Config::load(getenv('STST_CONFIG') ?: (file_exists(__DIR__ . '/config.php')
     ? __DIR__ . '/config.php'
-    : __DIR__ . '/../config.php');
+    : __DIR__ . '/../config.php'));
 
 // Nur JSON-Antworten
 header('Content-Type: application/json; charset=utf-8');

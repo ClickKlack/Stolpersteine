@@ -1,0 +1,146 @@
+{
+    "steine": [
+        {
+            "lokal_id": 6,
+            "person": "Brandt, Paul",
+            "adresse": "Schönebecker Straße 50",
+            "osm_id": null,
+            "stadtteil": "Buckau",
+            "koordinaten": {
+                "lat": 52.11005,
+                "lon": 11.63505
+            },
+            "tags": {
+                "historic": "memorial",
+                "memorial": "stolperstein",
+                "name": "Paul Brandt",
+                "sorting_name": "Brandt, Paul",
+                "inscription": "HIER WOHNTE PAUL BRANDT JG. 1901 VERHAFTET 1938 BUCHENWALD TOT 1940",
+                "person:date_of_birth": "1901",
+                "memorial:addr": "Schönebecker Straße 50, Magdeburg",
+                "object:street": "Schönebecker Straße",
+                "object:housenumber": "50",
+                "object:suburb": "Buckau",
+                "object:city": "Magdeburg",
+                "object:country": "DE",
+                "network": "Stolpersteine Magdeburg"
+            }
+        },
+        {
+            "lokal_id": 1,
+            "person": "Cohn, Dr. Max",
+            "adresse": "Breiter Weg 12",
+            "osm_id": 900000001,
+            "stadtteil": "Altstadt",
+            "koordinaten": {
+                "lat": 52.1301234,
+                "lon": 11.6391234
+            },
+            "tags": {
+                "historic": "memorial",
+                "memorial": "stolperstein",
+                "name": "Dr. Max Cohn",
+                "sorting_name": "Cohn, Max",
+                "inscription": "HIER WOHNTE DR. MAX COHN JG. 1880 DEPORTIERT 1942 THERESIENSTADT ERMORDET",
+                "person:date_of_birth": "1880-03-15",
+                "person:date_of_death": "1942",
+                "start_date": "2012-05-10",
+                "wikidata": "Q3000001",
+                "subject:wikidata": "Q2000001",
+                "image": "https://commons.wikimedia.org/wiki/File:Stolperstein_Magdeburg_Breiter_Weg_12_Max_Cohn.jpg",
+                "wikimedia_commons": "File:Stolperstein Magdeburg Breiter Weg 12 Max Cohn.jpg",
+                "memorial:addr": "Breiter Weg 12, Magdeburg",
+                "object:street": "Breiter Weg",
+                "object:housenumber": "12",
+                "object:postcode": "39104",
+                "object:suburb": "Altstadt",
+                "object:city": "Magdeburg",
+                "object:country": "DE",
+                "network": "Stolpersteine Magdeburg",
+                "website": "https://www.example.org/stolpersteine/Cohn_Max.pdf"
+            }
+        },
+        {
+            "lokal_id": 2,
+            "person": "Cohn, Rosa",
+            "adresse": "Breiter Weg 12",
+            "osm_id": null,
+            "stadtteil": "Altstadt",
+            "koordinaten": {
+                "lat": 52.1301234,
+                "lon": 11.6391234
+            },
+            "tags": {
+                "historic": "memorial",
+                "memorial": "stolperstein",
+                "name": "Rosa Cohn",
+                "sorting_name": "Cohn, Rosa",
+                "inscription": "HIER WOHNTE ROSA COHN GEB. LEVI JG. 1885 DEPORTIERT 1942 SCHICKSAL ???",
+                "person:date_of_birth": "1885-06",
+                "start_date": "2012-05-10",
+                "memorial:addr": "Breiter Weg 12, Magdeburg",
+                "object:street": "Breiter Weg",
+                "object:housenumber": "12",
+                "object:postcode": "39104",
+                "object:suburb": "Altstadt",
+                "object:city": "Magdeburg",
+                "object:country": "DE",
+                "network": "Stolpersteine Magdeburg"
+            }
+        },
+        {
+            "lokal_id": 3,
+            "person": "Ölze, Ännchen",
+            "adresse": "Krökentorstraße 3a",
+            "osm_id": null,
+            "stadtteil": "Altstadt",
+            "koordinaten": {
+                "lat": 52.135,
+                "lon": 11.64
+            },
+            "tags": {
+                "historic": "memorial",
+                "memorial": "stolperstein",
+                "name": "Ännchen Ölze",
+                "sorting_name": "Ölze, Ännchen",
+                "inscription": "HIER LEBTE ÄNNCHEN ÖLZE JG 1892 FLUCHT 1939 HOLLAND",
+                "person:date_of_death": "1943-02-20",
+                "memorial:addr": "Krökentorstraße 3a, Magdeburg",
+                "object:street": "Krökentorstraße",
+                "object:housenumber": "3a",
+                "object:postcode": "39104",
+                "object:suburb": "Altstadt",
+                "object:city": "Magdeburg",
+                "object:country": "DE",
+                "network": "Stolpersteine Magdeburg"
+            }
+        },
+        {
+            "lokal_id": 7,
+            "person": "West, Ida",
+            "adresse": "Alt Westerhüsen 1",
+            "osm_id": null,
+            "stadtteil": "Westerhüsen",
+            "koordinaten": {
+                "lat": 52.08,
+                "lon": 11.68
+            },
+            "tags": {
+                "historic": "memorial",
+                "memorial": "stolperstein",
+                "name": "Ida West",
+                "sorting_name": "West, Ida",
+                "inscription": "HIER WOHNTE IDA WEST",
+                "memorial:addr": "Alt Westerhüsen 1, Magdeburg",
+                "object:street": "Alt Westerhüsen",
+                "object:housenumber": "1",
+                "object:suburb": "Westerhüsen",
+                "object:city": "Magdeburg",
+                "object:country": "DE",
+                "network": "Stolpersteine Magdeburg"
+            }
+        }
+    ],
+    "stadtteil": null,
+    "anzahl": 5
+}

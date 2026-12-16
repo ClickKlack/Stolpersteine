@@ -1,0 +1,182 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Stolpersteine\Tests\Api;
+
+use Stolpersteine\Tests\Support\ApiTestCase;
+use Stolpersteine\Tests\Support\Fabrik;
+
+/**
+ * Steineditor-Strecke: Zuschnitte speichern → ZIP mit manifest.json → inschriften.json
+ * importieren → Zuschnitte Steinen zuordnen (Bestand / neue Person).
+ */
+final class ZuschnittApiTest extends ApiTestCase
+{
+    private int $ort;
+    private int $foto;
+    private int $bestandStein;
+    private string $uploadDir;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->uploadDir = (getenv('STST_TEST_TMP') ?: sys_get_temp_dir()) . '/uploads';
+        $this->ort = Fabrik::verlegeort();
+        $person = Fabrik::person(['vorname' => 'Max', 'nachname' => 'Cohn']);
+        $this->bestandStein = Fabrik::stein(['person_id' => $person, 'verlegeort_id' => $this->ort, 'inschrift' => 'HIER WOHNTE MAX COHN']);
+        $pfad = 'test/ort_' . $this->ort . '.jpg';
+        self::jpeg($this->uploadDir . '/' . $pfad, 400, 300);
+        $this->foto = Fabrik::ortFoto(['verlegeort_id' => $this->ort, 'foto_pfad' => $pfad, 'foto_eigenes' => 1]);
+    }
+
+    /** Kleines JPEG erzeugen (GD) */
+    public static function jpeg(string $ziel, int $b, int $h, int $farbe = 0x886644): string
+    {
+        if (!is_dir(dirname($ziel))) {
+            mkdir(dirname($ziel), 0775, true);
+        }
+        $img = imagecreatetruecolor($b, $h);
+        imagefill($img, 0, 0, $farbe);
+        imagejpeg($img, $ziel, 80);
+        return $ziel;
+    }
+
+    private function speichern(\Stolpersteine\Tests\Support\HttpClient $c, array $zuschnitte, array $dateien = []): array
+    {
+        $felder = ['zuschnitte' => json_encode($zuschnitte)];
+        foreach ($dateien as $feld => $pfad) {
+            $felder[$feld] = new \CURLFile($pfad, 'image/jpeg', $feld . '.jpg');
+        }
+        return $c->anfrage('POST', "/verlegeort-fotos/{$this->foto}/zuschnitte", null, $felder);
+    }
+
+    private function zweiZuschnitte(\Stolpersteine\Tests\Support\HttpClient $c): array
+    {
+        $tmp = sys_get_temp_dir() . '/stst-zuschnitt-' . getmypid();
+        $liste = $this->daten($this->speichern($c, [
+            ['id' => null, 'ecken' => [[10, 10], [110, 10], [110, 110], [10, 110]], 'reihenfolge' => 1, 'datei' => 'datei_0'],
+            ['id' => null, 'ecken' => [[120, 10], [220, 10], [220, 110], [120, 110]], 'reihenfolge' => 2, 'datei' => 'datei_1'],
+        ], [
+            'datei_0' => self::jpeg($tmp . '-0.jpg', 100, 100),
+            'datei_1' => self::jpeg($tmp . '-1.jpg', 100, 100, 0x223344),
+        ]));
+        $this->assertCount(2, $liste);
+        return array_map(fn($z) => (int) $z['id'], $liste);
+    }
+
+    public function testSpeichernPrueftEingaben(): void
+    {
+        $c = $this->editor();
+        $this->assertSame(422, $this->speichern($c, [['id' => null, 'ecken' => [[0, 0]], 'datei' => null]])['status'], 'zu wenige Ecken');
+        $this->assertSame(422, $this->speichern($c, [['id' => null, 'ecken' => [[0, 0], [1, 0], [1, 1], [0, 1]], 'datei' => null]])['status'], 'neue ohne Datei');
+        $this->assertSame(422, $this->speichern($c, [['id' => 99999, 'ecken' => [[0, 0], [1, 0], [1, 1], [0, 1]]]])['status'], 'fremde ID');
+        $this->assertSame(404, $c->anfrage('POST', '/verlegeort-fotos/99999/zuschnitte', null, ['zuschnitte' => '[]'])['status']);
+    }
+
+    public function testSpeichernAktualisierenLoeschen(): void
+    {
+        $c = $this->editor();
+        [$a, $b] = $this->zweiZuschnitte($c);
+        $dateiB = $this->uploadDir . '/' . $this->wert('SELECT dateipfad FROM verlegeort_foto_zuschnitte WHERE id = ?', [$b]);
+        $this->assertFileExists($dateiB);
+
+        // a verschieben, b weglassen → b gelöscht samt Datei
+        $liste = $this->daten($this->speichern($c, [['id' => $a, 'ecken' => [[11, 11], [111, 11], [111, 111], [11, 111]], 'reihenfolge' => 1]]));
+        $this->assertCount(1, $liste);
+        $this->assertSame([[11, 11], [111, 11], [111, 111], [11, 111]], json_decode($this->wert('SELECT ecken FROM verlegeort_foto_zuschnitte WHERE id = ?', [$a]), true));
+        $this->assertFileDoesNotExist($dateiB);
+    }
+
+    public function testZipManifest(): void
+    {
+        $c = $this->editor();
+        $this->assertSame(422, $c->get("/verlegeort-fotos/{$this->foto}/zuschnitte.zip")['status'], 'ohne Zuschnitte');
+        [$a, $b] = $this->zweiZuschnitte($c);
+
+        $r = $c->get("/verlegeort-fotos/{$this->foto}/zuschnitte.zip");
+        $this->assertSame(200, $r['status']);
+        $this->assertSame('application/zip', $r['header']['content-type'] ?? null);
+        $this->assertStringContainsString("zuschnitte_foto{$this->foto}.zip", $r['header']['content-disposition'] ?? '');
+
+        $datei = tempnam(sys_get_temp_dir(), 'zip');
+        file_put_contents($datei, $r['body']);
+        $zip = new \ZipArchive();
+        $this->assertTrue($zip->open($datei) === true);
+        $manifest = json_decode((string) $zip->getFromName('manifest.json'), true);
+        $this->assertNotFalse($zip->getFromName("z{$a}.jpg"));
+        $this->assertNotFalse($zip->getFromName("z{$b}.jpg"));
+        $zip->close();
+        unlink($datei);
+
+        $this->assertSame('stolpersteine-zuschnitte/1', $manifest['format']);
+        $this->assertSame($this->foto, $manifest['verlegeort_foto_id']);
+        $this->assertSame('test-instanz', $manifest['instanz']['id']);
+        $this->assertSame([$a, $b], array_column($manifest['zuschnitte'], 'zuschnitt_id'));
+        $this->assertSame([$this->bestandStein], array_map('intval', array_column($manifest['bestand'], 'stein_id')));
+    }
+
+    private function inschriften(array $ueberschreiben = []): array
+    {
+        return $ueberschreiben + [
+            'format'             => 'stolpersteine-inschriften/1',
+            'instanz'            => ['id' => 'test-instanz', 'name' => 'Test'],
+            'verlegeort_foto_id' => $this->foto,
+            'zuschnitte'         => [],
+        ];
+    }
+
+    public function testInschriftenImport(): void
+    {
+        $c = $this->editor();
+        [$a, $b] = $this->zweiZuschnitte($c);
+        $url = "/verlegeort-fotos/{$this->foto}/inschriften";
+
+        $this->assertSame(422, $c->post($url, $this->inschriften(['format' => 'x']))['status']);
+        $this->assertSame(422, $c->post($url, $this->inschriften(['instanz' => ['id' => 'fremd', 'name' => 'Prod']]))['status'], 'fremde Instanz');
+        $this->assertSame(422, $c->post($url, $this->inschriften(['verlegeort_foto_id' => $this->foto + 1]))['status'], 'falsches Foto');
+
+        $r = $this->daten($c->post($url, $this->inschriften(['zuschnitte' => [
+            ['zuschnitt_id' => $a, 'inschrift' => "HIER WOHNTE\nMAX COHN\n'POLENAKTION'", 'felder' => ['vorname' => 'Max', 'nachname' => 'Cohn', 'jahrgang' => '1880'], 'bestand_stein_id' => $this->bestandStein],
+            ['zuschnitt_id' => 99999, 'inschrift' => 'weg'],
+        ]])));
+        $this->assertSame(1, $r['importiert']);
+        $this->assertCount(2, $r['hinweise'], 'unbekannte ID + Zuschnitt ohne Eintrag');
+        $erkennung = json_decode((string) $this->wert('SELECT erkennung FROM verlegeort_foto_zuschnitte WHERE id = ?', [$a]), true);
+        $this->assertSame("HIER WOHNTE\nMAX COHN\n´POLENAKTION´", $erkennung['inschrift'], 'Anführungszeichen als Akut');
+        $this->assertSame(1880, $erkennung['felder']['jahrgang']);
+    }
+
+    public function testZuordnen(): void
+    {
+        $c = $this->editor();
+        [$a, $b] = $this->zweiZuschnitte($c);
+        $url = "/verlegeort-fotos/{$this->foto}/zuordnen";
+
+        $this->assertSame(422, $c->post($url, ['eintraege' => [['zuschnitt_id' => $a, 'aktion' => 'neu', 'person' => ['vorname' => 'Ohne']]]])['status'], 'Nachname fehlt');
+        $this->assertSame(422, $c->post($url, ['eintraege' => [['zuschnitt_id' => $a, 'aktion' => 'bestand', 'stein_id' => Fabrik::stein()]]])['status'], 'Stein an anderem Ort');
+        $this->assertSame(0, (int) $this->wert('SELECT COUNT(*) FROM verlegeort_foto_zuschnitte WHERE stolperstein_id IS NOT NULL'), 'nichts geschrieben');
+
+        $this->daten($c->post($url, ['eintraege' => [
+            ['zuschnitt_id' => $a, 'aktion' => 'bestand', 'stein_id' => $this->bestandStein, 'foto' => true, 'inschrift' => true, 'inschrift_text' => "HIER WOHNTE\nMAX COHN\nJG. 1880"],
+            ['zuschnitt_id' => $b, 'aktion' => 'neu', 'foto' => true, 'inschrift' => true, 'inschrift_text' => "HIER WOHNTE\nRUTH NEU",
+             'person' => ['vorname' => 'Ruth', 'nachname' => 'Neu', 'jahrgang' => '1910'], 'pos_x' => 2, 'pos_y' => 1],
+        ]]));
+
+        $bestand = $this->zeile('SELECT inschrift, foto_pfad, foto_eigenes FROM stolpersteine WHERE id = ?', [$this->bestandStein]);
+        $this->assertSame("HIER WOHNTE\nMAX COHN\nJG. 1880", $bestand['inschrift']);
+        $this->assertNotNull($bestand['foto_pfad']);
+        $this->assertFileExists($this->uploadDir . '/' . $bestand['foto_pfad']);
+        $this->assertSame(1, (int) $bestand['foto_eigenes'], 'Lizenz vom Verlegeort-Foto übernommen');
+
+        $neu = $this->zeile("SELECT s.*, p.nachname, p.geburtsdatum, p.status AS person_status FROM stolpersteine s JOIN personen p ON p.id = s.person_id WHERE p.nachname = 'Neu'");
+        $this->assertSame('neu', $neu['status']);
+        $this->assertSame('validierung', $neu['person_status']);
+        $this->assertSame('1910-01-01', $neu['geburtsdatum']);
+        $this->assertSame([2, 1], [(int) $neu['pos_x'], (int) $neu['pos_y']]);
+        $this->assertSame((int) $neu['id'], (int) $this->wert('SELECT stolperstein_id FROM verlegeort_foto_zuschnitte WHERE id = ?', [$b]));
+
+        $r = $c->post($url, ['eintraege' => [['zuschnitt_id' => $a, 'aktion' => 'bestand', 'stein_id' => $this->bestandStein]]]);
+        $this->assertSame(422, $r['status'], 'Zuschnitt schon zugeordnet');
+    }
+}
