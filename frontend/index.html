@@ -39,6 +39,7 @@
 <script src="js/pages/export.js"></script>
 <script src="js/pages/dokumente.js"></script>
 <script src="js/pages/benutzerverwaltung.js"></script>
+<script src="js/pages/speicher.js"></script>
 <script src="js/pages/profil.js"></script>
 <script src="js/pages/website.js"></script>
 <script src="js/app.js"></script>
@@ -235,6 +236,7 @@
                         <li x-show="auth.isAdmin"><a href="#export" :class="{ active: router.is('export') }">Export</a></li>
                         <li x-show="auth.isAdmin"><a href="#adressen" :class="{ active: router.is('adressen') }">Adressen</a></li>
                         <li x-show="auth.isAdmin"><a href="#benutzerverwaltung" :class="{ active: router.is('benutzerverwaltung') }">Benutzer</a></li>
+                        <li x-show="auth.isAdmin"><a href="#speicher" :class="{ active: router.is('speicher') }">Speicher</a></li>
                     </ul>
 
                     <!-- Benutzer-Menü -->
@@ -5810,6 +5812,311 @@
                             </article>
                         </div>
 
+                    </div>
+                </template>
+
+                <!-- Speicher (nur Admin) -->
+                <template x-if="router.is('speicher')">
+                    <div x-data="speicherPage" class="sp">
+
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:1rem;">
+                            <h2 style="margin:0;">Speicher</h2>
+                            <div style="display:flex; align-items:center; gap:0.75rem;">
+                                <small x-show="daten" class="sp-leise"
+                                       x-text="daten ? 'Stand ' + zeit(daten.erzeugt_am) + (daten.dauer_ms != null ? ' · berechnet in ' + (daten.dauer_ms / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' s' : '') : ''"></small>
+                                <button type="button" class="outline" style="margin:0;" @click="ladeDaten(true)" :aria-busy="laden" :disabled="laden">Neu berechnen</button>
+                            </div>
+                        </div>
+
+                        <template x-if="fehler"><p style="color:var(--pico-del-color);" x-text="fehler"></p></template>
+                        <div x-show="laden && !daten" aria-busy="true" style="height:3rem;"></div>
+
+                        <template x-if="daten">
+                            <div>
+                                <!-- Gesamt -->
+                                <section class="sp-kopf">
+                                    <div class="sp-gesamt">
+                                        <span class="sp-gesamt-zahl" x-text="groesse(daten.gesamt_bytes)"></span>
+                                        <span class="sp-leise">belegt insgesamt</span>
+                                    </div>
+                                    <div class="sp-kennzahl" x-show="daten.mehrfach.inhalt_extra > 0">
+                                        <strong x-text="groesse(daten.mehrfach.inhalt_extra)"></strong>
+                                        <span class="sp-leise">doppelt gespeichert (gleiche Inhalte)</span>
+                                    </div>
+                                    <div class="sp-kennzahl">
+                                        <strong x-text="zahl(daten.verwaist.length)"></strong>
+                                        <span class="sp-leise">verwaiste Dateien</span>
+                                    </div>
+                                    <div class="sp-kennzahl">
+                                        <strong x-text="zahl(daten.fehlend.length)"></strong>
+                                        <span class="sp-leise">fehlende Dateien</span>
+                                    </div>
+                                </section>
+
+                                <!-- Bereiche -->
+                                <section class="sp-block">
+                                    <h4>Bereiche</h4>
+                                    <div class="sp-balken">
+                                        <template x-for="b in balken(daten.bereiche)" :key="b.schluessel">
+                                            <div class="sp-zeile" :title="b.name + ': ' + groesse(b.bytes) + ', ' + zahl(b.anzahl) + ' Dateien'">
+                                                <span class="sp-name" x-text="b.name"></span>
+                                                <span class="sp-spur"><span class="sp-balken-wert" :style="'width:' + b.breite + '%'"></span></span>
+                                                <span class="sp-wert" x-text="groesse(b.bytes)"></span>
+                                                <span class="sp-leise sp-wert2" x-text="anteil(b.bytes) + ' · ' + zahl(b.anzahl) + ' Dateien'"></span>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </section>
+
+                                <!-- Fotos nach Herkunft und Status -->
+                                <div class="sp-zwei">
+                                    <section class="sp-block">
+                                        <h4>Fotos nach Herkunft <small class="sp-leise">(Verlegeort- und Steinfotos mit lokaler Datei)</small></h4>
+                                        <div class="sp-balken">
+                                            <template x-for="b in balken(daten.herkunft)" :key="b.schluessel">
+                                                <div class="sp-zeile">
+                                                    <span class="sp-name" x-text="b.name"></span>
+                                                    <span class="sp-spur"><span class="sp-balken-wert" :style="'width:' + b.breite + '%'"></span></span>
+                                                    <span class="sp-wert" x-text="groesse(b.bytes)"></span>
+                                                    <span class="sp-leise sp-wert2" x-text="zahl(b.anzahl) + ' Fotos'"></span>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </section>
+                                    <section class="sp-block">
+                                        <h4>Fotos nach Status</h4>
+                                        <table class="sp-tabelle">
+                                            <thead><tr><th>Status</th><th class="sp-r">Fotos</th><th class="sp-r">lokal belegt</th></tr></thead>
+                                            <tbody>
+                                                <template x-for="s in daten.status" :key="s.schluessel">
+                                                    <tr><td x-text="s.name"></td><td class="sp-r" x-text="zahl(s.anzahl)"></td><td class="sp-r" x-text="s.bytes ? groesse(s.bytes) : '–'"></td></tr>
+                                                </template>
+                                            </tbody>
+                                        </table>
+                                    </section>
+                                </div>
+
+                                <!-- Mehrfachbezüge -->
+                                <section class="sp-block">
+                                    <h4>Mehrfachbezüge</h4>
+                                    <p class="sp-leise" style="margin-top:0;">
+                                        Eine Datei kann an mehreren Datensätzen hängen (z. B. ein Foto als Verlegeort- und Steinfoto), und ein Commons-Foto
+                                        kann mehrfach lokal kopiert sein (z. B. ein Gruppenfoto an mehreren Steinen). Beim Löschen von Vollbildern werden
+                                        gemeinsam genutzte Dateien nur entfernt, wenn alle beteiligten Datensätze die Bedingungen erfüllen.
+                                    </p>
+
+                                    <h6>Eine Datei, mehrere Datensätze <span class="sp-leise" x-text="'(' + daten.mehrfach.dateien.length + ')'"></span></h6>
+                                    <template x-if="daten.mehrfach.dateien.length === 0"><p class="sp-leise">Keine.</p></template>
+                                    <table class="sp-tabelle" x-show="daten.mehrfach.dateien.length">
+                                        <thead><tr><th>Datei</th><th class="sp-r">Größe</th><th>Verwendet von</th></tr></thead>
+                                        <tbody>
+                                            <template x-for="d in daten.mehrfach.dateien" :key="d.datei">
+                                                <tr>
+                                                    <td class="sp-datei" x-text="d.datei"></td>
+                                                    <td class="sp-r" x-text="groesse(d.bytes)"></td>
+                                                    <td><template x-for="v in d.verweise" :key="v.typ + v.id">
+                                                        <a href="#" class="sp-verweis" @click.prevent="verweisOeffnen(v)" x-text="verweisText(v)"></a>
+                                                    </template></td>
+                                                </tr>
+                                            </template>
+                                        </tbody>
+                                    </table>
+
+                                    <h6>Ein Commons-Foto, mehrere Datensätze
+                                        <span class="sp-leise" x-text="'(' + daten.mehrfach.commons.length + ', davon ' + daten.mehrfach.commons.filter(g => g.kopien > 1).length + ' mit mehreren lokalen Kopien: ' + groesse(daten.mehrfach.commons_extra) + ' doppelt)'"></span></h6>
+                                    <table class="sp-tabelle" x-show="daten.mehrfach.commons.length">
+                                        <thead><tr><th>Commons-Datei</th><th class="sp-r">lokale Kopien</th><th class="sp-r">doppelt</th><th>Datensätze</th></tr></thead>
+                                        <tbody>
+                                            <template x-for="g in (alleCommons ? daten.mehrfach.commons : daten.mehrfach.commons.slice(0, 15))" :key="g.commons">
+                                                <tr>
+                                                    <td class="sp-datei"><a :href="'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(g.commons)" target="_blank" rel="noopener" x-text="g.commons"></a></td>
+                                                    <td class="sp-r" x-text="g.kopien"></td>
+                                                    <td class="sp-r" x-text="g.bytes_extra ? groesse(g.bytes_extra) : '–'"></td>
+                                                    <td><template x-for="v in g.verweise" :key="v.typ + v.id">
+                                                        <a href="#" class="sp-verweis" :class="{ 'sp-verweis-lokal': v.lokal }" @click.prevent="verweisOeffnen(v)"
+                                                           :title="v.lokal ? 'mit lokaler Kopie' : 'nur Commons'" x-text="verweisText(v)"></a>
+                                                    </template></td>
+                                                </tr>
+                                            </template>
+                                        </tbody>
+                                    </table>
+                                    <button type="button" class="outline sp-mehr" x-show="daten.mehrfach.commons.length > 15 && !alleCommons" @click="alleCommons = true"
+                                            x-text="'Alle ' + daten.mehrfach.commons.length + ' zeigen'"></button>
+
+                                    <h6>Gleicher Inhalt in mehreren Dateien
+                                        <span class="sp-leise" x-text="'(' + daten.mehrfach.inhalt.length + ' Gruppen, ' + groesse(daten.mehrfach.inhalt_extra) + ' doppelt)'"></span></h6>
+                                    <table class="sp-tabelle" x-show="daten.mehrfach.inhalt.length">
+                                        <thead><tr><th class="sp-r">Größe</th><th>Dateien und Datensätze</th></tr></thead>
+                                        <tbody>
+                                            <template x-for="(g, gi) in (alleInhalt ? daten.mehrfach.inhalt : daten.mehrfach.inhalt.slice(0, 15))" :key="gi">
+                                                <tr>
+                                                    <td class="sp-r" x-text="groesse(g.bytes) + ' × ' + g.dateien.length"></td>
+                                                    <td><template x-for="d in g.dateien" :key="d.datei">
+                                                        <div><span class="sp-datei" x-text="d.datei"></span>
+                                                            <template x-if="d.verweise.length === 0"><span class="sp-leise"> – verwaist</span></template>
+                                                            <template x-for="v in d.verweise" :key="v.typ + v.id">
+                                                                <a href="#" class="sp-verweis" @click.prevent="verweisOeffnen(v)" x-text="verweisText(v)"></a>
+                                                            </template>
+                                                        </div>
+                                                    </template></td>
+                                                </tr>
+                                            </template>
+                                        </tbody>
+                                    </table>
+                                    <button type="button" class="outline sp-mehr" x-show="daten.mehrfach.inhalt.length > 15 && !alleInhalt" @click="alleInhalt = true"
+                                            x-text="'Alle ' + daten.mehrfach.inhalt.length + ' zeigen'"></button>
+                                </section>
+
+                                <!-- Stadtteile -->
+                                <section class="sp-block">
+                                    <h4>Fotos und Zuschnitte nach Stadtteil</h4>
+                                    <div class="sp-balken">
+                                        <template x-for="b in balken(daten.stadtteile)" :key="b.name">
+                                            <div class="sp-zeile">
+                                                <span class="sp-name" x-text="b.name"></span>
+                                                <span class="sp-spur"><span class="sp-balken-wert" :style="'width:' + b.breite + '%'"></span></span>
+                                                <span class="sp-wert" x-text="groesse(b.bytes)"></span>
+                                                <span class="sp-leise sp-wert2" x-text="zahl(b.anzahl) + ' Dateien'"></span>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </section>
+
+                                <!-- Dokumente und Spiegel -->
+                                <div class="sp-zwei">
+                                    <section class="sp-block">
+                                        <h4>Dokumente und Spiegelkopien</h4>
+                                        <table class="sp-tabelle">
+                                            <tbody>
+                                                <tr><td>Dokumente</td><td class="sp-r" x-text="zahl(daten.dokumente.anzahl)"></td><td></td></tr>
+                                                <template x-for="t in daten.dokumente.typen" :key="t.typ">
+                                                    <tr><td x-text="'davon ' + t.typ"></td><td class="sp-r" x-text="zahl(t.anzahl)"></td><td class="sp-r" x-text="groesse(t.bytes)"></td></tr>
+                                                </template>
+                                                <tr><td>Ältere Spiegelkopien</td><td class="sp-r" x-text="zahl(daten.dokumente.aeltere.anzahl)"></td><td class="sp-r" x-text="groesse(daten.dokumente.aeltere.bytes)"></td></tr>
+                                                <tr><td>davon inhaltsgleich zur aktuellen</td><td class="sp-r" x-text="zahl(daten.dokumente.doppelt.anzahl)"></td><td class="sp-r" x-text="groesse(daten.dokumente.doppelt.bytes)"></td></tr>
+                                                <tr><td>Kopien gelöschter Dokumente</td><td class="sp-r" x-text="zahl(daten.dokumente.verwaist.anzahl)"></td><td class="sp-r" x-text="groesse(daten.dokumente.verwaist.bytes)"></td></tr>
+                                            </tbody>
+                                        </table>
+                                    </section>
+                                    <section class="sp-block">
+                                        <h4>Spiegelkopien je Dokument</h4>
+                                        <table class="sp-tabelle">
+                                            <thead><tr><th>Kopien</th><th class="sp-r">Dokumente</th></tr></thead>
+                                            <tbody>
+                                                <template x-for="k in daten.dokumente.kopien" :key="k.kopien">
+                                                    <tr><td x-text="k.kopien"></td><td class="sp-r" x-text="zahl(k.dokumente)"></td></tr>
+                                                </template>
+                                            </tbody>
+                                        </table>
+                                        <h4 style="margin-top:1rem;">Website-Cache</h4>
+                                        <table class="sp-tabelle">
+                                            <tbody>
+                                                <template x-for="c in daten.cache" :key="c.name">
+                                                    <tr><td x-text="c.name"></td><td class="sp-r" x-text="zahl(c.anzahl) + ' Dateien'"></td><td class="sp-r" x-text="groesse(c.bytes)"></td></tr>
+                                                </template>
+                                            </tbody>
+                                        </table>
+                                    </section>
+                                </div>
+
+                                <!-- Größte Dateien -->
+                                <section class="sp-block">
+                                    <h4>Größte Dateien</h4>
+                                    <table class="sp-tabelle">
+                                        <thead><tr><th class="sp-r">Größe</th><th>Bereich</th><th>Datei</th><th>Datensatz</th></tr></thead>
+                                        <tbody>
+                                            <template x-for="d in daten.groesste" :key="d.datei">
+                                                <tr>
+                                                    <td class="sp-r" x-text="groesse(d.bytes)"></td>
+                                                    <td x-text="bereichName(d.bereich)"></td>
+                                                    <td class="sp-datei" x-text="d.datei"></td>
+                                                    <td>
+                                                        <template x-if="d.verweise.length === 0"><span class="sp-leise">–</span></template>
+                                                        <template x-for="v in d.verweise" :key="v.typ + v.id">
+                                                            <a href="#" class="sp-verweis" @click.prevent="verweisOeffnen(v)" x-text="verweisText(v)"></a>
+                                                        </template>
+                                                    </td>
+                                                </tr>
+                                            </template>
+                                        </tbody>
+                                    </table>
+                                </section>
+
+                                <!-- Inkonsistenzen -->
+                                <div class="sp-zwei">
+                                    <section class="sp-block">
+                                        <h4>Verwaiste Dateien <small class="sp-leise" x-text="'(' + daten.verwaist.length + ', ' + groesse(daten.verwaist.reduce((s, d) => s + d.bytes, 0)) + ')'"></small></h4>
+                                        <p class="sp-leise" style="margin-top:0;">Dateien in uploads/, auf die kein Datensatz verweist.</p>
+                                        <template x-if="daten.verwaist.length === 0"><p class="sp-leise">Keine.</p></template>
+                                        <table class="sp-tabelle" x-show="daten.verwaist.length">
+                                            <tbody>
+                                                <template x-for="d in (alleVerwaist ? daten.verwaist : daten.verwaist.slice(0, 20))" :key="d.datei">
+                                                    <tr><td class="sp-datei" x-text="d.datei"></td><td class="sp-r" x-text="groesse(d.bytes)"></td></tr>
+                                                </template>
+                                            </tbody>
+                                        </table>
+                                        <button type="button" class="outline sp-mehr" x-show="daten.verwaist.length > 20 && !alleVerwaist" @click="alleVerwaist = true"
+                                                x-text="'Alle ' + daten.verwaist.length + ' zeigen'"></button>
+                                    </section>
+                                    <section class="sp-block">
+                                        <h4>Fehlende Dateien <small class="sp-leise" x-text="'(' + daten.fehlend.length + ')'"></small></h4>
+                                        <p class="sp-leise" style="margin-top:0;">Datensätze, deren Datei in uploads/ nicht (mehr) liegt. Mit Commons-Link holt der Steineditor das Original neu.</p>
+                                        <template x-if="daten.fehlend.length === 0"><p class="sp-leise">Keine.</p></template>
+                                        <table class="sp-tabelle" x-show="daten.fehlend.length">
+                                            <tbody>
+                                                <template x-for="f in daten.fehlend" :key="f.typ + f.id">
+                                                    <tr>
+                                                        <td><a href="#" class="sp-verweis" @click.prevent="verweisOeffnen(f)" x-text="verweisText(f)"></a></td>
+                                                        <td x-text="f.commons ? 'auf Commons' : 'nicht auf Commons'"></td>
+                                                    </tr>
+                                                </template>
+                                            </tbody>
+                                        </table>
+                                    </section>
+                                </div>
+
+                                <!-- Verlauf -->
+                                <section class="sp-block">
+                                    <h4>Verlauf <small class="sp-leise">(ein Messpunkt je Tag, beim Berechnen der Übersicht)</small></h4>
+                                    <template x-if="daten.verlauf.length < 2">
+                                        <p class="sp-leise">Noch zu wenige Messpunkte – der Verlauf füllt sich mit jedem Tag, an dem die Übersicht berechnet wird.</p>
+                                    </template>
+                                    <div class="sp-verlauf" x-show="daten.verlauf.length >= 2">
+                                        <svg viewBox="0 0 600 160" preserveAspectRatio="none" role="img" aria-label="Belegter Speicher je Tag"
+                                             @mousemove="verlaufHover($event)" @mouseleave="hover = null">
+                                            <path :d="verlaufLinie" class="sp-linie"></path>
+                                            <template x-if="hover !== null && verlaufPunkte[hover]">
+                                                <g>
+                                                    <line :x1="verlaufPunkte[hover].x" :x2="verlaufPunkte[hover].x" y1="0" y2="160" class="sp-fadenkreuz"></line>
+                                                </g>
+                                            </template>
+                                        </svg>
+                                        <span class="sp-punkt" x-show="hover !== null && verlaufPunkte[hover]"
+                                              :style="hover !== null && verlaufPunkte[hover] ? 'left:' + (verlaufPunkte[hover].x / 6) + '%; top:' + verlaufPunkte[hover].y + 'px' : ''"></span>
+                                        <div class="sp-tooltip" x-show="hover !== null && verlaufPunkte[hover]"
+                                             :style="hover !== null && verlaufPunkte[hover] ? 'left:' + (verlaufPunkte[hover].x / 6) + '%' : ''">
+                                            <strong x-text="hover !== null && verlaufPunkte[hover] ? groesse(verlaufPunkte[hover].gesamt_bytes) : ''"></strong>
+                                            <span x-text="hover !== null && verlaufPunkte[hover] ? datum(verlaufPunkte[hover].datum) : ''"></span>
+                                        </div>
+                                        <div class="sp-achse sp-leise">
+                                            <span x-text="datum(daten.verlauf[0]?.datum)"></span>
+                                            <span x-text="datum(daten.verlauf[daten.verlauf.length - 1]?.datum)"></span>
+                                        </div>
+                                    </div>
+                                    <details x-show="daten.verlauf.length">
+                                        <summary class="sp-leise">Als Tabelle</summary>
+                                        <table class="sp-tabelle">
+                                            <thead><tr><th>Datum</th><th class="sp-r">Gesamt</th></tr></thead>
+                                            <tbody>
+                                                <template x-for="p in daten.verlauf.slice().reverse()" :key="p.datum">
+                                                    <tr><td x-text="datum(p.datum)"></td><td class="sp-r" x-text="groesse(p.gesamt_bytes)"></td></tr>
+                                                </template>
+                                            </tbody>
+                                        </table>
+                                    </details>
+                                </section>
+                            </div>
+                        </template>
                     </div>
                 </template>
 

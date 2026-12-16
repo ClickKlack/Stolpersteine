@@ -1785,3 +1785,42 @@ dialog.bz-dialog > article.bz-artikel {
 .wp-knopf[disabled] { opacity: 0.6; }
 .wp-tabelle td { vertical-align: top; font-size: 0.85rem; }
 .wp-tabelle .wp-text { white-space: pre-wrap; color: var(--pico-muted-color); }
+
+/* ----- Seite „Speicher“ ----- */
+.sp { --sp-serie: #257de0; }
+.sp-leise { color: var(--pico-muted-color); font-weight: normal; }
+.sp-block { margin-bottom: 1.75rem; }
+.sp-block h4 { margin-bottom: 0.6rem; }
+.sp-block h6 { margin: 1rem 0 0.4rem; }
+.sp-zwei { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: 0 2rem; }
+.sp-kopf { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1rem 2.5rem; margin-bottom: 1.75rem; }
+.sp-gesamt { display: flex; flex-direction: column; }
+.sp-gesamt-zahl { font-size: 2.2rem; font-weight: 700; line-height: 1.1; }
+.sp-kennzahl { display: flex; flex-direction: column; }
+.sp-kennzahl strong { font-size: 1.25rem; }
+
+/* Waagerechte Balken: ein Farbton, dünn, Rundung am Datenende, Beschriftung in Textfarbe */
+.sp-balken { display: flex; flex-direction: column; gap: 2px; }
+.sp-zeile { display: grid; grid-template-columns: minmax(10rem, 16rem) 1fr 5.5rem minmax(7rem, 11rem); align-items: center; gap: 0.75rem; padding: 0.2rem 0; font-size: 0.88rem; }
+.sp-zeile:hover { background: var(--pico-card-sectioning-background-color); }
+.sp-spur { display: block; height: 8px; }
+.sp-balken-wert { display: block; height: 8px; background: var(--sp-serie); border-radius: 0 4px 4px 0; min-width: 2px; }
+.sp-wert { text-align: right; font-variant-numeric: tabular-nums; }
+.sp-wert2 { font-size: 0.8rem; }
+
+.sp-tabelle { font-size: 0.85rem; margin-bottom: 0.4rem; }
+.sp-tabelle td, .sp-tabelle th { padding: 0.25rem 0.5rem; vertical-align: top; }
+.sp-r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sp-datei { font-family: var(--pico-font-family-monospace); font-size: 0.78rem; word-break: break-all; }
+.sp-verweis { display: inline-block; margin-right: 0.6rem; font-size: 0.82rem; }
+.sp-verweis-lokal::after { content: ' ●'; color: var(--sp-serie); }
+.sp-mehr { width: auto; padding: 0.2rem 0.7rem; font-size: 0.8rem; }
+
+/* Verlauf: eine Linie, Fadenkreuz und Tooltip beim Überfahren */
+.sp-verlauf { position: relative; max-width: 50rem; }
+.sp-verlauf svg { width: 100%; height: 160px; display: block; cursor: crosshair; }
+.sp-linie { fill: none; stroke: var(--sp-serie); stroke-width: 2px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.sp-fadenkreuz { stroke: var(--pico-muted-border-color); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.sp-punkt { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--sp-serie); box-shadow: 0 0 0 2px var(--pico-background-color); pointer-events: none; }
+.sp-tooltip { position: absolute; top: -2.6rem; transform: translateX(-50%); background: var(--pico-card-background-color); border: 1px solid var(--pico-muted-border-color); border-radius: 4px; padding: 0.2rem 0.5rem; font-size: 0.8rem; pointer-events: none; display: flex; flex-direction: column; white-space: nowrap; }
+.sp-achse { display: flex; justify-content: space-between; font-size: 0.75rem; }

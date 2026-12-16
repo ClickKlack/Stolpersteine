@@ -542,4 +542,17 @@ ALTER TABLE stadtteile
         AFTER wikipedia_stolpersteine,
     ADD CONSTRAINT fk_stadtteil_website_foto FOREIGN KEY IF NOT EXISTS (website_foto_id) REFERENCES verlegeort_fotos(id) ON DELETE SET NULL;
 
+-- ------------------------------------------------------------
+-- Verlauf des belegten Speichers (Seite „Speicher“, ein Messpunkt je Tag; Migration 031)
+-- ------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS speicher_statistik (
+    datum           DATE            NOT NULL,
+    gesamt_bytes    BIGINT UNSIGNED NOT NULL,
+    bereiche        JSON            NOT NULL COMMENT 'Bytes je Bereich, z. B. {"ortfotos": 123, "spiegel": 456}',
+    erstellt_am     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    geaendert_am    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (datum)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Standard-Templates werden über backend/db/templates.sql eingespielt.

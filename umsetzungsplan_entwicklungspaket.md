@@ -221,6 +221,10 @@ Jeder Schritt (Teilschritte wie 2a, 2b … siehe Smoke-Tests) läuft so ab:
   - Die Datei-Info von Commons wird **unmittelbar vor dem Löschen** abgefragt; ihr SHA-1 ist gleich dem SHA-1 der lokalen Datei (`FotoService::sha1Lokal`).
   - `zuletzt_benutzt_am` ist älter als die Frist, Standard 30 Tage. Die Frist ist in der Konfiguration einstellbar (Seite Konfiguration).
   - Das Foto ist im Editor nicht in Arbeit, d. h. kein Zuschnitt dieses Fotos ist ohne Zuordnung zu einem Stein.
+  - **Mehrfachbezüge:** Hängt dieselbe Datei an mehreren Datensätzen (z. B. Verlegeort-Foto und Steinfoto, Stand 16.12.: 7 Fälle),
+    wird sie nur gelöscht, wenn *alle* beteiligten Datensätze die Bedingungen erfüllen; dann werden alle gemeinsam auf
+    „nur Commons“ gesetzt. Liegt dasselbe Commons-Foto an mehreren Datensätzen mit je eigener lokaler Kopie (z. B. Gruppenfoto
+    an mehreren Steinen), wird jede Kopie für sich geprüft; die Seite „Speicher“ zeigt solche Fälle unter „Mehrfachbezüge“.
 
   Gelöscht wird die Datei. `foto_pfad` wird NULL, `vollbild_entfernt_am` und `commons_sha1` werden gesetzt, alles mit Audit-Log und Logger auf Stufe warning. Der Datensatz bleibt; das Foto gilt danach als „nur Commons“, wie es das System schon kennt.
 - Ausgelöst wird das Löschen:
@@ -244,7 +248,7 @@ Jeder Schritt (Teilschritte wie 2a, 2b … siehe Smoke-Tests) läuft so ab:
   - Spiegelkopien
   - Website-Cache (Bilder und Seiten)
   - Logs
-- **Fotos nach Quelle:** Herkunft eigene Aufnahme (`foto_eigenes`), fremde Fotos von Commons (Arbeitskopie), sonstige URL-Downloads. Dafür bekommt Migration 027 eine neue Spalte `herkunft ENUM('upload','commons','url')`, die aus den vorhandenen Feldern vorbelegt und künftig beim Anlegen gesetzt wird. Zusätzlich der Status lokal / lokal + Commons / nur Commons. Pro Gruppe gibt es Anzahl und MB, dazu Diagramme (Anteile als Balken oder Kreis).
+- **Fotos nach Quelle:** Herkunft eigene Aufnahme/Upload, Arbeitskopie von Commons, aus einem Zuschnitt übernommen. *Umgesetzt (4a2) ohne eigene Spalte:* Die Dateinamen werden deterministisch gebildet (`<hash8>_<Name>`; Commons-Arbeitskopien tragen den bereinigten Commons-Namen, Zuschnitt-Kopien `Stolperstein_…`), daraus leitet `SpeicherService::herkunft()` die Herkunft auch für den Bestand exakt ab. Zusätzlich der Status lokal / lokal + Commons / nur Commons. Pro Gruppe gibt es Anzahl und MB, dazu Diagramme (Anteile als Balken oder Kreis).
 - **Dokumente:** nach Typ, Original oder Spiegel, Anzahl der Spiegelkopien pro Dokument, doppelte Kopien.
 - **Aufschlüsselung nach Stadtteil:** Fotos und MB pro Stadtteil.
 - **Größte Dateien:** die Top 50 mit Link auf den Datensatz.
