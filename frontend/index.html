@@ -59,7 +59,7 @@
          LOGIN-SEITE
          ---------------------------------------------------------------- -->
     <template x-if="auth.ready && !auth.user">
-        <div class="login-wrapper" x-data="loginPage" x-init="init()">
+        <div class="login-wrapper" x-data="loginPage">
             <article class="login-card">
                 <h1>Stolpersteine</h1>
                 <p class="subtitle">Verwaltungssystem Magdeburg</p>
@@ -265,7 +265,7 @@
 
                 <!-- Dashboard -->
                 <template x-if="router.is('dashboard')">
-                    <div x-data="dashboardPage" x-init="init()" class="dash">
+                    <div x-data="dashboardPage" class="dash">
                         <div class="dash-head">
                             <div>
                                 <h2 x-text="begruessung()"></h2>
@@ -380,7 +380,7 @@
 
                 <!-- Personen -->
                 <template x-if="router.is('personen')">
-                    <div x-data="personenPage" x-init="init()">
+                    <div x-data="personenPage">
 
                         <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem; margin-bottom:1rem;">
                             <h2 style="margin:0;">Personen</h2>
@@ -781,7 +781,7 @@
 
                 <!-- Stolpersteine -->
                 <template x-if="router.is('stolpersteine')">
-                    <div x-data="stolpersteinePage" x-init="init()">
+                    <div x-data="stolpersteinePage">
 
                         <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem; margin-bottom:1rem;">
                             <h2 style="margin:0;">Stolpersteine</h2>
@@ -1692,7 +1692,7 @@
 
                 <!-- Verlegeorte -->
                 <template x-if="router.is('verlegeorte')">
-                    <div x-data="verlegeortePage" x-init="init()">
+                    <div x-data="verlegeortePage">
 
                         <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem; margin-bottom:1rem;">
                             <h2 style="margin:0;">Verlegeorte</h2>
@@ -3781,7 +3781,7 @@
 
                 <!-- Export -->
                 <template x-if="router.is('export') && auth.isAdmin">
-                    <div x-data="exportPage" x-init="init()">
+                    <div x-data="exportPage">
 
                         <!-- Kopfzeile mit Kategorie-Tabs -->
                         <div style="display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:1rem; flex-wrap:wrap;">
@@ -5266,7 +5266,7 @@
 
                 <!-- Benutzerverwaltung (nur Admin) -->
                 <template x-if="router.is('website')">
-                    <div x-data="websitePage" x-init="init()">
+                    <div x-data="websitePage">
 
                         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; gap:1rem; flex-wrap:wrap;">
                             <h2 style="margin:0;">Öffentliche Website</h2>
@@ -5542,7 +5542,7 @@
                 </template>
 
                 <template x-if="router.is('benutzerverwaltung')">
-                    <div x-data="benutzerverwaltungPage" x-init="init()">
+                    <div x-data="benutzerverwaltungPage">
 
                         <!-- Kopfzeile -->
                         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
@@ -5811,7 +5811,7 @@
 
                 <!-- Profil -->
                 <template x-if="router.is('profil')">
-                    <div x-data="profilPage" x-init="init()">
+                    <div x-data="profilPage">
 
                         <h2>Mein Profil</h2>
 
