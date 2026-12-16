@@ -310,6 +310,7 @@ Voraussetzung: `./dev.sh` läuft (API :8080, Verwaltung :8001, Website :8002) un
   - Verknüpfte Personen stehen im Register und führen zur Schwelle.
   - Schwelle in der Suche (Bezeichnung und Personenname), auf der Karte und auf der Verlegeort-Seite finden.
   - Eine nicht freigegebene Schwelle ist auf der Website unsichtbar (404).
+  - Umgesetzt (Nachtrag): Eigene Seite `seiten/schwelle.php` unter `/stein/{id}-{bezeichnung}` mit „Die Stolperschwelle erinnert an“ und „Am selben Ort“; Steinseiten zeigen „Auch genannt auf“. Die Steinliste `/steine`, „zuletzt verlegt“ und „an diesem Tag“ bleiben reine Stolpersteine (`FREI_STEIN`), Kennzahlen zählen Schwellen getrennt. Lageplan der Website zeigt Schwellen über ihre Breite.
 - 2d Exporte:
   - Wikipedia-Export des Stadtteils mit Schwelle: Zeile, Zähler, Sortierung und Übersicht prüfen.
   - Ein Stadtteil ohne Schwelle ist byte-gleich zu vorher.

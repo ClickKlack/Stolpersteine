@@ -213,6 +213,8 @@ final class Seiten
             'seiten'       => $seiten,
             'filter'       => $filter,
             'jahre'        => $this->repo->verlegejahre(),
+            // Schwellen nur auf der ersten Seite, unabhängig von den Steinfiltern
+            'schwellen'    => $seite === 1 ? $this->repo->schwellen() : [],
         ]);
     }
 
@@ -236,7 +238,8 @@ final class Seiten
         $lageplan = new Lageplan($steine, $ort['lageplan_drehung'] !== null ? (float) $ort['lageplan_drehung'] : null, $this->repo->ausgeblendetePositionen($id));
         $fotos    = $this->repo->ortFotos($id);
         $adresse  = Format::adresse($ort);
-        $anzahl   = count(array_filter($steine, fn($s) => $s['zustand'] !== 'kein_stein'));
+        $anzahl   = count(array_filter($steine, fn($s) => !Format::istSchwelle($s) && $s['zustand'] !== 'kein_stein'));
+        $schwellen = count(array_filter($steine, fn($s) => Format::istSchwelle($s)));
 
         $bilder = [];
         foreach ($fotos as $f) {
@@ -259,8 +262,8 @@ final class Seiten
 
         Logger::get()->debug('Ortsseite', ['ort' => $id, 'steine' => count($steine)]);
         return $this->seite('seiten/ort', [
-            'titel'        => $adresse . ' – Stolpersteine in ' . Konfig::stadt(),
-            'beschreibung' => 'Stolpersteine ' . $adresse . ($ort['stadtteil'] ? ' (' . $ort['stadtteil'] . ')' : '') . ' für '
+            'titel'        => $adresse . ' – ' . ($anzahl === 0 && $schwellen > 0 ? 'Stolperschwelle' : 'Stolpersteine') . ' in ' . Konfig::stadt(),
+            'beschreibung' => ($anzahl === 0 && $schwellen > 0 ? 'Stolperschwelle ' : 'Stolpersteine ') . $adresse . ($ort['stadtteil'] ? ' (' . $ort['stadtteil'] . ')' : '') . ' für '
                 . Format::kuerzen(implode(', ', $namen), 140) . '.',
             'kanonisch'    => $kanonisch,
             'brotkrumen'   => array_values(array_filter([
@@ -271,6 +274,7 @@ final class Seiten
             'adresse'      => $adresse,
             'steine'       => $steine,
             'anzahl'       => $anzahl,
+            'schwellen'    => $schwellen,
             'lageplan'     => $lageplan,
             'hauptbild'    => $hauptbild,
             'galerie'      => $bilder,
@@ -352,6 +356,9 @@ final class Seiten
         $ortId    = (int) $stein['verlegeort_id'];
         $ort      = $this->repo->ort($ortId);
         $amOrt    = $this->repo->steineAmOrt($ortId);
+        if (Format::istSchwelle($stein)) {
+            return $this->schwelle($stein, $ort, $amOrt, $kanonisch);
+        }
         $lageplan = new Lageplan($amOrt, $ort['lageplan_drehung'] !== null ? (float) $ort['lageplan_drehung'] : null, $this->repo->ausgeblendetePositionen($ortId));
         $name     = Format::name($stein);
         $adresse  = Format::adresse($stein);
@@ -390,6 +397,7 @@ final class Seiten
             'lage'         => $lageplan->lageText($id),
             'am_ort'       => array_values(array_filter($amOrt, fn($s) => (int) $s['id'] !== $id)),
             'weitere'      => $this->repo->weitereSteineDerPerson((int) $stein['person_id'], $id),
+            'schwellen'    => $this->repo->schwellenDerPerson((int) $stein['person_id']),
             'biografie'    => $biografie,
             'dokumente'    => $dokumente,
             'bio_quelle'   => $stein['biografie_quelle'] ?: Konfig::get('biografie_quelle_standard'),
@@ -405,6 +413,64 @@ final class Seiten
             'og_bild'      => $bild['src'] ?? null,
             'jsonld'       => $this->steinJsonLd($stein, $name, $kanonisch, $adresse),
         ]);
+    }
+
+    /** Seite einer Stolperschwelle: Inschrift, Beschreibung, genannte Personen, Steine am selben Ort */
+    private function schwelle(array $schwelle, array $ort, array $amOrt, string $kanonisch): Antwort
+    {
+        $id       = (int) $schwelle['id'];
+        $name     = Format::name($schwelle);
+        $adresse  = Format::adresse($schwelle);
+        $bild     = Bilder::fuerStein($schwelle);
+        $personen = $this->repo->personenDerSchwelle($id);
+        $lat = $schwelle['lat_override'] ?? $schwelle['lat'];
+        $lon = $schwelle['lon_override'] ?? $schwelle['lon'];
+        $commonsDatei = $schwelle['wikimedia_commons'] ?: null;
+
+        Logger::get()->debug('Schwellenseite', ['stein' => $id, 'personen' => count($personen)]);
+        return $this->seite('seiten/schwelle', [
+            'titel'        => 'Stolperschwelle ' . $name . ' in ' . Konfig::stadt() . ', ' . $adresse,
+            'beschreibung' => 'Stolperschwelle ' . $name . ', ' . $adresse . ', ' . Konfig::stadt()
+                . '. ' . Format::kuerzen(str_replace("\n", ' ', (string) $schwelle['inschrift']), 120),
+            'kanonisch'    => $kanonisch,
+            'brotkrumen'   => array_values(array_filter([
+                $schwelle['stadtteil'] ? [$schwelle['stadtteil'], Links::stadtteil($schwelle['stadtteil'])] : null,
+                [$adresse, Links::ort($ort)],
+                [$name, null],
+            ])),
+            'stein'        => $schwelle,
+            'name'         => $name,
+            'adresse'      => $adresse,
+            'ort'          => $ort,
+            'bild'         => $bild,
+            'personen'     => $personen,
+            'am_ort'       => array_values(array_filter($amOrt, fn($s) => (int) $s['id'] !== $id)),
+            'links'        => array_filter([
+                'Wikipedia (Artikel)' => Links::wikipedia($schwelle['schwelle_wikipedia'] ?? null),
+                'Wikipedia (Liste)'   => Links::wikipedia($ort['wikipedia_stolpersteine'] ?? null),
+                'Wikidata'            => Links::wikidata($schwelle['wikidata_id_stein'] ?? null),
+                'Wikimedia Commons'   => $commonsDatei ? 'https://commons.wikimedia.org/wiki/File:' . rawurlencode(str_replace(' ', '_', $commonsDatei)) : null,
+                'OpenStreetMap'       => Links::osm($lat !== null ? (float) $lat : null, $lon !== null ? (float) $lon : null),
+            ]),
+            'og_bild'      => $bild['src'] ?? null,
+            'jsonld'       => $this->schwelleJsonLd($schwelle, $name, $kanonisch, $adresse, $lat, $lon),
+        ]);
+    }
+
+    private function schwelleJsonLd(array $s, string $name, string $kanonisch, string $adresse, mixed $lat, mixed $lon): array
+    {
+        $daten = array_filter([
+            '@context'    => 'https://schema.org',
+            '@type'       => 'LandmarksOrHistoricalBuildings',
+            'name'        => 'Stolperschwelle ' . $name,
+            'description' => trim(str_replace("\n", ' ', (string) $s['inschrift'])) ?: null,
+            'url'         => Links::absolut($kanonisch),
+            'address'     => ['@type' => 'PostalAddress', 'streetAddress' => $adresse, 'addressLocality' => Konfig::stadt(), 'addressCountry' => 'DE'],
+        ]);
+        if ($lat !== null && $lon !== null) {
+            $daten['geo'] = ['@type' => 'GeoCoordinates', 'latitude' => (float) $lat, 'longitude' => (float) $lon];
+        }
+        return $daten;
     }
 
     private function steinJsonLd(array $s, string $name, string $kanonisch, string $adresse): array

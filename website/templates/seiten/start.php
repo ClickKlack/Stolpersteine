@@ -47,6 +47,7 @@ $kacheln = [
     <?php if ($statistik['erste_verlegung']): ?>
         Verlegt von <?= e(Format::jahr($statistik['erste_verlegung'])) ?> bis <?= e(Format::jahr($statistik['letzte_verlegung'])) ?>
     <?php endif; ?>
+    <?php if ($statistik['schwellen'] > 0): ?>· <?= mz($statistik['schwellen'], 'Stolperschwelle', 'Stolperschwellen') ?><?php endif; ?>
     · <?= mz($statistik['biografien'], 'Biografie', 'Biografien') ?> verlinkt
 </p>
 

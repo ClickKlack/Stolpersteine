@@ -10,7 +10,7 @@ use Stolpersteine\Website\Konfig;
         <p>Stolpersteine sind ein Kunstprojekt von Gunter Demnig. Kleine Messingtafeln im Gehweg erinnern an Menschen,
            die in der Zeit des Nationalsozialismus verfolgt, vertrieben, deportiert oder ermordet wurden – vor dem Haus, in dem sie zuletzt frei gewohnt haben.</p>
         <?php if ($statistik): ?>
-            <p>Diese Website dokumentiert <?= mz($statistik['steine'], 'Stolperstein', 'Stolpersteine') ?> an <?= mz($statistik['verlegeorte'], 'Ort', 'Orten') ?>
+            <p>Diese Website dokumentiert <?= mz($statistik['steine'], 'Stolperstein', 'Stolpersteine') ?><?= $statistik['schwellen'] > 0 ? ' und ' . mz($statistik['schwellen'], 'Stolperschwelle', 'Stolperschwellen') : '' ?> an <?= mz($statistik['verlegeorte'], 'Ort', 'Orten') ?>
                in <?= e(Konfig::stadt()) ?>. Zu jedem Stein gibt es eine eigene Seite mit Inschrift, Lebensdaten und – wo vorhanden – einem Link zur ausführlichen Biografie.</p>
         <?php endif; ?>
         <p>Hinweise auf Fehler und Ergänzungen nehme ich gern entgegen: <a href="/hinweis">Hinweis senden</a>.</p>

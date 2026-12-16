@@ -16,7 +16,8 @@ final class Bilder
      */
     public static function fuerStein(array $s, bool $zuschnittZuerst = false): ?array
     {
-        $alt = 'Stolperstein für ' . Format::name($s) . (isset($s['strasse']) ? ', ' . Format::adresse($s) : '');
+        $alt = (Format::istSchwelle($s) ? 'Stolperschwelle ' : 'Stolperstein für ') . Format::name($s)
+            . (isset($s['strasse']) ? ', ' . Format::adresse($s) : '');
 
         $zuschnitt = self::zuschnitt($s, $alt);
         if ($zuschnittZuerst && $zuschnitt !== null) {
@@ -44,7 +45,8 @@ final class Bilder
         if (!Bildnachweis::erlaubt($quelle)) {
             return null;
         }
-        return self::bild('zuschnitt', (int) $s['zuschnitt_id'], $alt, Bildnachweis::teile($quelle, true), 1.0);
+        // Schwellen-Zuschnitte sind Querformat, Steine quadratisch
+        return self::bild('zuschnitt', (int) $s['zuschnitt_id'], $alt, Bildnachweis::teile($quelle, true), Format::istSchwelle($s) ? null : 1.0);
     }
 
     /** Bild eines Verlegeort-Fotos */

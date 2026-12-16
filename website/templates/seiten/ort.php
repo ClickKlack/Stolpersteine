@@ -1,6 +1,6 @@
 <?php
 /**
- * @var array $ort @var string $adresse @var array $steine @var int $anzahl
+ * @var array $ort @var string $adresse @var array $steine @var int $anzahl @var int $schwellen
  * @var \Stolpersteine\Website\Lageplan $lageplan @var ?array $hauptbild @var array $galerie
  * @var array $verlegedaten @var array $naehe @var array $strasse @var array $adresse_alt
  */
@@ -13,14 +13,20 @@ $verlegt = array_map(fn($d) => Format::datum($d), $verlegedaten);
 $route   = Links::route($ort['lat'] !== null ? (float) $ort['lat'] : null, $ort['lon'] !== null ? (float) $ort['lon'] : null);
 $osm     = Links::osm($ort['lat'] !== null ? (float) $ort['lat'] : null, $ort['lon'] !== null ? (float) $ort['lon'] : null);
 $richtung = $lageplan->obenRichtung();
+$menschen = array_values(array_filter($steine, fn($s) => !Format::istSchwelle($s)));
+$schwellenListe = array_values(array_filter($steine, fn($s) => Format::istSchwelle($s)));
+$zahlen = array_filter([
+    $anzahl > 0 || $schwellen === 0 ? mz($anzahl, 'Stolperstein', 'Stolpersteine') : null,
+    $schwellen > 0 ? mz($schwellen, 'Stolperschwelle', 'Stolperschwellen') : null,
+]);
 ?>
 <article class="ortseite">
     <header class="seitenkopf">
-        <p class="dachzeile"><?= $anzahl === count($steine) ? 'Verlegeort' : 'Verlegeort und Gedenkeinträge' ?></p>
+        <p class="dachzeile"><?= $anzahl + $schwellen === count($steine) ? 'Verlegeort' : 'Verlegeort und Gedenkeinträge' ?></p>
         <h1><?= e($adresse) ?></h1>
         <p class="unterzeile">
             <?= e(trim(($ort['plz'] ?? '') . ' ' . Konfig::stadt() . ($ort['stadtteil'] ? '-' . $ort['stadtteil'] : ''))) ?>
-            · <?= mz($anzahl, 'Stolperstein', 'Stolpersteine') ?>
+            · <?= implode(' und ', $zahlen) ?>
             <?php if ($verlegt !== []): ?> · verlegt am <?= e(implode(' und ', $verlegt)) ?><?php endif; ?>
         </p>
         <?php if ($adresse_alt !== []): ?>
@@ -46,12 +52,13 @@ $richtung = $lageplan->obenRichtung();
                         $b = Bilder::fuerStein($s, true);
                         $name = Format::name($s);
                     ?>
-                        <a class="lageplan-zelle" href="<?= e(link_stein($s)) ?>" style="grid-row: <?= $pos['zeile'] ?>; grid-column: <?= $pos['spalte'] ?>;"
-                           title="<?= e($name) ?>">
+                        <a class="lageplan-zelle<?= $pos['schwelle'] ? ' lageplan-schwelle' : '' ?>" href="<?= e(link_stein($s)) ?>"
+                           style="grid-row: <?= $pos['zeile'] ?>; grid-column: <?= $pos['spalte'] ?><?= $pos['breite'] > 1 ? ' / span ' . $pos['breite'] : '' ?>;"
+                           title="<?= e(($pos['schwelle'] ? 'Stolperschwelle ' : '') . $name) ?>">
                             <?php if ($b): ?>
-                                <img src="<?= e($b['klein']) ?>" alt="Stolperstein für <?= e($name) ?>" loading="lazy" decoding="async">
+                                <img src="<?= e($b['klein']) ?>" alt="<?= e(($pos['schwelle'] ? 'Stolperschwelle ' : 'Stolperstein für ') . $name) ?>" loading="lazy" decoding="async">
                             <?php else: ?>
-                                <?= $view->teil('teile/inschrift', ['inschrift' => $s['inschrift'], 'name' => $name, 'klasse' => 'messing-zelle']) ?>
+                                <?= $view->teil('teile/inschrift', ['inschrift' => $s['inschrift'], 'name' => $name, 'klasse' => 'messing-zelle' . ($pos['schwelle'] ? ' messing-schwelle' : ''), 'schwelle' => $pos['schwelle']]) ?>
                             <?php endif; ?>
                             <span class="lageplan-name"><?= e($name) ?></span>
                         </a>
@@ -82,7 +89,7 @@ $richtung = $lageplan->obenRichtung();
         <?php if ($ort['lat'] !== null): ?>
         <aside class="ort-karte" aria-label="Lage auf der Karte">
             <div class="karte karte-klein" x-data="karte(<?= e(json_encode(['orte' => [[
-                'lat' => (float) $ort['lat'], 'lon' => (float) $ort['lon'], 'titel' => $adresse, 'n' => $anzahl, 'url' => null,
+                'lat' => (float) $ort['lat'], 'lon' => (float) $ort['lon'], 'titel' => $adresse, 'n' => $anzahl, 's' => $schwellen, 'url' => null,
             ]], 'zoom' => 18], JSON_UNESCAPED_UNICODE)) ?>)" x-init="start()" role="img" aria-label="Karte: <?= e($adresse) ?>"></div>
             <p class="ort-karte-links">
                 <?php if ($route): ?><?= extern($route, 'Route planen') ?><?php endif; ?>
@@ -92,10 +99,39 @@ $richtung = $lageplan->obenRichtung();
         <?php endif; ?>
     </div>
 
+    <?php if ($schwellenListe !== []): ?>
+    <section aria-labelledby="schwellen-titel">
+        <h2 id="schwellen-titel"><?= count($schwellenListe) === 1 ? 'Stolperschwelle' : 'Stolperschwellen' ?></h2>
+        <ol class="menschenliste">
+            <?php foreach ($schwellenListe as $s):
+                $b = Bilder::fuerStein($s);
+                $kurz = Format::kuerzen(str_replace("\n", ' · ', (string) $s['inschrift']), 200);
+                $n = (int) ($s['anzahl_personen'] ?? 0);
+            ?>
+                <li class="mensch mensch-schwelle">
+                    <a href="<?= e(link_stein($s)) ?>" class="mensch-link">
+                        <span class="mensch-bild">
+                            <?php if ($b): ?><img src="<?= e($b['klein']) ?>" alt="" loading="lazy" decoding="async">
+                            <?php else: ?><span class="messing messing-mini messing-schwelle" aria-hidden="true"></span><?php endif; ?>
+                        </span>
+                        <span class="mensch-text">
+                            <span class="mensch-name"><?= e(Format::name($s)) ?></span>
+                            <span class="mensch-daten">Stolperschwelle<?= $n > 0 ? ' · erinnert an ' . mz($n, 'Menschen', 'Menschen') : '' ?></span>
+                            <?php if ($kurz !== ''): ?><span class="mensch-inschrift"><?= e($kurz) ?></span><?php endif; ?>
+                        </span>
+                        <span class="mensch-pfeil"><?= icon('pfeil') ?></span>
+                    </a>
+                </li>
+            <?php endforeach; ?>
+        </ol>
+    </section>
+    <?php endif; ?>
+
+    <?php if ($menschen !== []): ?>
     <section aria-labelledby="menschen-titel">
         <h2 id="menschen-titel">Die Menschen</h2>
         <ol class="menschenliste">
-            <?php foreach ($steine as $s):
+            <?php foreach ($menschen as $s):
                 $b = Bilder::fuerStein($s);
                 $name = Format::name($s);
                 $geb = Format::datum($s['geburtsdatum'], $s['geburtsdatum_genauigkeit']);
@@ -120,8 +156,9 @@ $richtung = $lageplan->obenRichtung();
                 </li>
             <?php endforeach; ?>
         </ol>
-        <?= $view->teil('teile/nachweisliste', ['steine' => $steine]) ?>
     </section>
+    <?php endif; ?>
+    <?= $view->teil('teile/nachweisliste', ['steine' => $steine]) ?>
 
     <?php if (!empty($ort['bemerkung_historisch'])): ?>
         <section>

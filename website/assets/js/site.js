@@ -93,8 +93,11 @@ document.addEventListener('alpine:init', () => {
                 titel.textContent = o.titel;
                 div.appendChild(titel);
                 const info = document.createElement('span');
-                // n zählt nur echte Steine; ein Ort nur mit Gedenkeinträgen (Zustand „kein Stein“) hat n = 0
-                info.textContent = (o.teil ? o.teil + ' · ' : '') + (o.n === 0 ? 'Gedenkeintrag ohne Stein' : o.n + (o.n === 1 ? ' Stein' : ' Steine'));
+                // n zählt nur echte Steine, s die Stolperschwellen; ein Ort nur mit Gedenkeinträgen (Zustand „kein Stein“) hat n = s = 0
+                const teile = [];
+                if (o.n > 0) teile.push(o.n + (o.n === 1 ? ' Stein' : ' Steine'));
+                if (o.s > 0) teile.push(o.s + (o.s === 1 ? ' Stolperschwelle' : ' Stolperschwellen'));
+                info.textContent = (o.teil ? o.teil + ' · ' : '') + (teile.length ? teile.join(', ') : 'Gedenkeintrag ohne Stein');
                 div.appendChild(info);
                 if (o.namen) {
                     const namen = document.createElement('small');

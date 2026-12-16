@@ -67,7 +67,8 @@ use Stolpersteine\Website\Links;
 
     <?php if ($ergebnis['steine'] !== []): ?>
         <section class="treffergruppe">
-            <h2>Personen (<?= count($ergebnis['steine']) ?>)</h2>
+            <?php $mitSchwelle = array_filter($ergebnis['steine'], fn($s) => Format::istSchwelle($s)) !== []; ?>
+            <h2><?= $mitSchwelle ? 'Personen und Stolperschwellen' : 'Personen' ?> (<?= count($ergebnis['steine']) ?>)</h2>
             <ul class="trefferliste">
                 <?php foreach ($ergebnis['steine'] as $s): ?>
                     <li>

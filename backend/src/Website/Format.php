@@ -48,6 +48,9 @@ final class Format
     /** Kurze Lebensdaten: „1872–1939“, „geb. 1872“, „gest. 1942“ */
     public static function lebensdaten(array $p): string
     {
+        if (self::istSchwelle($p)) {
+            return 'Stolperschwelle';
+        }
         $g = self::jahr($p['geburtsdatum'] ?? null);
         $s = self::jahr($p['sterbedatum'] ?? null);
         if ($g && $s) {
@@ -59,9 +62,18 @@ final class Format
         return $s ? 'gest. ' . $s : '';
     }
 
-    /** Titel Vorname Nachname */
+    /** Zeile einer Stolperschwelle (typ = schwelle)? */
+    public static function istSchwelle(array $s): bool
+    {
+        return ($s['typ'] ?? 'stein') === 'schwelle';
+    }
+
+    /** Titel Vorname Nachname; bei einer Stolperschwelle ihre Bezeichnung */
     public static function name(array $p): string
     {
+        if (self::istSchwelle($p)) {
+            return trim((string) ($p['bezeichnung'] ?? '')) ?: 'Stolperschwelle';
+        }
         return trim(implode(' ', array_filter([
             $p['titel'] ?? null, $p['vorname'] ?? null, $p['nachname'] ?? null,
         ], fn($t) => $t !== null && trim((string) $t) !== '')));

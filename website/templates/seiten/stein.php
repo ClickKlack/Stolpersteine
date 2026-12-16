@@ -3,6 +3,7 @@
  * @var array $stein @var string $name @var string $ueberschrift @var string $adresse @var array $ort
  * @var ?array $bild @var ?string $lage @var array $am_ort @var array $weitere
  * @var ?array $biografie @var array $dokumente @var ?string $bio_quelle @var array $links @var string $qr
+ * @var array $schwellen Stolperschwellen, auf denen die Person genannt ist
  */
 use Stolpersteine\Website\Format;
 use Stolpersteine\Website\Links;
@@ -116,6 +117,15 @@ $dokumentLink = function (array $d, string $ueberschrift) {
             <h2>Weitere Stolpersteine für <?= e($name) ?></h2>
             <div class="kachelraster kachelraster-klein">
                 <?php foreach ($weitere as $s): ?><?= $view->teil('teile/steinkachel', ['s' => $s, 'mitOrt' => true]) ?><?php endforeach; ?>
+            </div>
+        </section>
+    <?php endif; ?>
+
+    <?php if ($schwellen !== []): ?>
+        <section>
+            <h2>Auch genannt auf</h2>
+            <div class="kachelraster kachelraster-klein">
+                <?php foreach ($schwellen as $s): ?><?= $view->teil('teile/steinkachel', ['s' => $s, 'mitOrt' => true]) ?><?php endforeach; ?>
             </div>
         </section>
     <?php endif; ?>

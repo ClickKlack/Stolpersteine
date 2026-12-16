@@ -35,6 +35,7 @@ final class Daten
             'titel' => Format::adresse($o),
             'teil'  => $o['stadtteil'],
             'n'     => (int) $o['steine'],
+            's'     => (int) $o['schwellen'],
             'namen' => $o['namen'],
             'url'   => Links::ort($o),
         ], $this->repo->karte());
@@ -57,6 +58,9 @@ final class Daten
         $liste = [];
         foreach ($daten['personen'] as $s) {
             $liste[] = ['typ' => 'Person', 'text' => Format::name($s), 'zusatz' => Format::lebensdaten($s), 'url' => Links::stein($s)];
+        }
+        foreach ($daten['schwellen'] as $s) {
+            $liste[] = ['typ' => 'Stolperschwelle', 'text' => $s['bezeichnung'], 'zusatz' => Format::adresse($s), 'url' => Links::stein($s)];
         }
         foreach ($daten['strassen'] as $s) {
             $liste[] = [

@@ -1,5 +1,5 @@
 <?php
-/** @var array $steine @var int $gesamt @var int $seite @var int $seiten @var array $filter @var array $jahre */
+/** @var array $steine @var int $gesamt @var int $seite @var int $seiten @var array $filter @var array $jahre @var array $schwellen */
 use Stolpersteine\Website\Bilder;
 use Stolpersteine\Website\Format;
 use Stolpersteine\Website\Links;
@@ -12,6 +12,16 @@ $query = fn(array $neu) => '/steine?' . http_build_query(array_filter(array_merg
 ], $neu), fn($v) => $v !== null && $v !== '' && $v !== false));
 ?>
 <h1>Stolpersteine</h1>
+
+<?php if ($schwellen !== []): ?>
+    <details class="schwellen-uebersicht">
+        <summary><?= mz(count($schwellen), 'Stolperschwelle', 'Stolperschwellen') ?> anzeigen
+            <span class="gedaempft">– Stolperschwellen erinnern an Gruppen von Menschen, etwa an einer Institution, einem Heim oder einer Firma.</span></summary>
+        <div class="kachelraster kachelraster-klein">
+            <?php foreach ($schwellen as $s): ?><?= $view->teil('teile/steinkachel', ['s' => $s, 'mitOrt' => true]) ?><?php endforeach; ?>
+        </div>
+    </details>
+<?php endif; ?>
 
 <form class="filterleiste" action="/steine" method="get">
     <label>Verlegejahr

@@ -6,12 +6,13 @@ use Stolpersteine\Website\Links;
 $wpListe = Links::wikipedia($stadtteil['wikipedia_stolpersteine']);
 $wpTeil  = Links::wikipedia($stadtteil['wikipedia_stadtteil']);
 $kartenOrte = array_values(array_filter(array_map(fn($o) => $o['lat'] !== null ? [
-    'lat' => (float) $o['lat'], 'lon' => (float) $o['lon'], 'titel' => Format::adresse($o), 'n' => (int) $o['steine'], 'url' => Links::ort($o),
+    'lat' => (float) $o['lat'], 'lon' => (float) $o['lon'], 'titel' => Format::adresse($o), 'n' => (int) $o['steine'], 's' => (int) $o['schwellen'], 'url' => Links::ort($o),
 ] : null, $orte)));
 ?>
 <h1><?= e($titel) ?></h1>
 <p class="einleitung">
     <?= mz((int) $stadtteil['steine'], 'Stolperstein', 'Stolpersteine') ?> für <?= mz((int) $stadtteil['personen'], 'Person', 'Personen') ?>
+    <?php if ((int) $stadtteil['schwellen'] > 0): ?>und <?= mz((int) $stadtteil['schwellen'], 'Stolperschwelle', 'Stolperschwellen') ?><?php endif; ?>
     an <?= mz((int) $stadtteil['orte'], 'Verlegeort', 'Verlegeorten') ?>.
 </p>
 
