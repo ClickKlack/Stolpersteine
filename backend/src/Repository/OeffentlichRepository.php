@@ -16,7 +16,8 @@ use Stolpersteine\Config\Logger;
 class OeffentlichRepository
 {
     /** Bedingung für sichtbare Steine (Alias s) */
-    public const FREI = "s.status = 'freigegeben'";
+    // Stolperschwellen (typ = schwelle) bleiben bis zur Umstellung der Website (Phase 2c) unsichtbar
+    public const FREI = "s.status = 'freigegeben' AND s.typ = 'stein'";
 
     /** Bedingung für zeigbare Fotos (Alias als Parameter): eigenes Foto oder Lizenzangabe */
     public static function fotoErlaubt(string $a): string

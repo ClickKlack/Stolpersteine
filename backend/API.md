@@ -634,6 +634,13 @@ CRUD für Lokationen. Erfordert **Admin**.
 
 ## Stolpersteine
 
+Ein Datensatz ist entweder ein **Stolperstein** (`typ = "stein"`, genau eine Person über `person_id`)
+oder eine **Stolperschwelle** (`typ = "schwelle"`): Erinnerung an eine Gruppe am Ort einer Institution,
+`person_id` ist `null`, Pflichtfeld `bezeichnung`; dazu `beschreibung` (Wikitext), `wikipedia_name`
+(Artikel zur Institution), `anzahl_personen`. Die Personen, die eine Schwelle nennt, stehen in `personen`
+(siehe [Genannte Personen](#post-apistolpersteineidpersonen)). Alle übrigen Felder gelten für beide Typen.
+Öffentliche Website und Exporte zeigen Schwellen erst nach Phase 2c/2d des Entwicklungspakets.
+
 ### `GET /api/stolpersteine`
 Liste aller Stolpersteine. Optional filterbar.
 
@@ -641,7 +648,8 @@ Liste aller Stolpersteine. Optional filterbar.
 
 | Parameter | Beschreibung |
 |---|---|
-| `name` | Teilsuche (LIKE) in Vorname, Nachname und Geburtsname der verknüpften Person (OR) |
+| `name` | Teilsuche (LIKE) in Vorname, Nachname und Geburtsname der verknüpften Person (OR); bei Schwellen auch Bezeichnung und genannte Personen |
+| `typ` | `stein` oder `schwelle` |
 | `status` | Exakt: `neu`, `validierung`, `freigegeben`, `archiviert`, `fehlerhaft`, `abgleich_wikipedia`, `abgleich_osm`, `abgleich_wikidata` |
 | `zustand` | Exakt: `verfuegbar`, `stein_fehlend`, `kein_stein`, `beschaedigt`, `unleserlich` |
 | `stadtteil` | Teilsuche (LIKE) |
@@ -658,8 +666,12 @@ Liste aller Stolpersteine. Optional filterbar.
   "data": [
     {
       "id": 1,
+      "typ": "stein",
       "person_id": 1,
       "verlegeort_id": 1,
+      "bezeichnung": null,
+      "anzahl_personen": null,
+      "personen_anzahl": 0,
       "vorname": "Anna",
       "nachname": "Schmidt",
       "strasse_aktuell": "Hegelstraße",
@@ -762,6 +774,8 @@ Einen Stolperstein per ID abrufen.
 ```
 
 > `suchindex_aktualisiert_am` ist `null`, wenn kein Suchindexeintrag existiert.
+> Bei Schwellen enthält `personen` die genannten Personen in ihrer Reihenfolge
+> (`person_id`, `reihenfolge`, `bemerkung`, `titel`, `vorname`, `nachname`, …), bei Steinen ist es `[]`.
 
 ---
 
@@ -769,6 +783,29 @@ Einen Stolperstein per ID abrufen.
 Stolperstein aktualisieren. Erfordert Login.
 
 **Antwort `200`:** aktualisierter Datensatz. Suchindex wird automatisch aktualisiert.
+
+**Validierung (POST und PUT):** `typ` (Standard `stein`) muss `stein` oder `schwelle` sein. Stein: `person_id`
+ist Pflicht, Schwellenfelder werden geleert. Schwelle: `bezeichnung` ist Pflicht, `anzahl_personen` eine Zahl ≥ 0,
+`person_id` wird geleert. Freigabe (Status ≠ `validierung`): beim Stein müssen Person und Verlegeort `ok` sein,
+bei der Schwelle nur der Verlegeort. Eine Schwelle, die noch Personen nennt, kann nicht zum Stein werden (`422`).
+
+---
+
+### `POST /api/stolpersteine/{id}/personen`
+Person auf einer Stolperschwelle nennen (am Ende der Liste); ist sie schon genannt, wird nur `bemerkung` geändert.
+Erfordert Login. Body: `{ "person_id": 12, "bemerkung": "Heimleiter" }`.
+**Antwort `200`:** die Personenliste der Schwelle. `404` Schwelle fehlt, `422` kein Schwellen-Datensatz oder Person unbekannt.
+
+### `PUT /api/stolpersteine/{id}/personen/reihenfolge`
+Reihenfolge setzen. Body: `{ "person_ids": [12, 7] }`; nicht genannte Personen folgen in bisheriger Reihenfolge.
+**Antwort `200`:** die Personenliste.
+
+### `DELETE /api/stolpersteine/{id}/personen/{personId}`
+Person von der Schwelle lösen. **Antwort `200`:** die Personenliste; `404`, wenn sie nicht genannt war.
+
+> Alle drei schreiben einen Audit-Eintrag (`stolperstein_personen`, alte und neue Liste) und aktualisieren den Suchindex.
+> Personen, die auf einer Schwelle stehen, lassen sich nicht löschen (`409`); `GET /api/personen/{id}` liefert
+> sie unter `schwellen`, `GET /api/personen` zählt sie als `schwellen_anzahl`.
 
 ---
 

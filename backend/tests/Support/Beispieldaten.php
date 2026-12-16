@@ -137,6 +137,18 @@ final class Beispieldaten
             'foto_lizenz_url' => 'https://creativecommons.org/licenses/by-sa/4.0',
         ]);
 
+        // Stolperschwelle (freigegeben) am Krökentor: nennt Rosa Cohn (hat auch einen Stein)
+        // und Hans Schwelle (nur auf der Schwelle). Am Ende angelegt, damit die IDs oben gleich bleiben.
+        $id['p_schwelle'] = Fabrik::person(['vorname' => 'Hans', 'nachname' => 'Schwelle', 'geburtsdatum' => '1880-05-01']);
+        $id['s_schwelle'] = Fabrik::schwelle([
+            'verlegeort_id' => $id['ort_kroekentor'],
+            'bezeichnung'   => 'Israelitisches Altenheim',
+            'beschreibung'  => "Das Altenheim der [[Synagogengemeinde zu Magdeburg|Synagogengemeinde]] bestand bis 1942.",
+            'wikipedia_name' => 'Israelitisches Altenheim (Magdeburg)',
+            'anzahl_personen' => 30,
+            'inschrift'     => "AUS DIESEM ALTENHEIM\nWURDEN 1942 30 MENSCHEN\nDEPORTIERT UND ERMORDET",
+        ], [$id['p_cohn_rosa'], $id['p_schwelle']]);
+
         return $id;
     }
 }

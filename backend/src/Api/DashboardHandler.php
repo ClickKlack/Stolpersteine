@@ -62,6 +62,12 @@ class DashboardHandler extends BaseHandler
         }
         $steineGesamt = array_sum($steineStatus);
 
+        // --- Stolpersteine nach Typ (Stein / Stolperschwelle) ---
+        $steineTyp = ['stein' => 0, 'schwelle' => 0];
+        foreach ($pdo->query('SELECT typ, COUNT(*) AS n FROM stolpersteine GROUP BY typ')->fetchAll() as $r) {
+            $steineTyp[$r['typ']] = (int) $r['n'];
+        }
+
         // --- Stolpersteine nach Zustand ---
         $rows = $pdo->query('SELECT zustand, COUNT(*) AS n FROM stolpersteine GROUP BY zustand')->fetchAll();
         $steineZustand = [];
@@ -124,6 +130,7 @@ class DashboardHandler extends BaseHandler
             'stolpersteine' => [
                 'gesamt'     => $steineGesamt,
                 'status'     => $steineStatus,
+                'typ'        => $steineTyp,
                 'zustand'    => $steineZustand,
                 'stadtteile' => array_values($steineStadtteile),
             ],

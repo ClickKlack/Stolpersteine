@@ -43,9 +43,10 @@ class SuchindexService
     public function updateForPerson(int $personId): void
     {
         $stmt = $this->pdo->prepare(
-            'SELECT id FROM stolpersteine WHERE person_id = ?'
+            'SELECT id FROM stolpersteine WHERE person_id = ?
+             UNION SELECT stolperstein_id FROM stolperstein_personen WHERE person_id = ?'
         );
-        $stmt->execute([$personId]);
+        $stmt->execute([$personId, $personId]);
         foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $steinId) {
             $this->update((int) $steinId);
         }
@@ -76,13 +77,18 @@ class SuchindexService
     private function loadStoneData(int $id): ?array
     {
         $stmt = $this->pdo->prepare(
-            'SELECT s.id, s.inschrift, s.hinweis, s.verlegedatum,
+            'SELECT s.id, s.typ, s.bezeichnung, s.beschreibung, s.inschrift, s.hinweis, s.verlegedatum,
+                    (SELECT GROUP_CONCAT(CONCAT_WS(\' \', pp.titel, pp.vorname, pp.nachname,
+                                                   IF(pp.geburtsname IS NULL, NULL, CONCAT(\'geb. \', pp.geburtsname)))
+                                         ORDER BY sp.reihenfolge SEPARATOR \' \')
+                     FROM stolperstein_personen sp JOIN personen pp ON pp.id = sp.person_id
+                     WHERE sp.stolperstein_id = s.id) AS schwelle_personen,
                     p.titel, p.vorname, p.nachname, p.geburtsname, p.geburtsdatum, p.sterbedatum, p.biografie_kurz,
                     str.name AS strasse_aktuell, v.hausnummer_aktuell,
                     st.name  AS stadtteil, pl.plz AS plz_aktuell,
                     v.beschreibung AS ort_beschreibung, v.bemerkung_historisch
              FROM stolpersteine s
-             JOIN personen    p   ON p.id  = s.person_id
+             LEFT JOIN personen p ON p.id  = s.person_id
              JOIN verlegeorte v   ON v.id  = s.verlegeort_id
              LEFT JOIN adress_lokationen al  ON al.id  = v.adress_lokation_id
              LEFT JOIN strassen          str ON str.id = al.strasse_id
@@ -98,6 +104,9 @@ class SuchindexService
     private function buildPersonSection(array $stein): string
     {
         $teile = array_filter([
+            $stein['bezeichnung'],
+            $stein['schwelle_personen'],
+            Wikitext::klartext($stein['beschreibung']),
             $stein['titel'],
             $stein['vorname'],
             $stein['nachname'],
@@ -132,9 +141,10 @@ class SuchindexService
                 OR id IN (
                     SELECT dp.dokument_id FROM dokument_personen dp
                     WHERE dp.person_id = (SELECT person_id FROM stolpersteine WHERE id = ?)
+                       OR dp.person_id IN (SELECT person_id FROM stolperstein_personen WHERE stolperstein_id = ?)
                 )'
         );
-        $stmt->execute([$steinId, $steinId]);
+        $stmt->execute([$steinId, $steinId, $steinId]);
         $zeilen = $stmt->fetchAll();
 
         $teile = [];

@@ -209,8 +209,14 @@ CREATE TABLE IF NOT EXISTS verlegeorte (
 
 CREATE TABLE IF NOT EXISTS stolpersteine (
     id              INT             NOT NULL AUTO_INCREMENT,
-    person_id       INT             NOT NULL,
+    typ             ENUM('stein', 'schwelle') NOT NULL DEFAULT 'stein'
+                                    COMMENT 'stein = eine Person; schwelle = Gruppe, Personen über stolperstein_personen',
+    person_id       INT                         COMMENT 'Pflicht bei typ = stein, leer bei schwelle',
     verlegeort_id   INT             NOT NULL,
+    bezeichnung     VARCHAR(255)                COMMENT 'Nur Schwelle: Name der Gruppe/Institution',
+    beschreibung    TEXT                        COMMENT 'Nur Schwelle: Geschichte der Institution und Gruppe (Wikitext erlaubt)',
+    wikipedia_name  VARCHAR(255)                COMMENT 'Nur Schwelle: Wikipedia-Artikel zur Institution',
+    anzahl_personen INT                         COMMENT 'Nur Schwelle: Zahl der Menschen, an die sie erinnert (falls bekannt)',
     verlegedatum    DATE,
     inschrift       TEXT,
     hinweis         TEXT            COMMENT 'Öffentlicher Hinweis zur Person; Wikipedia-Ort: ersetzt bei kein_stein, sonst angehängt (Wikitext erlaubt)',
@@ -251,7 +257,31 @@ CREATE TABLE IF NOT EXISTS stolpersteine (
     INDEX idx_status    (status),
     INDEX idx_zustand   (zustand),
     INDEX idx_wikidata  (wikidata_id_stein),
-    INDEX idx_osm       (osm_id)
+    INDEX idx_osm       (osm_id),
+    INDEX idx_stein_typ (typ)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ------------------------------------------------------------
+-- Personen, an die eine Stolperschwelle erinnert (n:m, sortiert)
+-- Eine Person kann zusätzlich einen eigenen Stein haben.
+-- ------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS stolperstein_personen (
+    id              INT             NOT NULL AUTO_INCREMENT,
+    stolperstein_id INT             NOT NULL,
+    person_id       INT             NOT NULL,
+    reihenfolge     INT             NOT NULL DEFAULT 0,
+    bemerkung       VARCHAR(255)                COMMENT 'z. B. Funktion in der Institution',
+    erstellt_am     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    erstellt_von    VARCHAR(100)    NOT NULL,
+    geaendert_am    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    geaendert_von   VARCHAR(100)    NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_sp_stein_person (stolperstein_id, person_id),
+    CONSTRAINT fk_sp_stein  FOREIGN KEY (stolperstein_id) REFERENCES stolpersteine(id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_sp_person FOREIGN KEY (person_id)       REFERENCES personen(id)      ON UPDATE CASCADE,
+    INDEX idx_sp_person (person_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 

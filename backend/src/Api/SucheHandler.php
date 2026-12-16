@@ -29,12 +29,12 @@ class SucheHandler extends BaseHandler
         }
 
         $pdo    = Database::connection();
-        $select = 's.id, s.status, s.zustand, s.verlegedatum,
+        $select = 's.id, s.typ, s.bezeichnung, s.status, s.zustand, s.verlegedatum,
                    s.wikidata_id_stein, s.osm_id,
                    p.titel, p.vorname, p.nachname,
                    str.name AS strasse_aktuell, v.hausnummer_aktuell,
                    st.name  AS stadtteil';
-        $joins  = 'JOIN personen    p   ON p.id  = s.person_id
+        $joins  = 'LEFT JOIN personen p ON p.id  = s.person_id
                    JOIN verlegeorte v   ON v.id  = s.verlegeort_id
                    LEFT JOIN adress_lokationen al  ON al.id  = v.adress_lokation_id
                    LEFT JOIN strassen          str ON str.id = al.strasse_id
@@ -78,7 +78,7 @@ class SucheHandler extends BaseHandler
         if ($where !== []) {
             $sql .= ' WHERE ' . implode(' AND ', $where);
         }
-        $sql .= $hatVolltext ? ' ORDER BY relevanz DESC' : ' ORDER BY st.name, p.nachname';
+        $sql .= $hatVolltext ? ' ORDER BY relevanz DESC' : ' ORDER BY st.name, COALESCE(p.nachname, s.bezeichnung)';
         $sql .= ' LIMIT 200';
 
         // Bei Volltext: q kommt zweimal (SELECT + WHERE), Rest danach

@@ -26,7 +26,7 @@ class PublicHandler extends BaseHandler
     public function statistiken(array $params): void
     {
         $steine = (int) $this->pdo->query(
-            "SELECT COUNT(*) FROM stolpersteine WHERE status = 'freigegeben'"
+            "SELECT COUNT(*) FROM stolpersteine WHERE status = 'freigegeben' AND typ = 'stein'"
         )->fetchColumn();
 
         $personen = (int) $this->pdo->query(

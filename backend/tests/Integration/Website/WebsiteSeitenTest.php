@@ -48,6 +48,15 @@ final class WebsiteSeitenTest extends WebsiteTestCase
         $this->assertStringNotContainsString('Verborgen', $steine);
     }
 
+    public function testStolperschwelleBisPhase2cUnsichtbar(): void
+    {
+        $this->seite('/stein/' . $this->id['s_schwelle'] . '-israelitisches-altenheim', 404);
+        foreach (['/', '/steine', '/personen', '/stadtteil/altstadt'] as $pfad) {
+            $this->assertStringNotContainsString('Altenheim', $this->seite($pfad), $pfad);
+        }
+        $this->assertStringNotContainsString('Hans', $this->seite('/personen'), 'nur auf der Schwelle genannt');
+    }
+
     public function testSteinseite(): void
     {
         $id   = $this->id['s_cohn_max'];

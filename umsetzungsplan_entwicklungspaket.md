@@ -136,6 +136,22 @@ Jeder Schritt (Teilschritte wie 2a, 2b … siehe Smoke-Tests) läuft so ab:
   - OSM-Tagging für Stolperschwellen (Wiki/taginfo, `memorial=stolperstein` + Zusatz-Tag oder eigener Wert).
   - Wikidata-Klasse für Stolperschwellen.
   - Commons-Kategorien („Stolperschwellen in …“).
+- **Ergebnis der Recherche (16.12.2026):**
+  - Wikipedia: `{{Stolpersteinliste Tabellenzeile}}` hat **keinen** Typ-Parameter. Listen mit Schwellen
+    (Wipperfürth, Leipzig, Dresden, Görlitz, Regensburg, Hamburg-Altstadt) führen sie in einem **eigenen Abschnitt**
+    mit kleiner Wikitable (Bild, Adresse + `{{Coordinate|…|name=Stolperschwelle <Institution>}}`, `{{DatumZelle}}`,
+    Inschrift mit fetter, ggf. verlinkter Institution, Anmerkungen). Nur Flensburg mischt sie in die Tabelle
+    („Name“ = „Stolperschwelle“). Zusätzlich `[[Kategorie:Stolperschwellen in Deutschland|<Ort>]]`.
+  - OSM: `historic=memorial` + `memorial=stolperschwelle` (60 Nodes, „in use“). `name` = Institution/Ereignis,
+    `inscription`, `memorial:addr`/`object:*`, `artist_name`, `material`, `start_date`, `wikidata`, `wikimedia_commons`;
+    keine Personen-Tags.
+  - Wikidata: Klasse **Q43638585** „Stolperschwelle“ (44 Items), Label „Stolperschwelle <Institution>“;
+    Eigenschaften wie beim Stein, P547 kaum genutzt.
+  - Commons: „Category:Stolperschwelle“ (Umbenennung in Plural „Stolperschwellen“ läuft seit 09/2026);
+    Stadtkategorien „Stolperschwellen in <Stadt>“, pro Schwelle „Stolperschwelle <Institution>“. Für Magdeburg und
+    Sachsen-Anhalt gibt es noch nichts.
+  - Folge für 2d: Wikipedia eigener Abschnitt statt Zeilenvorlage (Templates `schwellen_abschnitt`/`zeile_schwelle`),
+    OSM-Vorlage je Typ, Wikidata-Klasse je Typ, Commons-Kategorie „Stolperschwellen in Magdeburg“.
 - Wikipedia:
   - eigene Zeilenvorlage `zeile_schwelle` (neue Template-Version per Migration, alte `aktiv=0`)
   - Platzhalter `STEIN.TYP`, `SCHWELLE.BEZEICHNUNG`, `SCHWELLE.BEZEICHNUNG_LINK`, `SCHWELLE.BESCHREIBUNG`, `SCHWELLE.PERSONEN`, `SCHWELLE.ANZAHL`

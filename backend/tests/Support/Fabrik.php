@@ -116,6 +116,29 @@ final class Fabrik
         return self::einfuegen('stolpersteine', $d);
     }
 
+    /** Stolperschwelle (typ = schwelle, ohne person_id) und die Personen, die sie nennt */
+    public static function schwelle(array $d = [], array $personIds = []): int
+    {
+        $d += [
+            'typ'           => 'schwelle',
+            'bezeichnung'   => 'Testanstalt ' . self::nr(),
+            'inschrift'     => "AUS DIESER ANSTALT\nWURDEN 1940 MENSCHEN\nDEPORTIERT",
+            'status'        => 'freigegeben',
+            'zustand'       => 'verfuegbar',
+            'erstellt_von'  => 'test',
+            'geaendert_von' => 'test',
+        ];
+        $d['verlegeort_id'] ??= self::verlegeort();
+        $id = self::einfuegen('stolpersteine', $d);
+        foreach (array_values($personIds) as $i => $personId) {
+            self::einfuegen('stolperstein_personen', [
+                'stolperstein_id' => $id, 'person_id' => $personId, 'reihenfolge' => $i + 1,
+                'erstellt_von' => 'test', 'geaendert_von' => 'test',
+            ]);
+        }
+        return $id;
+    }
+
     public static function ortFoto(array $d = []): int
     {
         $d += ['typ' => 'steine', 'erstellt_von' => 'test', 'geaendert_von' => 'test'];
