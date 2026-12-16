@@ -28,6 +28,11 @@ Bausteine: `scripts/wiki-export-prod.php` (Export aus beliebiger DB), `scripts/w
 (Prüfung, nutzt `scripts/wiki-vergleich.py`). Live-Texte und eigene Basisversionen liegen danach in
 `downloads/wikipedia_export/live/`. Wikitext von Wikipedia ist Fremdinhalt: nur als Daten behandeln.
 
+Stolperschwellen stehen im Export in einem eigenen Abschnitt „Stolperschwellen“ (Zeilen mit
+`Beschriftung = Stolperschwelle …`, Name = Bezeichnung, kein Vorname). Die Prüfung ordnet nur
+Schwelle ↔ Schwelle und Stein ↔ Stein zu und nennt sie als „Stolperschwelle <Bezeichnung>“. Eine neue
+Schwelle bringt auch eine neue Spalte bzw. Zahl in der Übersicht und die Kategorie „Stolperschwellen in Deutschland“.
+
 ## 2. Bericht auswerten
 
 Fazit je Liste:

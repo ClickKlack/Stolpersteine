@@ -459,7 +459,7 @@ document.addEventListener('alpine:init', () => {
             tpl._ok     = false;
 
             // JSON-Validierung für Tags-Template
-            if (tpl.name === 'tags') {
+            if (tpl.name === 'tags' || tpl.name === 'tags_schwelle') {
                 try {
                     const parsed = JSON.parse(tpl.inhalt);
                     if (typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -643,6 +643,28 @@ document.addEventListener('alpine:init', () => {
                     { key: '[[DOK.URL]]', info: 'URL des Biografie-Dokuments der Person (für website); leer = Tag wird weggelassen' },
                 ]},
             ],
+            tags_schwelle: [
+                { gruppe: 'Stolperschwelle', items: [
+                    { key: '[[SCHWELLE.BEZEICHNUNG]]',    info: 'Bezeichnung der Schwelle (für name)' },
+                    { key: '[[SCHWELLE.WIKIPEDIA_NAME]]', info: 'Wikipedia-Artikel zur Institution (für subject:wikipedia: "de:[[SCHWELLE.WIKIPEDIA_NAME]]"; Tag entfällt, wenn leer)' },
+                ]},
+                { gruppe: 'Ort', items: [
+                    { key: '[[ORT.STRASSE]]',    info: 'Straßenname (für object:street)' },
+                    { key: '[[ORT.HAUSNUMMER]]', info: 'Hausnummer (für object:housenumber)' },
+                    { key: '[[ORT.PLZ]]',        info: 'Postleitzahl (für object:postcode)' },
+                    { key: '[[ORT.STADTTEIL]]',  info: 'Stadtteil (für object:suburb)' },
+                    { key: '[[ORT.ADRESSE_KURZ]]', info: 'Straße Hausnummer, Stadt (für memorial:addr)' },
+                    { key: '[[ORT.STADT]]',      info: 'Stadtname (für object:city)' },
+                ]},
+                { gruppe: 'Schwelle (Datensatz)', items: [
+                    { key: '[[STEIN.INSCHRIFT_OSM]]',      info: 'Inschrift fortlaufend, Zeilenumbrüche als Leerzeichen (für inscription)' },
+                    { key: '[[STEIN.VERLEGEDATUM_ISO]]',   info: 'Verlegedatum ISO YYYY-MM-DD (für start_date)' },
+                    { key: '[[STEIN.WIKIDATA_ID]]',        info: 'Wikidata-ID der Schwelle (für wikidata)' },
+                    { key: '[[STEIN.OSM_ID]]',             info: 'OSM-ID' },
+                    { key: '[[STEIN.WIKIMEDIA_COMMONS_URL]]', info: 'Link auf die Commons-Dateiseite (für image)' },
+                    { key: '[[STEIN.WIKIMEDIA_COMMONS]]',  info: 'Wikimedia-Commons-Dateiname ohne „File:“ (für wikimedia_commons)' },
+                ]},
+            ],
         },
 
         osmPlatzhalterEinfuegen(tpl, placeholder) {
@@ -688,6 +710,14 @@ document.addEventListener('alpine:init', () => {
             return this.istUebersicht()
                 ? '?uebersicht=1'
                 : '?stadtteil_id=' + this.gewaehlterStadtteil.id;
+        },
+
+        osmTemplateTitel(name) {
+            return {
+                abfrage:       'Overpass-Abfrage (abfrage)',
+                tags:          'Tag-Mapping Stolpersteine (tags)',
+                tags_schwelle: 'Tag-Mapping Stolperschwellen (tags_schwelle)',
+            }[name] || name;
         },
 
         templateTitel(name) {

@@ -770,15 +770,17 @@ class ExportService
      */
     public function osmExport(?int $stadtteilId): array
     {
-        $tplTags = $this->templateRepo->findAktiv('osm', 'tags');
-        if ($tplTags === null) {
-            Logger::get()->error('OSM-Export fehlgeschlagen: Tags-Template fehlt');
-            throw new \RuntimeException('Kein aktives OSM-Tags-Template gefunden (name="tags", zielsystem="osm").');
-        }
+        $mappings = $this->osmMappings('OSM-Export');
 
-        $steine = $this->ohneGedenkeintraege($stadtteilId !== null
-            ? $this->loadSteineForStadtteil($stadtteilId)
-            : $this->loadAlleSteineFreigegeben());
+        // Steine, danach Stolperschwellen (memorial=stolperschwelle, eigenes Tag-Template)
+        $steine = array_merge(
+            $this->ohneGedenkeintraege($stadtteilId !== null
+                ? $this->loadSteineForStadtteil($stadtteilId)
+                : $this->loadAlleSteineFreigegeben()),
+            $stadtteilId !== null
+                ? $this->loadSchwellenForStadtteil($stadtteilId)
+                : $this->loadAlleSchwellenFreigegeben()
+        );
 
         $stadtteilName = null;
         if ($stadtteilId !== null) {
@@ -786,32 +788,9 @@ class ExportService
             $stadtteilName = $st['name'] ?? null;
         }
 
-        $mapping = json_decode($tplTags['inhalt'], true);
-        if (!is_array($mapping)) {
-            throw new \RuntimeException('OSM-Tags-Template enthält kein gültiges JSON.');
-        }
-
         $result = [];
         foreach ($steine as $stein) {
-            $tags = [];
-            foreach ($mapping as $tag => $platzhalter) {
-                $wert = $this->renderOsmWert((string) $platzhalter, $stein);
-                if ($wert !== '') {
-                    $tags[$tag] = $wert;
-                }
-            }
-            $result[] = [
-                'lokal_id'    => (int) $stein['id'],
-                'person'      => trim(($stein['nachname'] ?? '') . ', ' . $this->vornameMitTitel($stein)),
-                'adresse'     => trim(($stein['strasse'] ?? '') . ' ' . ($stein['hausnummer'] ?? '')),
-                'osm_id'      => $stein['osm_id'] ? (int) $stein['osm_id'] : null,
-                'stadtteil'   => $stein['stadtteil'] ?? null,
-                'koordinaten' => [
-                    'lat' => $stein['lat'] !== null ? (float) $stein['lat'] : null,
-                    'lon' => $stein['lon'] !== null ? (float) $stein['lon'] : null,
-                ],
-                'tags'        => $tags,
-            ];
+            $result[] = $this->osmEintrag($stein, $mappings);
         }
 
         Logger::get()->info('OSM-Export erzeugt', [
@@ -841,51 +820,93 @@ class ExportService
             Logger::get()->error('OSM-Diff fehlgeschlagen: Abfrage-Template fehlt');
             throw new \RuntimeException('Kein aktives OSM-Abfrage-Template gefunden (name="abfrage", zielsystem="osm").');
         }
-        $tplTags = $this->templateRepo->findAktiv('osm', 'tags');
-        if ($tplTags === null) {
-            Logger::get()->error('OSM-Diff fehlgeschlagen: Tags-Template fehlt');
-            throw new \RuntimeException('Kein aktives OSM-Tags-Template gefunden (name="tags", zielsystem="osm").');
-        }
-        $mapping = json_decode($tplTags['inhalt'], true);
-        if (!is_array($mapping)) {
-            throw new \RuntimeException('OSM-Tags-Template enthält kein gültiges JSON.');
-        }
+        $mappings = $this->osmMappings('OSM-Diff');
 
         $stadtName = $this->loadKonfigurationswert('stadt_name') ?? '';
         $query = strtr($tplAbfrage['inhalt'], ['[[STADT.NAME]]' => $stadtName]);
         $osmNodes = $this->fetchOverpass($query);
 
-        // ALLE Steine laden (alle Status) und Tags für jeden rendern
-        $rohdaten = $this->ohneGedenkeintraege($stadtteilId !== null
-            ? $this->loadSteineAlleStatusFuerStadtteil($stadtteilId)
-            : $this->loadSteineAlleStatus());
+        // ALLE Steine und Schwellen laden (alle Status) und Tags für jeden rendern
+        $rohdaten = array_merge(
+            $this->ohneGedenkeintraege($stadtteilId !== null
+                ? $this->loadSteineAlleStatusFuerStadtteil($stadtteilId)
+                : $this->loadSteineAlleStatus()),
+            $stadtteilId !== null
+                ? $this->loadSteineQuery('WHERE st.id = ?', [$stadtteilId], allStatus: true, typ: 'schwelle')
+                : $this->loadSteineQuery('', [], allStatus: true, typ: 'schwelle')
+        );
 
         $alleSteineVerarbeitet = [];
         foreach ($rohdaten as $stein) {
-            $tags = [];
-            foreach ($mapping as $tag => $platzhalter) {
-                $wert = $this->renderOsmWert((string) $platzhalter, $stein);
-                if ($wert !== '') {
-                    $tags[$tag] = $wert;
-                }
-            }
-            $alleSteineVerarbeitet[] = [
-                'lokal_id'    => (int) $stein['id'],
-                'person'      => trim(($stein['nachname'] ?? '') . ', ' . $this->vornameMitTitel($stein)),
-                'adresse'     => trim(($stein['strasse'] ?? '') . ' ' . ($stein['hausnummer'] ?? '')),
-                'osm_id'      => $stein['osm_id'] ? (int) $stein['osm_id'] : null,
-                'stadtteil'   => $stein['stadtteil'] ?? null,
-                'status'      => $stein['status'] ?? '',
-                'koordinaten' => [
-                    'lat' => $stein['lat'] !== null ? (float) $stein['lat'] : null,
-                    'lon' => $stein['lon'] !== null ? (float) $stein['lon'] : null,
-                ],
-                'tags' => $tags,
-            ];
+            $alleSteineVerarbeitet[] = $this->osmEintrag($stein, $mappings, mitStatus: true);
         }
 
         $matching = $this->matchOsmNodes($alleSteineVerarbeitet, $osmNodes);
         return $this->buildOsmDiff($matching, $osmNodes);
+    }
+
+    /**
+     * Aktive Tag-Templates: „tags“ für Steine, „tags_schwelle“ für Stolperschwellen.
+     * Fehlt das Schwellen-Template, werden Schwellen nicht exportiert (Warnung im Log).
+     *
+     * @return array{stein: array<string,string>, schwelle: array<string,string>|null}
+     */
+    private function osmMappings(string $kontext): array
+    {
+        $tplTags = $this->templateRepo->findAktiv('osm', 'tags');
+        if ($tplTags === null) {
+            Logger::get()->error($kontext . ' fehlgeschlagen: Tags-Template fehlt');
+            throw new \RuntimeException('Kein aktives OSM-Tags-Template gefunden (name="tags", zielsystem="osm").');
+        }
+        $stein = json_decode($tplTags['inhalt'], true);
+        if (!is_array($stein)) {
+            throw new \RuntimeException('OSM-Tags-Template enthält kein gültiges JSON.');
+        }
+        $schwelle = null;
+        $tplSchwelle = $this->templateRepo->findAktiv('osm', 'tags_schwelle');
+        if ($tplSchwelle !== null) {
+            $schwelle = json_decode($tplSchwelle['inhalt'], true);
+            if (!is_array($schwelle)) {
+                throw new \RuntimeException('OSM-Tags-Template „tags_schwelle“ enthält kein gültiges JSON.');
+            }
+        }
+        return ['stein' => $stein, 'schwelle' => $schwelle];
+    }
+
+    /** Ein Eintrag des OSM-Exports bzw. -Diffs: Tags aus dem Template passend zum Typ */
+    private function osmEintrag(array $stein, array $mappings, bool $mitStatus = false): array
+    {
+        $istSchwelle = ($stein['typ'] ?? 'stein') === 'schwelle';
+        $mapping     = $istSchwelle ? $mappings['schwelle'] : $mappings['stein'];
+        if ($mapping === null) {
+            Logger::get()->warning('OSM: Template „tags_schwelle“ fehlt, Schwelle ohne Tags', ['stein_id' => (int) $stein['id']]);
+            $mapping = [];
+        }
+        $tags = [];
+        foreach ($mapping as $tag => $platzhalter) {
+            $wert = $this->renderOsmWert((string) $platzhalter, $stein);
+            if ($wert !== '') {
+                $tags[$tag] = $wert;
+            }
+        }
+        $eintrag = [
+            'lokal_id'    => (int) $stein['id'],
+            'person'      => $istSchwelle
+                ? 'Stolperschwelle ' . trim((string) ($stein['bezeichnung'] ?? ''))
+                : trim(($stein['nachname'] ?? '') . ', ' . $this->vornameMitTitel($stein)),
+            'adresse'     => trim(($stein['strasse'] ?? '') . ' ' . ($stein['hausnummer'] ?? '')),
+            'osm_id'      => $stein['osm_id'] ? (int) $stein['osm_id'] : null,
+            'stadtteil'   => $stein['stadtteil'] ?? null,
+        ];
+        if ($mitStatus) {
+            $eintrag['status'] = $stein['status'] ?? '';
+        }
+        $eintrag['koordinaten'] = [
+            'lat' => $stein['lat'] !== null ? (float) $stein['lat'] : null,
+            'lon' => $stein['lon'] !== null ? (float) $stein['lon'] : null,
+        ];
+        $eintrag['tags'] = $tags;
+        return $eintrag;
     }
 
     /**
@@ -1175,6 +1196,10 @@ class ExportService
         $offen = function (array $stein) use (&$gematchteLokalIds): bool {
             return $stein['status'] === 'freigegeben' && !isset($gematchteLokalIds[$stein['lokal_id']]);
         };
+        // Pass 2–4 ordnen nur Knoten desselben Typs zu (memorial=stolperstein bzw. stolperschwelle):
+        // sonst „fände“ eine Schwelle den Stein daneben und umgekehrt
+        $gleicherTyp = fn(array $stein, array $node): bool =>
+            ($node['tags']['memorial'] ?? 'stolperstein') === ($stein['tags']['memorial'] ?? 'stolperstein');
         $zuordnen = function (array $stein, array $node, string $typ) use (&$gematchte, &$gematchteOsmIds, &$gematchteLokalIds): void {
             $gematchteOsmIds[$node['id']]         = true;
             $gematchteLokalIds[$stein['lokal_id']] = true;
@@ -1193,7 +1218,7 @@ class ExportService
             if (!$offen($stein)) continue;
             $qid = $stein['tags']['wikidata'] ?? '';
             $kandidaten = $qid !== '' ? ($osmByWikidata[$qid] ?? []) : [];
-            $kandidaten = array_values(array_filter($kandidaten, fn($n) => !isset($gematchteOsmIds[$n['id']])));
+            $kandidaten = array_values(array_filter($kandidaten, fn($n) => !isset($gematchteOsmIds[$n['id']]) && $gleicherTyp($stein, $n)));
             if (count($kandidaten) === 1) {
                 $zuordnen($stein, $kandidaten[0], 'wikidata');
             }
@@ -1210,7 +1235,7 @@ class ExportService
             $kandidaten = [];
             foreach ($osmNodes as $node) {
                 if (isset($gematchteOsmIds[$node['id']])) continue;
-                if (($node['tags']['name'] ?? '') !== $name) continue;
+                if (($node['tags']['name'] ?? '') !== $name || !$gleicherTyp($stein, $node)) continue;
                 if ($this->haversine($lat, $lon, $node['lat'], $node['lon']) <= 15.0) {
                     $kandidaten[] = $node;
                 }
@@ -1230,7 +1255,7 @@ class ExportService
             $naechsterNode    = null;
             $naechsterAbstand = PHP_FLOAT_MAX;
             foreach ($osmNodes as $node) {
-                if (isset($gematchteOsmIds[$node['id']])) continue;
+                if (isset($gematchteOsmIds[$node['id']]) || !$gleicherTyp($stein, $node)) continue;
                 $abstand = $this->haversine($lat, $lon, $node['lat'], $node['lon']);
                 if ($abstand < $naechsterAbstand) {
                     $naechsterAbstand = $abstand;
@@ -1587,6 +1612,10 @@ class ExportService
             '[[STEIN.OSM_ID]]'            => $stein['osm_id'] !== null ? (string)$stein['osm_id'] : '',
             '[[STEIN.STATUS]]'            => $stein['status']               ?? '',
             '[[STEIN.ZUSTAND]]'           => $stein['zustand']              ?? '',
+
+            // Stolperschwelle (OSM; im Wikipedia-Export ergänzt schwellenVars() weitere SCHWELLE.*)
+            '[[SCHWELLE.BEZEICHNUNG]]'    => trim((string) ($stein['bezeichnung'] ?? '')),
+            '[[SCHWELLE.WIKIPEDIA_NAME]]' => trim((string) ($stein['schwelle_wikipedia_name'] ?? '')),
 
             '[[DOK.URL]]'         => $stein['dok_url']                      ?? '',
             '[[DOK.DATEINAME]]'   => $stein['dok_dateiname']                ?? '',

@@ -85,4 +85,19 @@
     <tag k='object:country' v='DE'/>
     <tag k='network' v='Stolpersteine Magdeburg'/>
   </node>
+  <node id='-5' action='modify' visible='true' lat='52.1350000' lon='11.6400000'>
+    <tag k='historic' v='memorial'/>
+    <tag k='memorial' v='stolperschwelle'/>
+    <tag k='name' v='Israelitisches Altenheim'/>
+    <tag k='inscription' v='AUS DIESEM ALTENHEIM WURDEN 1942 30 MENSCHEN DEPORTIERT UND ERMORDET'/>
+    <tag k='subject:wikipedia' v='de:Israelitisches Altenheim (Magdeburg)'/>
+    <tag k='memorial:addr' v='Krökentorstraße 3a, Magdeburg'/>
+    <tag k='object:street' v='Krökentorstraße'/>
+    <tag k='object:housenumber' v='3a'/>
+    <tag k='object:postcode' v='39104'/>
+    <tag k='object:suburb' v='Altstadt'/>
+    <tag k='object:city' v='Magdeburg'/>
+    <tag k='object:country' v='DE'/>
+    <tag k='network' v='Stolpersteine Magdeburg'/>
+  </node>
 </osm>

@@ -139,8 +139,34 @@
                 "object:country": "DE",
                 "network": "Stolpersteine Magdeburg"
             }
+        },
+        {
+            "lokal_id": 8,
+            "person": "Stolperschwelle Israelitisches Altenheim",
+            "adresse": "Krökentorstraße 3a",
+            "osm_id": null,
+            "stadtteil": "Altstadt",
+            "koordinaten": {
+                "lat": 52.135,
+                "lon": 11.64
+            },
+            "tags": {
+                "historic": "memorial",
+                "memorial": "stolperschwelle",
+                "name": "Israelitisches Altenheim",
+                "inscription": "AUS DIESEM ALTENHEIM WURDEN 1942 30 MENSCHEN DEPORTIERT UND ERMORDET",
+                "subject:wikipedia": "de:Israelitisches Altenheim (Magdeburg)",
+                "memorial:addr": "Krökentorstraße 3a, Magdeburg",
+                "object:street": "Krökentorstraße",
+                "object:housenumber": "3a",
+                "object:postcode": "39104",
+                "object:suburb": "Altstadt",
+                "object:city": "Magdeburg",
+                "object:country": "DE",
+                "network": "Stolpersteine Magdeburg"
+            }
         }
     ],
     "stadtteil": null,
-    "anzahl": 5
+    "anzahl": 6
 }

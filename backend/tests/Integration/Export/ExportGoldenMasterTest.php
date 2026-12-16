@@ -111,4 +111,37 @@ final class ExportGoldenMasterTest extends DbTestCase
         $r = $this->export->osmDiff($this->id['altstadt']);
         $this->assertGolden('osm_diff_altstadt.json', self::json($r));
     }
+
+    public function testOsmSchwelleNurMitSchwellenknoten(): void
+    {
+        $schwelle = $this->id['s_schwelle'];
+        $export   = $this->export->osmExport($this->id['altstadt']);
+        $eintrag  = array_values(array_filter($export['steine'], fn($s) => $s['lokal_id'] === $schwelle))[0] ?? null;
+        $this->assertNotNull($eintrag, 'Freigegebene Schwelle gehört in den OSM-Export');
+        $this->assertSame('stolperschwelle', $eintrag['tags']['memorial']);
+        $this->assertSame('Israelitisches Altenheim', $eintrag['tags']['name']);
+        $this->assertEmpty(preg_grep('/^person:|^subject:wikidata$|^sorting_name$/', array_keys($eintrag['tags'])));
+
+        // Jeder Stein hat seinen Knoten (Match über den Namen); übrig bleibt ein Stein-Knoten direkt
+        // an der Schwelle: kein Match, weil der memorial-Typ nicht passt
+        $lat = $eintrag['koordinaten']['lat'];
+        $lon = $eintrag['koordinaten']['lon'];
+        $this->export->overpass = [];
+        $knoten = 900000100;
+        foreach ($export['steine'] as $s) {
+            if ($s['lokal_id'] !== $schwelle && $s['koordinaten']['lat'] !== null) {
+                $this->export->overpass[] = ['id' => $knoten++, 'lat' => $s['koordinaten']['lat'], 'lon' => $s['koordinaten']['lon'], 'tags' => $s['tags']];
+            }
+        }
+        $this->export->overpass[] = ['id' => 900000011, 'lat' => $lat, 'lon' => $lon, 'tags' => ['memorial' => 'stolperstein', 'name' => 'Irgendwer']];
+        $ids = fn(array $liste) => array_map(fn($g) => $g['lokal']['lokal_id'] ?? $g['lokal_id'] ?? null, $liste);
+        $r = $this->export->osmDiff($this->id['altstadt']);
+        $this->assertNotContains($schwelle, $ids($r['gematchte']));
+        $this->assertContains($schwelle, $ids($r['nur_lokal']));
+
+        // Schwellen-Knoten in der Nähe: Match
+        $this->export->overpass[] = ['id' => 900000012, 'lat' => $lat + 0.00005, 'lon' => $lon, 'tags' => ['memorial' => 'stolperschwelle']];
+        $r = $this->export->osmDiff($this->id['altstadt']);
+        $this->assertContains($schwelle, $ids($r['gematchte']));
+    }
 }

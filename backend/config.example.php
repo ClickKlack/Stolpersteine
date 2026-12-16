@@ -58,6 +58,7 @@ return [
         // 'autor'           => '[[User:Benutzername|Vorname Nachname]]',  // Standard: [[User:Benutzername|Benutzername]]
         // 'lizenz'          => '{{self|cc-by-sa-4.0}}',
         // 'dateiname_stein' => 'Stolperstein {stadt} {strasse} {hausnummer} {name}',
+        // 'dateiname_schwelle' => 'Stolperschwelle {stadt} {strasse} {hausnummer} {name}',  // {name} = Bezeichnung
         // 'dateiname_ort'   => 'Stolpersteine {stadt} {strasse} {hausnummer} {typ}',
     ],
 

@@ -4444,7 +4444,7 @@
                                                 <div style="margin-bottom:1.5rem;">
                                                     <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:0.4rem; flex-wrap:wrap; gap:0.5rem;">
                                                         <div>
-                                                            <strong x-text="tpl.name === 'abfrage' ? 'Overpass-Abfrage (abfrage)' : 'Tag-Mapping (tags)'"></strong>
+                                                            <strong x-text="osmTemplateTitel(tpl.name)"></strong>
                                                             <span style="font-size:0.75rem; color:var(--pico-muted-color); margin-left:0.5rem;"
                                                                   x-text="'Version ' + tpl.version + (tpl.geaendert_am ? ' · geändert ' + tpl.geaendert_am.substring(0,10) : '')"></span>
                                                         </div>
@@ -4465,8 +4465,9 @@
                                                     <p x-show="tpl.name === 'abfrage'" style="font-size:0.78rem; color:var(--pico-muted-color); margin-bottom:0.4rem;">
                                                         Overpass QL – wird stadtweit für den Abgleich verwendet. Platzhalter: <code>[[STADT.NAME]]</code>
                                                     </p>
-                                                    <p x-show="tpl.name === 'tags'" style="font-size:0.78rem; color:var(--pico-muted-color); margin-bottom:0.4rem;">
+                                                    <p x-show="tpl.name === 'tags' || tpl.name === 'tags_schwelle'" style="font-size:0.78rem; color:var(--pico-muted-color); margin-bottom:0.4rem;">
                                                         JSON-Objekt: OSM-Tag → Platzhalter oder Literalwert. Leere Werte werden weggelassen.
+                                                        <span x-show="tpl.name === 'tags_schwelle'">Gilt für Stolperschwellen (memorial=stolperschwelle); ohne person:*-Tags.</span>
                                                     </p>
                                                     <textarea :id="'osm-tpl-textarea-' + tpl.id"
                                                               x-model="tpl.inhalt"
