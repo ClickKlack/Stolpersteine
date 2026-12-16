@@ -158,7 +158,7 @@ $zahlen = array_filter([
         </ol>
     </section>
     <?php endif; ?>
-    <?= $view->teil('teile/nachweisliste', ['steine' => $steine]) ?>
+    <?= $view->teil('teile/nachweisliste', ['steine' => $steine, 'lageplan' => $lageplan->hatRaster() ? array_keys($lageplan->positionen) : []]) ?>
 
     <?php if (!empty($ort['bemerkung_historisch'])): ?>
         <section>

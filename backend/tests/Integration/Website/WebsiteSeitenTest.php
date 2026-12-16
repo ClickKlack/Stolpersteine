@@ -222,6 +222,25 @@ final class WebsiteSeitenTest extends WebsiteTestCase
         $this->assertStringNotContainsString('Verborgen', $html);
     }
 
+    public function testLageplanZuschnittHatEigenenBildnachweis(): void
+    {
+        // Max Cohn: eigenes Steinfoto (Menschenliste) und Zuschnitt aus dem Ortsfoto (Lageplan)
+        $z = \Stolpersteine\Tests\Support\Fabrik::einfuegen('verlegeort_foto_zuschnitte', [
+            'verlegeort_foto_id' => $this->id['foto_breiter_weg'], 'stolperstein_id' => $this->id['s_cohn_max'],
+            'ecken' => '[[0,0],[100,0],[100,100],[0,100]]', 'reihenfolge' => 1, 'dateipfad' => 'test/z_lageplan.jpg',
+            'erstellt_von' => 'test', 'geaendert_von' => 'test',
+        ]);
+        self::cacheLeeren();
+
+        $html = $this->seite('/ort/' . $this->id['ort_breiter_weg'] . '-breiter-weg-12');
+        $this->assertStringContainsString('src="/bild/zuschnitt/' . $z . '/320"', $html);
+        $this->assertStringContainsString('src="/bild/stein/' . $this->id['s_cohn_max'] . '/320"', $html);
+        $this->assertStringContainsString('Dr. Max Cohn (Lageplan):', $html);
+        $this->assertStringContainsString('Stolpersteine_Magdeburg_Breiter_Weg_12.jpg', $html);
+        $bilder = count(array_unique(preg_match_all('#src="/bild/[a-z]+/\d+#', $html, $m) ? $m[0] : []));
+        $this->assertGreaterThanOrEqual($bilder, preg_match_all('/class="nachweis(-klapp)?"/', $html), 'jedes Bild mit Nachweis');
+    }
+
     public function testSuche(): void
     {
         $this->assertStringContainsString('Cohn', $this->seite('/suche?q=Cohn'));
