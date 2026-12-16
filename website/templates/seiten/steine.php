@@ -55,7 +55,7 @@ $query = fn(array $neu) => '/steine?' . http_build_query(array_filter(array_merg
         <?php foreach ($steine as $s): $b = Bilder::fuerStein($s); ?>
             <tr>
                 <td class="steintabelle-bild">
-                    <?php if ($b): ?><img src="<?= e($b['klein']) ?>" alt="" loading="lazy" width="56" height="56">
+                    <?php if ($b): ?><img src="<?= e($b['klein']) ?>" srcset="<?= e($b['srcset_klein']) ?>" sizes="56px" alt="" loading="lazy" width="56" height="56">
                     <?php else: ?><span class="messing messing-mini" aria-hidden="true"></span><?php endif; ?>
                 </td>
                 <td><a href="<?= e(link_stein($s)) ?>"><?= e(Format::nameRegister($s)) ?></a>

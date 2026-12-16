@@ -309,6 +309,11 @@ Jeder Schritt (Teilschritte wie 2a, 2b … siehe Smoke-Tests) läuft so ab:
   Schwellen-Inschrift am Handy kleiner. Asset-Version 3.
 - Inschrift-Darstellung (auch der neuen Schwelle) und Lageplan im Hochformat prüfen.
 - Bildgrößen: `sizes`-Attribute prüfen, damit am Handy 320/800 statt 1600 geladen werden.
+  *Umsetzung 5c:* Varianten 160, 320, 480, 800, 1200, 1600. Hauptbilder/Galerie `srcset` 320–1600 (Handy mit
+  3-fach-Display: 1200 statt 1600), Mini-Vorschauen 160/320 mit festen `sizes` (56/72 px, Lageplan 8rem), Stadtteil-Kacheln
+  320/480 (am Handy volle Breite, vorher unscharf). Gemessen bei 390 px: Ortsseite 1087 → 755 kB (DPR 3) bzw. 398 kB (DPR 2),
+  Steinliste DPR 2: 320er → 160er, Startseite 898 → 622 kB (DPR 3); Stadtteile 163 → 359 kB (schärfere Kacheln).
+  `sizes` rechnen den Seitenrand ab (`calc(100vw - 2rem)`), sonst wählt ein 402-px-Handy mit DPR 2 knapp die 1200er.
 - Prüfung mit `scripts/check-website.sh`, dazu Playwright-Screenshots bei 360/390/430/768 px (nutzt das Node-Setup aus Phase 1) und Lighthouse-Mobile.
 
 ## Manuelle Smoke-Tests je Schritt (durch den Nutzer, vor jedem Commit)

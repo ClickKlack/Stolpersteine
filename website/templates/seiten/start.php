@@ -28,7 +28,7 @@ $kacheln = [
     <?php if ($startfoto): ?>
         <div class="einstieg-bild">
             <a href="<?= e($startfoto['ort']) ?>">
-                <?= $view->teil('teile/bild', ['bild' => $startfoto, 'sizes' => '(min-width: 60rem) 40vw, 100vw', 'eager' => true]) ?>
+                <?= $view->teil('teile/bild', ['bild' => $startfoto, 'sizes' => '(min-width: 60rem) 40vw, calc(100vw - 2rem)', 'eager' => true]) ?>
             </a>
         </div>
     <?php endif; ?>
@@ -98,7 +98,7 @@ $kacheln = [
             <li>
                 <a href="<?= e(Links::stadtteil($st['name'])) ?>" class="stadtteil-kachel">
                     <?php $kb = $st['ortfoto'] ? Bilder::fuerOrtfoto($st['ortfoto'], '') : null; if ($kb): ?>
-                        <img src="<?= e($kb['klein']) ?>" alt="" loading="lazy" decoding="async">
+                        <img src="<?= e($kb['klein']) ?>" srcset="<?= e($kb['srcset_kachel']) ?>" sizes="(min-width: 40rem) 16rem, calc(100vw - 2rem)" alt="" loading="lazy" decoding="async">
                     <?php endif; ?>
                     <span class="stadtteil-name"><?= e($st['name']) ?></span>
                     <span class="gedaempft"><?= mz((int) $st['steine'], 'Stein', 'Steine') ?> · <?= mz((int) $st['orte'], 'Ort', 'Orte') ?></span><?php if ($kb): ?><small class="stadtteil-nachweis"><span class="nachweis"><?= e(Bildnachweis::text($kb['nachweis'])) ?></span></small><?php endif; ?>

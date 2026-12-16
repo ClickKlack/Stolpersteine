@@ -18,7 +18,7 @@ $zustandText = [
     <div class="stein-kopf schwelle-kopf">
         <div class="stein-bild">
             <?php if ($bild): ?>
-                <?= $view->teil('teile/bild', ['bild' => $bild, 'sizes' => '(min-width: 70rem) 70rem, 100vw', 'eager' => true]) ?>
+                <?= $view->teil('teile/bild', ['bild' => $bild, 'sizes' => '(min-width: 70rem) 70rem, calc(100vw - 2rem)', 'eager' => true]) ?>
             <?php else: ?>
                 <?= $view->teil('teile/inschrift', ['inschrift' => $stein['inschrift'], 'name' => $name, 'klasse' => 'messing-schwelle', 'schwelle' => true]) ?>
             <?php endif; ?>

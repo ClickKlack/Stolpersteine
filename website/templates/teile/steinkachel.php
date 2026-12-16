@@ -17,7 +17,7 @@ $istSchwelle = Format::istSchwelle($s);
 <article class="steinkachel<?= $istSchwelle ? ' steinkachel-schwelle' : '' ?>">
     <a class="steinkachel-link" href="<?= e(link_stein($s)) ?>">
         <?php if ($b): ?>
-            <img src="<?= e($b['klein']) ?>" alt="" loading="lazy" decoding="async" width="320" height="320">
+            <img src="<?= e($b['klein']) ?>" srcset="<?= e($b['srcset_klein']) ?>" sizes="11rem" alt="" loading="lazy" decoding="async" width="320" height="320">
         <?php else: ?>
             <?= $view->teil('teile/inschrift', ['inschrift' => $s['inschrift'], 'name' => $name, 'klasse' => 'messing-klein' . ($istSchwelle ? ' messing-schwelle' : ''), 'schwelle' => $istSchwelle]) ?>
         <?php endif; ?>

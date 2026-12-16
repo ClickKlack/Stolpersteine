@@ -20,7 +20,8 @@ use Stolpersteine\Website\Konfig;
  */
 final class BildVarianten
 {
-    public const GROESSEN = [320, 800, 1600];
+    // 160: Mini-Vorschau (Listen); 480: Kacheln am Handy; 1200: Hauptbild am Handy mit 3-fach-Display (statt 1600)
+    public const GROESSEN = [160, 320, 480, 800, 1200, 1600];
     private const QUALITAET_JPEG = 82;
     private const QUALITAET_WEBP = 80;
 

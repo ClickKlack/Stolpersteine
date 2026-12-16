@@ -24,7 +24,7 @@ $dokumentLink = fn(array $d, string $ueberschrift) => $view->teil('teile/dokumen
     <div class="stein-kopf">
         <div class="stein-bild">
             <?php if ($bild): ?>
-                <?= $view->teil('teile/bild', ['bild' => $bild, 'sizes' => '(min-width: 50rem) 24rem, 100vw', 'eager' => true]) ?>
+                <?= $view->teil('teile/bild', ['bild' => $bild, 'sizes' => '(min-width: 50rem) 24rem, calc(100vw - 2rem)', 'eager' => true]) ?>
             <?php else: ?>
                 <?= $view->teil('teile/inschrift', ['inschrift' => $stein['inschrift'], 'name' => $name]) ?>
             <?php endif; ?>

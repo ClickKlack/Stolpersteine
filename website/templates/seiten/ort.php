@@ -38,7 +38,7 @@ $zahlen = array_filter([
     </header>
 
     <?php if ($hauptbild): ?>
-        <?= $view->teil('teile/bild', ['bild' => $hauptbild, 'sizes' => '(min-width: 70rem) 70rem, 100vw', 'eager' => true, 'klasse' => 'hauptbild']) ?>
+        <?= $view->teil('teile/bild', ['bild' => $hauptbild, 'sizes' => '(min-width: 70rem) 70rem, calc(100vw - 2rem)', 'eager' => true, 'klasse' => 'hauptbild']) ?>
     <?php endif; ?>
 
     <div class="ort-raster">
@@ -56,7 +56,7 @@ $zahlen = array_filter([
                            style="grid-row: <?= $pos['zeile'] ?>; grid-column: <?= $pos['spalte'] ?><?= $pos['breite'] > 1 ? ' / span ' . $pos['breite'] : '' ?>;"
                            title="<?= e(($pos['schwelle'] ? 'Stolperschwelle ' : '') . $name) ?>">
                             <?php if ($b): ?>
-                                <img src="<?= e($b['klein']) ?>" alt="<?= e(($pos['schwelle'] ? 'Stolperschwelle ' : 'Stolperstein für ') . $name) ?>" loading="lazy" decoding="async">
+                                <img src="<?= e($b['klein']) ?>" srcset="<?= e($b['srcset_klein']) ?>" sizes="<?= $pos['schwelle'] ? '(min-width: 40rem) 20rem, 90vw' : '8rem' ?>" alt="<?= e(($pos['schwelle'] ? 'Stolperschwelle ' : 'Stolperstein für ') . $name) ?>" loading="lazy" decoding="async">
                             <?php else: ?>
                                 <?= $view->teil('teile/inschrift', ['inschrift' => $s['inschrift'], 'name' => $name, 'klasse' => 'messing-zelle' . ($pos['schwelle'] ? ' messing-schwelle' : ''), 'schwelle' => $pos['schwelle']]) ?>
                             <?php endif; ?>
@@ -111,7 +111,7 @@ $zahlen = array_filter([
                 <li class="mensch mensch-schwelle">
                     <a href="<?= e(link_stein($s)) ?>" class="mensch-link">
                         <span class="mensch-bild">
-                            <?php if ($b): ?><img src="<?= e($b['klein']) ?>" alt="" loading="lazy" decoding="async">
+                            <?php if ($b): ?><img src="<?= e($b['klein']) ?>" srcset="<?= e($b['srcset_klein']) ?>" sizes="72px" alt="" loading="lazy" decoding="async">
                             <?php else: ?><span class="messing messing-mini messing-schwelle" aria-hidden="true"></span><?php endif; ?>
                         </span>
                         <span class="mensch-text">
@@ -141,7 +141,7 @@ $zahlen = array_filter([
                 <li class="mensch">
                     <a href="<?= e(link_stein($s)) ?>" class="mensch-link">
                         <span class="mensch-bild">
-                            <?php if ($b): ?><img src="<?= e($b['klein']) ?>" alt="" loading="lazy" decoding="async" width="96" height="96">
+                            <?php if ($b): ?><img src="<?= e($b['klein']) ?>" srcset="<?= e($b['srcset_klein']) ?>" sizes="72px" alt="" loading="lazy" decoding="async" width="96" height="96">
                             <?php else: ?><span class="messing messing-mini" aria-hidden="true"></span><?php endif; ?>
                         </span>
                         <span class="mensch-text">
@@ -172,7 +172,7 @@ $zahlen = array_filter([
             <h2>Weitere Fotos</h2>
             <div class="galerie">
                 <?php foreach ($galerie as $g): ?>
-                    <?= $view->teil('teile/bild', ['bild' => $g, 'sizes' => '(min-width: 50rem) 33vw, 100vw']) ?>
+                    <?= $view->teil('teile/bild', ['bild' => $g, 'sizes' => '(min-width: 50rem) 33vw, calc(100vw - 2rem)']) ?>
                 <?php endforeach; ?>
             </div>
         </section>

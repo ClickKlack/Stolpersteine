@@ -60,14 +60,17 @@ final class Bilder
 
     private static function bild(string $typ, int $id, string $alt, array $nachweis, ?float $verhaeltnis): array
     {
-        $srcset = implode(', ', array_map(fn($g) => Links::bild($typ, $id, $g) . ' ' . $g . 'w', BildService::GROESSEN));
+        $satz = static fn(array $groessen): string => implode(', ', array_map(fn($g) => Links::bild($typ, $id, $g) . ' ' . $g . 'w', $groessen));
         return [
             'typ'         => $typ,
             'id'          => $id,
             'src'         => Links::bild($typ, $id, 800),
             'klein'       => Links::bild($typ, $id, 320),
             'gross'       => Links::bild($typ, $id, 1600),
-            'srcset'      => $srcset,
+            // Hauptbilder/Galerie; Mini-Vorschau (56–130 px); Kacheln (am Handy volle Breite)
+            'srcset'        => $satz([320, 800, 1200, 1600]),
+            'srcset_klein'  => $satz([160, 320]),
+            'srcset_kachel' => $satz([320, 480]),
             'alt'         => $alt,
             'nachweis'    => $nachweis,
             'verhaeltnis' => $verhaeltnis,
