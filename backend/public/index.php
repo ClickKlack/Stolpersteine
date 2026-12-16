@@ -15,10 +15,10 @@ use Stolpersteine\Config\Logger;
 use Stolpersteine\Api\Router;
 use Stolpersteine\Api\Response;
 
-// Konfiguration laden
-Config::load(file_exists(__DIR__ . '/config.php')
+// Konfiguration laden (STST_CONFIG: abweichende Datei, nur für die automatisierten Tests)
+Config::load(getenv('STST_CONFIG') ?: (file_exists(__DIR__ . '/config.php')
     ? __DIR__ . '/config.php'
-    : __DIR__ . '/../config.php');
+    : __DIR__ . '/../config.php'));
 
 // Nur JSON-Antworten
 header('Content-Type: application/json; charset=utf-8');
@@ -90,8 +90,20 @@ $router->add('POST',   '/verlegeort-fotos/{id}/drehen',        'Stolpersteine\Ap
 $router->add('POST',   '/verlegeort-fotos/{id}/zuschneiden',   'Stolpersteine\Api\VerlegeortFotoHandler', 'zuschneiden');
 
 // Stein-Extraktion aus einem Verlegeort-Foto
+$router->add('GET',    '/verlegeorte/{id}/erfassung',           'Stolpersteine\Api\ZuschnittHandler', 'erfassungOrt');
+$router->add('GET',    '/verlegeorte/{id}/zuschnitte.zip',      'Stolpersteine\Api\ZuschnittHandler', 'zipOrt');
+$router->add('POST',   '/verlegeorte/{id}/inschriften',         'Stolpersteine\Api\ZuschnittHandler', 'inschriftenImportOrt');
+$router->add('GET',    '/verlegeorte/{id}/zuordnung',           'Stolpersteine\Api\ZuschnittHandler', 'zuordnungOrt');
+$router->add('POST',   '/verlegeorte/{id}/zuordnen',            'Stolpersteine\Api\ZuschnittHandler', 'zuordnenOrt');
 $router->add('GET',    '/verlegeort-fotos/{id}/erfassung',      'Stolpersteine\Api\ZuschnittHandler', 'erfassung');
 $router->add('GET',    '/verlegeort-fotos/{id}/bild',           'Stolpersteine\Api\ZuschnittHandler', 'bild');
+$router->add('GET',    '/bilder/{typ}/{id}/{groesse}',          'Stolpersteine\Api\BildHandler', 'ausliefern');
+$router->add('GET',    '/speicher',                             'Stolpersteine\Api\SpeicherHandler', 'uebersicht');
+$router->add('GET',    '/speicher/vollbilder',                  'Stolpersteine\Api\SpeicherHandler', 'vollbilderPruefen');
+$router->add('POST',   '/speicher/vollbilder/loeschen',         'Stolpersteine\Api\SpeicherHandler', 'vollbilderLoeschen');
+$router->add('POST',   '/speicher/taeglich',                    'Stolpersteine\Api\SpeicherHandler', 'taeglich');
+$router->add('GET',    '/speicher/spiegel',                     'Stolpersteine\Api\SpeicherHandler', 'spiegelPruefen');
+$router->add('POST',   '/speicher/spiegel/loeschen',            'Stolpersteine\Api\SpeicherHandler', 'spiegelLoeschen');
 $router->add('POST',   '/verlegeort-fotos/{id}/arbeitskopie',   'Stolpersteine\Api\ZuschnittHandler', 'arbeitskopie');
 $router->add('POST',   '/verlegeort-fotos/{id}/zuschnitte',     'Stolpersteine\Api\ZuschnittHandler', 'speichern');
 $router->add('GET',    '/verlegeort-fotos/{id}/zuschnitte.zip', 'Stolpersteine\Api\ZuschnittHandler', 'zip');
@@ -106,6 +118,9 @@ $router->add('POST',   '/stolpersteine',                          'Stolpersteine
 $router->add('GET',    '/stolpersteine/{id}',                     'Stolpersteine\Api\StolpersteineHandler', 'show');
 $router->add('PUT',    '/stolpersteine/{id}',                     'Stolpersteine\Api\StolpersteineHandler', 'update');
 $router->add('DELETE', '/stolpersteine/{id}',                     'Stolpersteine\Api\StolpersteineHandler', 'delete');
+$router->add('POST',   '/stolpersteine/{id}/personen',            'Stolpersteine\Api\StolpersteineHandler', 'personVerknuepfen');
+$router->add('PUT',    '/stolpersteine/{id}/personen/reihenfolge','Stolpersteine\Api\StolpersteineHandler', 'personenSortieren');
+$router->add('DELETE', '/stolpersteine/{id}/personen/{personId}', 'Stolpersteine\Api\StolpersteineHandler', 'personLoesen');
 
 // Fotos
 // Commons-Abgleich (Stolperstein- und Verlegeort-Fotos), nur lesend bei Commons

@@ -15,6 +15,13 @@ final class Links
         return '/stein/' . (int) ($s['id']) . ($slug !== '' ? '-' . $slug : '');
     }
 
+    /** Personenseite (nur für Personen mit mehreren Einträgen oder nur auf Schwellen genannt) */
+    public static function person(array $p, string $idFeld = 'person_id'): string
+    {
+        $slug = Format::slug(Format::name(['typ' => 'stein'] + $p));
+        return '/person/' . (int) ($p[$idFeld]) . ($slug !== '' ? '-' . $slug : '');
+    }
+
     public static function ort(array $o, string $idFeld = 'id'): string
     {
         $slug = Format::slug(trim(($o['strasse'] ?? '') . ' ' . ($o['hausnummer'] ?? '')));

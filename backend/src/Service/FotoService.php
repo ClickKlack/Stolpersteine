@@ -15,6 +15,9 @@ use Stolpersteine\Config\Logger;
  */
 class FotoService
 {
+    /** Zeitlimit (Sekunden) für den Download eines Bildes von Commons */
+    public const DOWNLOAD_TIMEOUT = 90;
+
     private const COMMONS_API = 'https://commons.wikimedia.org/w/api.php';
 
     private const BILD_TYPEN = [
@@ -164,7 +167,8 @@ class FotoService
      */
     public function downloadBild(string $sourceUrl, string $dateiname): array
     {
-        $bildDaten = HttpClient::get($sourceUrl, 30);
+        // Originale auf Commons sind oft 5–20 MB groß
+        $bildDaten = HttpClient::get($sourceUrl, self::DOWNLOAD_TIMEOUT);
         if ($bildDaten === false) {
             Logger::get()->error('Bild-Download von Commons fehlgeschlagen', ['url' => $sourceUrl]);
             throw new FotoException('Bild konnte nicht von Commons heruntergeladen werden.', 502);
@@ -207,7 +211,9 @@ class FotoService
     /**
      * Holt Lizenzdaten und Bild von Commons und speichert das Bild lokal.
      *
-     * @return array{foto_pfad: string, hash: string, wikimedia_commons: string,
+     * Prüft den SHA-1 der heruntergeladenen Datei gegen Commons (sonst FotoException 502).
+     *
+     * @return array{foto_pfad: string, hash: string, wikimedia_commons: string, commons_sha1: ?string,
      *               foto_lizenz_autor: string, foto_lizenz_name: ?string, foto_lizenz_url: ?string}
      */
     public function commonsImport(string $dateiname): array
@@ -218,12 +224,21 @@ class FotoService
         }
         $datei = $this->downloadBild($info['url'], $dateiname);
 
+        // Vollständig und unverändert angekommen? SHA-1 muss dem von Commons gemeldeten entsprechen
+        $sha1 = $this->sha1Lokal($datei['dateipfad']);
+        if (!empty($info['sha1']) && $sha1 !== strtolower((string) $info['sha1'])) {
+            @unlink($this->uploadDir . '/' . $datei['dateipfad']);
+            Logger::get()->error('Commons-Download: SHA-1 stimmt nicht', ['datei' => $dateiname, 'lokal' => $sha1, 'commons' => $info['sha1']]);
+            throw new FotoException('Das heruntergeladene Bild stimmt nicht mit Commons überein (unvollständig?) – bitte noch einmal versuchen.', 502);
+        }
+
         Logger::get()->info('Bild von Commons importiert', ['datei' => $dateiname, 'pfad' => $datei['dateipfad']]);
 
         return [
             'foto_pfad'         => $datei['dateipfad'],
             'hash'              => $datei['hash'],
             'wikimedia_commons' => $dateiname,
+            'commons_sha1'      => $sha1,
         ] + $this->lizenzFelder($info);
     }
 
@@ -231,6 +246,29 @@ class FotoService
      * Vergleicht die lokale Datei per SHA1 mit der Commons-Datei.
      * identisch = null, wenn keine lokale Datei vorhanden ist.
      */
+    /**
+     * Breite und Höhe in angezeigter Ausrichtung (EXIF-Orientierung 5–8 vertauscht die Seiten) –
+     * dasselbe Koordinatensystem wie die Zuschnitt-Ecken. null, wenn die Datei fehlt oder kein Bild ist.
+     *
+     * @return array{0: int, 1: int}|null
+     */
+    public function anzeigeGroesse(?string $fotoPfad): ?array
+    {
+        if (empty($fotoPfad)) {
+            return null;
+        }
+        $datei = $this->uploadDir . '/' . $fotoPfad;
+        $info  = is_file($datei) ? @getimagesize($datei) : false;
+        if ($info === false || $info[0] <= 0 || $info[1] <= 0) {
+            return null;
+        }
+        $orientierung = 1;
+        if (($info[2] ?? null) === IMAGETYPE_JPEG && function_exists('exif_read_data')) {
+            $orientierung = (int) ((@exif_read_data($datei))['Orientation'] ?? 1);
+        }
+        return $orientierung >= 5 && $orientierung <= 8 ? [$info[1], $info[0]] : [$info[0], $info[1]];
+    }
+
     /** SHA-1 der lokalen Datei (wie Commons sie berechnet), null wenn keine Datei da ist */
     public function sha1Lokal(?string $fotoPfad): ?string
     {

@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Commit nur mit grünen Tests (PHP + JavaScript).
+# Aktivieren (einmal pro Klon):  git config core.hooksPath .githooks
+cd "$(git rev-parse --show-toplevel)" || exit 1
+echo "pre-commit: ./test.sh …"
+if ! ./test.sh > /tmp/stst-pre-commit.log 2>&1; then
+    tail -40 /tmp/stst-pre-commit.log
+    echo
+    echo "✗ Commit abgebrochen: Tests fehlgeschlagen (vollständig: /tmp/stst-pre-commit.log)" >&2
+    exit 1
+fi
+tail -1 /tmp/stst-pre-commit.log

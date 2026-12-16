@@ -13,9 +13,11 @@ $kandidaten = [
     __DIR__ . '/api',          // Produktion
     __DIR__ . '/../backend',   // Entwicklung
 ];
+// STST_CONFIG: abweichende Konfigurationsdatei, nur für die automatisierten Tests
+$config  = getenv('STST_CONFIG') ?: null;
 $backend = null;
 foreach ($kandidaten as $pfad) {
-    if (is_file($pfad . '/vendor/autoload.php') && is_file($pfad . '/config.php')) {
+    if (is_file($pfad . '/vendor/autoload.php') && ($config !== null || is_file($pfad . '/config.php'))) {
         $backend = $pfad;
         break;
     }
@@ -28,7 +30,7 @@ if ($backend === null) {
 }
 
 require $backend . '/vendor/autoload.php';
-\Stolpersteine\Config\Config::load($backend . '/config.php');
+\Stolpersteine\Config\Config::load($config ?? $backend . '/config.php');
 date_default_timezone_set('Europe/Berlin');
 
 (new \Stolpersteine\Website\App(__DIR__ . '/templates'))->run();

@@ -75,6 +75,10 @@ class ExportService
         }
         $zeilenWikitext = implode("\n", $zeilen);
 
+        // Stolperschwellen: eigener Abschnitt (leer ohne Schwelle → Export byte-gleich)
+        $schwellen        = $this->loadSchwellenForStadtteil($stadtteilId);
+        $schwellenWikitext = $this->renderSchwellenAbschnitt($schwellen);
+
         // Commons-Kategorie nur verwenden, wenn sie auf Commons existiert
         $commonsKategorie = $this->ermittleCommonsKategorie($stadtteil);
 
@@ -100,6 +104,10 @@ class ExportService
             '[[SEITE.WEBLINKS]]'                    => $commonsKategorie !== null
                 ? "== Weblinks ==\n{{Commonscat|" . $commonsKategorie . "}}\n\n"
                 : '',
+            '[[SEITE.SCHWELLEN]]'                   => $schwellenWikitext,
+            '[[SEITE.SCHWELLEN_KATEGORIE]]'         => $schwellen !== []
+                ? "\n[[Kategorie:Stolperschwellen in Deutschland|" . ($stadtteil['stadt'] ?? 'Magdeburg') . '-' . $stadtteil['name'] . ']]'
+                : '',
         ];
         $inhalt   = $this->wendeBedingungAn($seitenTemplate['inhalt'], 'WENN_MEHRERE', count($steine) > 1);
         $wikitext = strtr($inhalt, $seitenVars);
@@ -108,6 +116,7 @@ class ExportService
             'stadtteil_id' => $stadtteilId,
             'stadtteil'    => $stadtteil['name'],
             'anzahl'       => count($steine),
+            'schwellen'    => count($schwellen),
             'verzeichnis'  => $inhaltsverzeichnis !== '',
         ]);
 
@@ -207,6 +216,73 @@ class ExportService
         return preg_replace($muster, $bedingung ? '$1' : '', $text) ?? $text;
     }
 
+    /**
+     * Abschnitt „Stolperschwellen“ der Stadtteilliste (Templates „schwellen_abschnitt“, „zeile_schwelle“).
+     * Leer, wenn der Stadtteil keine freigegebene Schwelle hat.
+     */
+    private function renderSchwellenAbschnitt(array $schwellen): string
+    {
+        if ($schwellen === []) {
+            return '';
+        }
+        $abschnitt = $this->templateRepo->findAktiv('wikipedia', 'schwellen_abschnitt');
+        $zeile     = $this->templateRepo->findAktiv('wikipedia', 'zeile_schwelle');
+        if ($abschnitt === null || $zeile === null) {
+            Logger::get()->error('Wikipedia-Export: Schwellen-Templates fehlen', ['anzahl' => count($schwellen)]);
+            throw new \RuntimeException('Kein aktives Wikipedia-Template „schwellen_abschnitt“ bzw. „zeile_schwelle“ gefunden.');
+        }
+        $zeilen = array_map(fn($s) => $this->renderZeile($zeile['inhalt'], $s), $schwellen);
+        return strtr($abschnitt['inhalt'], [
+            '[[SCHWELLEN.EINLEITUNG]]' => count($schwellen) === 1
+                ? 'Neben den Stolpersteinen erinnert im Stadtteil eine [[Stolperschwelle]] an eine Gruppe von Menschen.'
+                : 'Neben den Stolpersteinen erinnern im Stadtteil ' . count($schwellen) . ' [[Stolperschwelle|Stolperschwellen]] an Gruppen von Menschen.',
+            '[[SCHWELLEN.ZEILEN]]'     => implode("\n", $zeilen),
+            '[[SCHWELLEN.ANZAHL]]'     => (string) count($schwellen),
+        ]);
+    }
+
+    /** Wikilink auf einen Artikel: [[Lemma]] bzw. [[Lemma|Text]]; ohne Lemma der Text */
+    private static function wikilink(?string $lemma, string $text): string
+    {
+        $lemma = trim((string) $lemma);
+        if ($lemma === '') {
+            return $text;
+        }
+        return $lemma === $text ? '[[' . $text . ']]' : '[[' . $lemma . '|' . $text . ']]';
+    }
+
+    /** Platzhalter SCHWELLE.* einer Stolperschwelle (Wikipedia) */
+    private function schwellenVars(array $s): array
+    {
+        $bezeichnung = trim((string) ($s['bezeichnung'] ?? ''));
+        $personen    = array_map(function (array $p): string {
+            $name = trim(($p['titel'] ? $p['titel'] . ' ' : '') . ($p['vorname'] ?? '') . ' ' . ($p['nachname'] ?? ''));
+            return self::wikilink($p['wikipedia_name'] ?? null, $name) . (trim((string) $p['bemerkung']) !== '' ? ' (' . trim($p['bemerkung']) . ')' : '');
+        }, $this->loadSchwellenPersonen((int) $s['id']));
+        $beschreibung = trim((string) ($s['schwelle_beschreibung'] ?? ''));
+        $beschreibung = $beschreibung !== '' ? $this->strassenVerlinken(Wikitext::wikipedia($beschreibung)) : '';
+        $anzahl = (int) ($s['anzahl_personen'] ?? 0);
+        $artikel = trim((string) ($s['schwelle_wikipedia_name'] ?? ''));
+
+        // Anmerkungen-Spalte: Anzahl, Beschreibung, genannte Personen, Artikel zur Institution
+        $anmerkungen = array_filter([
+            $anzahl > 0 ? 'Erinnert an ' . $anzahl . ' Menschen.' : '',
+            $beschreibung,
+            $personen !== [] ? 'Genannt: ' . implode(', ', $personen) . '.' : '',
+            $artikel !== '' ? 'Siehe auch: ' . self::wikilink($artikel, $bezeichnung) . '.' : '',
+        ], fn($t) => $t !== '');
+
+        return [
+            '[[SCHWELLE.BEZEICHNUNG]]'      => $bezeichnung,
+            '[[SCHWELLE.BEZEICHNUNG_LINK]]' => self::wikilink($artikel, $bezeichnung),
+            '[[SCHWELLE.WIKIPEDIA_NAME]]'   => $artikel,
+            '[[SCHWELLE.BESCHREIBUNG]]'     => $beschreibung,
+            '[[SCHWELLE.ANZAHL]]'           => $anzahl > 0 ? (string) $anzahl : '',
+            '[[SCHWELLE.PERSONEN]]'         => implode(', ', $personen),
+            '[[SCHWELLE.ANMERKUNGEN]]'      => implode('<br />', $anmerkungen),
+        ];
+    }
+
     // =========================================================================
     // Wikipedia-Übersichtsseite (ganze Stadt) mit Stadtteiltabelle und Register
     // =========================================================================
@@ -238,7 +314,12 @@ class ExportService
         // Steine nach Stadtteil zählen; Steine ohne Stadtteil-Liste fallen heraus
         $zaehler = [];
         foreach ($stadtteile as $st) {
-            $zaehler[(int) $st['id']] = ['steine' => 0, 'ohne_stein' => 0];
+            $zaehler[(int) $st['id']] = ['steine' => 0, 'ohne_stein' => 0, 'schwellen' => 0];
+        }
+        foreach ($this->loadAlleSchwellenFreigegeben() as $schwelle) {
+            if (isset($zaehler[(int) $schwelle['stadtteil_id']])) {
+                $zaehler[(int) $schwelle['stadtteil_id']]['schwellen']++;
+            }
         }
         $registerSteine = [];
         $ohneListe      = 0;
@@ -265,11 +346,13 @@ class ExportService
         $zeilen     = [];
         $summeSteine = 0;
         $summeOhne   = 0;
+        $summeSchwellen = 0;
         $listeVon    = [];
         foreach ($stadtteile as $st) {
             $z = $zaehler[(int) $st['id']];
             $summeSteine += $z['steine'];
             $summeOhne   += $z['ohne_stein'];
+            $summeSchwellen += $z['schwellen'];
             $listeVon[(int) $st['id']] = $st['wikipedia_stolpersteine'];
             $zeilen[] = strtr($tpl['uebersicht_zeile'], [
                 '[[STADTTEIL.NAME]]'              => $st['name'],
@@ -277,6 +360,10 @@ class ExportService
                 '[[STADTTEIL.LINK]]'              => '[[' . $st['wikipedia_stolpersteine'] . '|' . $st['name'] . ']]',
                 '[[STADTTEIL.ANZAHL_STEINE]]'     => $this->zahlOderLeer($z['steine']),
                 '[[STADTTEIL.ANZAHL_OHNE_STEIN]]' => $this->zahlOderLeer($z['ohne_stein']),
+                // Link auf den Abschnitt „Stolperschwellen“ der Stadtteilliste
+                '[[STADTTEIL.ANZAHL_SCHWELLEN]]'  => $z['schwellen'] > 0
+                    ? '[[' . $st['wikipedia_stolpersteine'] . '#Stolperschwellen|' . $z['schwellen'] . ']]'
+                    : '',
             ]);
         }
 
@@ -289,6 +376,7 @@ class ExportService
             '[[UEBERSICHT.STADTTEIL_ZEILEN]]'     => implode("\n", $zeilen),
             '[[UEBERSICHT.ANZAHL_STEINE]]'        => (string) $summeSteine,
             '[[UEBERSICHT.ANZAHL_OHNE_STEIN]]'    => $this->zahlOderLeer($summeOhne),
+            '[[UEBERSICHT.ANZAHL_SCHWELLEN]]'     => $this->zahlOderLeer($summeSchwellen),
             '[[UEBERSICHT.ANZAHL_PERSONEN]]'      => (string) count($registerSteine),
             '[[UEBERSICHT.REGISTER_NAVIGATION]]'  => $navigation,
             '[[UEBERSICHT.REGISTER]]'             => $register,
@@ -300,6 +388,7 @@ class ExportService
             'stadtteile' => count($stadtteile),
             'steine'     => $summeSteine,
             'ohne_stein' => $summeOhne,
+            'schwellen'  => $summeSchwellen,
             'register'   => count($registerSteine),
         ]);
 
@@ -442,7 +531,7 @@ class ExportService
      *
      * @return array<string, string>  Titel → Wikitext (nur gefundene Seiten)
      */
-    private function fetchWikipediaLiveMehrere(array $titel): array
+    protected function fetchWikipediaLiveMehrere(array $titel): array
     {
         $ergebnis = [];
         foreach (array_chunk($titel, 50) as $teil) {
@@ -681,15 +770,17 @@ class ExportService
      */
     public function osmExport(?int $stadtteilId): array
     {
-        $tplTags = $this->templateRepo->findAktiv('osm', 'tags');
-        if ($tplTags === null) {
-            Logger::get()->error('OSM-Export fehlgeschlagen: Tags-Template fehlt');
-            throw new \RuntimeException('Kein aktives OSM-Tags-Template gefunden (name="tags", zielsystem="osm").');
-        }
+        $mappings = $this->osmMappings('OSM-Export');
 
-        $steine = $this->ohneGedenkeintraege($stadtteilId !== null
-            ? $this->loadSteineForStadtteil($stadtteilId)
-            : $this->loadAlleSteineFreigegeben());
+        // Steine, danach Stolperschwellen (memorial=stolperschwelle, eigenes Tag-Template)
+        $steine = array_merge(
+            $this->ohneGedenkeintraege($stadtteilId !== null
+                ? $this->loadSteineForStadtteil($stadtteilId)
+                : $this->loadAlleSteineFreigegeben()),
+            $stadtteilId !== null
+                ? $this->loadSchwellenForStadtteil($stadtteilId)
+                : $this->loadAlleSchwellenFreigegeben()
+        );
 
         $stadtteilName = null;
         if ($stadtteilId !== null) {
@@ -697,32 +788,9 @@ class ExportService
             $stadtteilName = $st['name'] ?? null;
         }
 
-        $mapping = json_decode($tplTags['inhalt'], true);
-        if (!is_array($mapping)) {
-            throw new \RuntimeException('OSM-Tags-Template enthält kein gültiges JSON.');
-        }
-
         $result = [];
         foreach ($steine as $stein) {
-            $tags = [];
-            foreach ($mapping as $tag => $platzhalter) {
-                $wert = $this->renderOsmWert((string) $platzhalter, $stein);
-                if ($wert !== '') {
-                    $tags[$tag] = $wert;
-                }
-            }
-            $result[] = [
-                'lokal_id'    => (int) $stein['id'],
-                'person'      => trim(($stein['nachname'] ?? '') . ', ' . $this->vornameMitTitel($stein)),
-                'adresse'     => trim(($stein['strasse'] ?? '') . ' ' . ($stein['hausnummer'] ?? '')),
-                'osm_id'      => $stein['osm_id'] ? (int) $stein['osm_id'] : null,
-                'stadtteil'   => $stein['stadtteil'] ?? null,
-                'koordinaten' => [
-                    'lat' => $stein['lat'] !== null ? (float) $stein['lat'] : null,
-                    'lon' => $stein['lon'] !== null ? (float) $stein['lon'] : null,
-                ],
-                'tags'        => $tags,
-            ];
+            $result[] = $this->osmEintrag($stein, $mappings);
         }
 
         Logger::get()->info('OSM-Export erzeugt', [
@@ -752,51 +820,93 @@ class ExportService
             Logger::get()->error('OSM-Diff fehlgeschlagen: Abfrage-Template fehlt');
             throw new \RuntimeException('Kein aktives OSM-Abfrage-Template gefunden (name="abfrage", zielsystem="osm").');
         }
-        $tplTags = $this->templateRepo->findAktiv('osm', 'tags');
-        if ($tplTags === null) {
-            Logger::get()->error('OSM-Diff fehlgeschlagen: Tags-Template fehlt');
-            throw new \RuntimeException('Kein aktives OSM-Tags-Template gefunden (name="tags", zielsystem="osm").');
-        }
-        $mapping = json_decode($tplTags['inhalt'], true);
-        if (!is_array($mapping)) {
-            throw new \RuntimeException('OSM-Tags-Template enthält kein gültiges JSON.');
-        }
+        $mappings = $this->osmMappings('OSM-Diff');
 
         $stadtName = $this->loadKonfigurationswert('stadt_name') ?? '';
         $query = strtr($tplAbfrage['inhalt'], ['[[STADT.NAME]]' => $stadtName]);
         $osmNodes = $this->fetchOverpass($query);
 
-        // ALLE Steine laden (alle Status) und Tags für jeden rendern
-        $rohdaten = $this->ohneGedenkeintraege($stadtteilId !== null
-            ? $this->loadSteineAlleStatusFuerStadtteil($stadtteilId)
-            : $this->loadSteineAlleStatus());
+        // ALLE Steine und Schwellen laden (alle Status) und Tags für jeden rendern
+        $rohdaten = array_merge(
+            $this->ohneGedenkeintraege($stadtteilId !== null
+                ? $this->loadSteineAlleStatusFuerStadtteil($stadtteilId)
+                : $this->loadSteineAlleStatus()),
+            $stadtteilId !== null
+                ? $this->loadSteineQuery('WHERE st.id = ?', [$stadtteilId], allStatus: true, typ: 'schwelle')
+                : $this->loadSteineQuery('', [], allStatus: true, typ: 'schwelle')
+        );
 
         $alleSteineVerarbeitet = [];
         foreach ($rohdaten as $stein) {
-            $tags = [];
-            foreach ($mapping as $tag => $platzhalter) {
-                $wert = $this->renderOsmWert((string) $platzhalter, $stein);
-                if ($wert !== '') {
-                    $tags[$tag] = $wert;
-                }
-            }
-            $alleSteineVerarbeitet[] = [
-                'lokal_id'    => (int) $stein['id'],
-                'person'      => trim(($stein['nachname'] ?? '') . ', ' . $this->vornameMitTitel($stein)),
-                'adresse'     => trim(($stein['strasse'] ?? '') . ' ' . ($stein['hausnummer'] ?? '')),
-                'osm_id'      => $stein['osm_id'] ? (int) $stein['osm_id'] : null,
-                'stadtteil'   => $stein['stadtteil'] ?? null,
-                'status'      => $stein['status'] ?? '',
-                'koordinaten' => [
-                    'lat' => $stein['lat'] !== null ? (float) $stein['lat'] : null,
-                    'lon' => $stein['lon'] !== null ? (float) $stein['lon'] : null,
-                ],
-                'tags' => $tags,
-            ];
+            $alleSteineVerarbeitet[] = $this->osmEintrag($stein, $mappings, mitStatus: true);
         }
 
         $matching = $this->matchOsmNodes($alleSteineVerarbeitet, $osmNodes);
         return $this->buildOsmDiff($matching, $osmNodes);
+    }
+
+    /**
+     * Aktive Tag-Templates: „tags“ für Steine, „tags_schwelle“ für Stolperschwellen.
+     * Fehlt das Schwellen-Template, werden Schwellen nicht exportiert (Warnung im Log).
+     *
+     * @return array{stein: array<string,string>, schwelle: array<string,string>|null}
+     */
+    private function osmMappings(string $kontext): array
+    {
+        $tplTags = $this->templateRepo->findAktiv('osm', 'tags');
+        if ($tplTags === null) {
+            Logger::get()->error($kontext . ' fehlgeschlagen: Tags-Template fehlt');
+            throw new \RuntimeException('Kein aktives OSM-Tags-Template gefunden (name="tags", zielsystem="osm").');
+        }
+        $stein = json_decode($tplTags['inhalt'], true);
+        if (!is_array($stein)) {
+            throw new \RuntimeException('OSM-Tags-Template enthält kein gültiges JSON.');
+        }
+        $schwelle = null;
+        $tplSchwelle = $this->templateRepo->findAktiv('osm', 'tags_schwelle');
+        if ($tplSchwelle !== null) {
+            $schwelle = json_decode($tplSchwelle['inhalt'], true);
+            if (!is_array($schwelle)) {
+                throw new \RuntimeException('OSM-Tags-Template „tags_schwelle“ enthält kein gültiges JSON.');
+            }
+        }
+        return ['stein' => $stein, 'schwelle' => $schwelle];
+    }
+
+    /** Ein Eintrag des OSM-Exports bzw. -Diffs: Tags aus dem Template passend zum Typ */
+    private function osmEintrag(array $stein, array $mappings, bool $mitStatus = false): array
+    {
+        $istSchwelle = ($stein['typ'] ?? 'stein') === 'schwelle';
+        $mapping     = $istSchwelle ? $mappings['schwelle'] : $mappings['stein'];
+        if ($mapping === null) {
+            Logger::get()->warning('OSM: Template „tags_schwelle“ fehlt, Schwelle ohne Tags', ['stein_id' => (int) $stein['id']]);
+            $mapping = [];
+        }
+        $tags = [];
+        foreach ($mapping as $tag => $platzhalter) {
+            $wert = $this->renderOsmWert((string) $platzhalter, $stein);
+            if ($wert !== '') {
+                $tags[$tag] = $wert;
+            }
+        }
+        $eintrag = [
+            'lokal_id'    => (int) $stein['id'],
+            'person'      => $istSchwelle
+                ? 'Stolperschwelle ' . trim((string) ($stein['bezeichnung'] ?? ''))
+                : trim(($stein['nachname'] ?? '') . ', ' . $this->vornameMitTitel($stein)),
+            'adresse'     => trim(($stein['strasse'] ?? '') . ' ' . ($stein['hausnummer'] ?? '')),
+            'osm_id'      => $stein['osm_id'] ? (int) $stein['osm_id'] : null,
+            'stadtteil'   => $stein['stadtteil'] ?? null,
+        ];
+        if ($mitStatus) {
+            $eintrag['status'] = $stein['status'] ?? '';
+        }
+        $eintrag['koordinaten'] = [
+            'lat' => $stein['lat'] !== null ? (float) $stein['lat'] : null,
+            'lon' => $stein['lon'] !== null ? (float) $stein['lon'] : null,
+        ];
+        $eintrag['tags'] = $tags;
+        return $eintrag;
     }
 
     /**
@@ -898,7 +1008,7 @@ class ExportService
      * @return array<int, array{id: int, version: int, lat: float, lon: float, tags: array<string,string>}>
      * @throws \RuntimeException bei Netzwerkfehler oder ungültiger Antwort
      */
-    private function fetchOsmNodes(array $ids): array
+    protected function fetchOsmNodes(array $ids): array
     {
         $ergebnis = [];
         foreach (array_chunk($ids, 200) as $teil) {
@@ -983,8 +1093,12 @@ class ExportService
      * @return list<array{id: int, lat: float, lon: float, tags: array<string,string>}>
      * @throws \RuntimeException wenn kein Server eine gültige Antwort liefert
      */
-    private function fetchOverpass(string $query): array
+    protected function fetchOverpass(string $query): array
     {
+        // Overpass braucht für die Stadt oft 30–60 s: Ohne eigenes Limit bricht PHP bei
+        // max_execution_time (Standard 30 s) mitten im Abruf ab – im Entwicklungsserver endet
+        // dabei der ganze Prozess. Reicht für alle Server samt Timeout plus Auswertung.
+        set_time_limit(count(self::OVERPASS_SERVER) * 90 + 30);
         $fehler = [];
         foreach (self::OVERPASS_SERVER as $url) {
             $ch = curl_init($url);
@@ -1086,6 +1200,10 @@ class ExportService
         $offen = function (array $stein) use (&$gematchteLokalIds): bool {
             return $stein['status'] === 'freigegeben' && !isset($gematchteLokalIds[$stein['lokal_id']]);
         };
+        // Pass 2–4 ordnen nur Knoten desselben Typs zu (memorial=stolperstein bzw. stolperschwelle):
+        // sonst „fände“ eine Schwelle den Stein daneben und umgekehrt
+        $gleicherTyp = fn(array $stein, array $node): bool =>
+            ($node['tags']['memorial'] ?? 'stolperstein') === ($stein['tags']['memorial'] ?? 'stolperstein');
         $zuordnen = function (array $stein, array $node, string $typ) use (&$gematchte, &$gematchteOsmIds, &$gematchteLokalIds): void {
             $gematchteOsmIds[$node['id']]         = true;
             $gematchteLokalIds[$stein['lokal_id']] = true;
@@ -1104,7 +1222,7 @@ class ExportService
             if (!$offen($stein)) continue;
             $qid = $stein['tags']['wikidata'] ?? '';
             $kandidaten = $qid !== '' ? ($osmByWikidata[$qid] ?? []) : [];
-            $kandidaten = array_values(array_filter($kandidaten, fn($n) => !isset($gematchteOsmIds[$n['id']])));
+            $kandidaten = array_values(array_filter($kandidaten, fn($n) => !isset($gematchteOsmIds[$n['id']]) && $gleicherTyp($stein, $n)));
             if (count($kandidaten) === 1) {
                 $zuordnen($stein, $kandidaten[0], 'wikidata');
             }
@@ -1121,7 +1239,7 @@ class ExportService
             $kandidaten = [];
             foreach ($osmNodes as $node) {
                 if (isset($gematchteOsmIds[$node['id']])) continue;
-                if (($node['tags']['name'] ?? '') !== $name) continue;
+                if (($node['tags']['name'] ?? '') !== $name || !$gleicherTyp($stein, $node)) continue;
                 if ($this->haversine($lat, $lon, $node['lat'], $node['lon']) <= 15.0) {
                     $kandidaten[] = $node;
                 }
@@ -1141,7 +1259,7 @@ class ExportService
             $naechsterNode    = null;
             $naechsterAbstand = PHP_FLOAT_MAX;
             foreach ($osmNodes as $node) {
-                if (isset($gematchteOsmIds[$node['id']])) continue;
+                if (isset($gematchteOsmIds[$node['id']]) || !$gleicherTyp($stein, $node)) continue;
                 $abstand = $this->haversine($lat, $lon, $node['lat'], $node['lon']);
                 if ($abstand < $naechsterAbstand) {
                     $naechsterAbstand = $abstand;
@@ -1499,6 +1617,10 @@ class ExportService
             '[[STEIN.STATUS]]'            => $stein['status']               ?? '',
             '[[STEIN.ZUSTAND]]'           => $stein['zustand']              ?? '',
 
+            // Stolperschwelle (OSM; im Wikipedia-Export ergänzt schwellenVars() weitere SCHWELLE.*)
+            '[[SCHWELLE.BEZEICHNUNG]]'    => trim((string) ($stein['bezeichnung'] ?? '')),
+            '[[SCHWELLE.WIKIPEDIA_NAME]]' => trim((string) ($stein['schwelle_wikipedia_name'] ?? '')),
+
             '[[DOK.URL]]'         => $stein['dok_url']                      ?? '',
             '[[DOK.DATEINAME]]'   => $stein['dok_dateiname']                ?? '',
             '[[DOK.LIZENZ]]'      => $stein['dok_lizenz']                   ?? '',
@@ -1517,7 +1639,7 @@ class ExportService
      * und prüft per Commons-API, ob sie existiert.
      * Gibt null zurück, wenn sie nicht existiert oder Commons nicht erreichbar ist.
      */
-    private function ermittleCommonsKategorie(array $stadtteil): ?string
+    protected function ermittleCommonsKategorie(array $stadtteil): ?string
     {
         $stadt = $stadtteil['stadt'] ?? '';
         if ($stadt === '') {
@@ -1568,7 +1690,7 @@ class ExportService
      * Holt den aktuellen Wikitext einer Wikipedia-Seite via REST-API.
      * Gibt null zurück wenn die Seite nicht gefunden wird oder ein Fehler auftritt.
      */
-    private function fetchWikipediaLive(string $seitenname): ?string
+    protected function fetchWikipediaLive(string $seitenname): ?string
     {
         $url = 'https://de.wikipedia.org/w/api.php?' . http_build_query([
             'action'  => 'query',
@@ -1640,6 +1762,28 @@ class ExportService
         return $this->loadSteineQuery('WHERE s.status = ?', ['freigegeben']);
     }
 
+    private function loadSchwellenForStadtteil(int $stadtteilId): array
+    {
+        return $this->loadSteineQuery('WHERE st.id = ? AND s.status = ?', [$stadtteilId, 'freigegeben'], typ: 'schwelle');
+    }
+
+    private function loadAlleSchwellenFreigegeben(): array
+    {
+        return $this->loadSteineQuery('WHERE s.status = ?', ['freigegeben'], typ: 'schwelle');
+    }
+
+    /** Personen, an die eine Schwelle erinnert (Reihenfolge wie in der Verwaltung) */
+    private function loadSchwellenPersonen(int $schwelleId): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT p.titel, p.vorname, p.nachname, p.wikipedia_name, sp.bemerkung
+             FROM stolperstein_personen sp JOIN personen p ON p.id = sp.person_id
+             WHERE sp.stolperstein_id = ? ORDER BY sp.reihenfolge, p.nachname, p.vorname'
+        );
+        $stmt->execute([$schwelleId]);
+        return $stmt->fetchAll();
+    }
+
     /**
      * Alle Steine (alle Status) für ein bestimmtes Stadtteil – für OSM-ID-Matching.
      */
@@ -1656,11 +1800,22 @@ class ExportService
         return $this->loadSteineQuery('', [], allStatus: true);
     }
 
-    private function loadSteineQuery(string $where, array $params, bool $allStatus = false): array
+    /**
+     * Steine (typ = stein, Standard) bzw. Stolperschwellen (typ = schwelle) mit allen Exportfeldern.
+     * Schwellen haben keine Person: die Personenfelder sind dann leer, sortiert wird nach der Bezeichnung.
+     */
+    private function loadSteineQuery(string $where, array $params, bool $allStatus = false, string $typ = 'stein'): array
     {
+        $where   = ($where === '' ? 'WHERE ' : $where . ' AND ') . 's.typ = ?';
+        $params[] = $typ;
         $stmt = $this->pdo->prepare(
             'SELECT
                 s.id,
+                s.typ,
+                s.bezeichnung,
+                s.beschreibung                  AS schwelle_beschreibung,
+                s.wikipedia_name                AS schwelle_wikipedia_name,
+                s.anzahl_personen,
                 p.titel,
                 p.vorname,                      p.nachname,             p.geburtsname,
                 p.geburtsdatum,                 p.geburtsdatum_genauigkeit,
@@ -1701,7 +1856,7 @@ class ExportService
                 dok.typ                 AS dok_typ,
                 dok.groesse_bytes       AS dok_groesse_bytes
              FROM stolpersteine s
-             JOIN personen     p   ON p.id  = s.person_id
+             LEFT JOIN personen p  ON p.id  = s.person_id
              JOIN verlegeorte  v   ON v.id  = s.verlegeort_id
              LEFT JOIN adress_lokationen al  ON al.id  = v.adress_lokation_id
              LEFT JOIN strassen          str ON str.id = al.strasse_id
@@ -1716,7 +1871,7 @@ class ExportService
                  ORDER BY f2.hauptbild DESC, f2.reihenfolge, f2.id
                  LIMIT 1)
              ' . $where . '
-             ORDER BY p.nachname, p.vorname'
+             ORDER BY p.nachname, p.vorname, s.bezeichnung'
         );
         $stmt->execute($params);
         return $stmt->fetchAll();
@@ -1734,6 +1889,9 @@ class ExportService
     {
         $vars = $this->buildRenderVars($stein, wikitext: true);
         $vars['[[STEIN.ANKER]]'] = $anker;
+        if (($stein['typ'] ?? 'stein') === 'schwelle') {
+            $vars += $this->schwellenVars($stein);
+        }
 
         // Wikipedia-Typografie: Nummernbereiche im Ort mit Halbgeviertstrich („3–7“).
         // Nur hier, nicht in buildRenderVars(): OSM erwartet addr:housenumber=3-7.

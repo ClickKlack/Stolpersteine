@@ -11,10 +11,10 @@ use Stolpersteine\Website\Links;
         <li>
             <a href="<?= e(Links::stadtteil($st['name'])) ?>" class="stadtteil-kachel">
                 <?php $kb = $st['ortfoto'] ? Bilder::fuerOrtfoto($st['ortfoto'], '') : null; if ($kb): ?>
-                    <img src="<?= e($kb['klein']) ?>" alt="" loading="lazy" decoding="async">
+                    <img src="<?= e($kb['klein']) ?>" srcset="<?= e($kb['srcset_kachel']) ?>" sizes="(min-width: 40rem) 16rem, calc(100vw - 2rem)" alt="" loading="lazy" decoding="async">
                 <?php endif; ?>
                 <span class="stadtteil-name"><?= e($st['name']) ?></span>
-                <span class="gedaempft"><?= mz((int) $st['steine'], 'Stein', 'Steine') ?> · <?= mz((int) $st['orte'], 'Ort', 'Orte') ?> · <?= mz((int) $st['personen'], 'Person', 'Personen') ?></span><?php if ($kb): ?><small class="stadtteil-nachweis"><span class="nachweis"><?= e(Bildnachweis::text($kb['nachweis'])) ?></span></small><?php endif; ?>
+                <span class="gedaempft"><?= mz((int) $st['steine'], 'Stein', 'Steine') ?><?= (int) $st['schwellen'] > 0 ? ' · ' . mz((int) $st['schwellen'], 'Schwelle', 'Schwellen') : '' ?> · <?= mz((int) $st['orte'], 'Ort', 'Orte') ?> · <?= mz((int) $st['personen'], 'Person', 'Personen') ?></span><?php if ($kb): ?><small class="stadtteil-nachweis"><span class="nachweis"><?= e(Bildnachweis::text($kb['nachweis'])) ?></span></small><?php endif; ?>
             </a>
         </li>
     <?php endforeach; ?>

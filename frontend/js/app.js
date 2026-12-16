@@ -66,6 +66,19 @@ document.addEventListener('alpine:init', () => {
             } finally {
                 this.ready = true;
             }
+            this.taeglich();
+        },
+
+        // Täglicher Speicherlauf ohne Cron (Messpunkt, ggf. Vollbilder löschen): bei Admins im Hintergrund
+        // anstoßen, je Browser höchstens einmal am Tag; der Server drosselt zusätzlich selbst.
+        taeglich() {
+            if (!this.isAdmin) return;
+            const heute = new Date().toISOString().slice(0, 10);
+            try {
+                if (localStorage.getItem('speicher-taeglich') === heute) return;
+                localStorage.setItem('speicher-taeglich', heute);
+            } catch { /* ohne Speicher: Server drosselt */ }
+            api.post('/speicher/taeglich', {}).catch(() => { /* still: nächster Tag bzw. anderer Admin */ });
         },
 
         get isAdmin() {
@@ -135,9 +148,10 @@ document.addEventListener('alpine:init', () => {
     Alpine.store('router', {
         current: 'dashboard',
         sub: null,
+        pfad: [],   // alle Teile nach der Seite, z. B. #erfassung/ort/218/163 → ['ort', '218', '163']
 
         // Alle bekannten Seiten
-        pages: ['dashboard', 'personen', 'stolpersteine', 'verlegeorte', 'erfassung', 'dokumente', 'import', 'export', 'adressen', 'benutzerverwaltung', 'profil', 'website'],
+        pages: ['dashboard', 'personen', 'stolpersteine', 'verlegeorte', 'erfassung', 'dokumente', 'import', 'export', 'adressen', 'benutzerverwaltung', 'speicher', 'profil', 'website'],
 
         init() {
             this._sync();
@@ -146,9 +160,10 @@ document.addEventListener('alpine:init', () => {
 
         _sync() {
             const raw  = location.hash.replace(/^#\/?/, '') || 'dashboard';
-            const [page, sub] = raw.split('/');
+            const [page, ...rest] = raw.split('/');
             this.current = this.pages.includes(page) ? page : 'dashboard';
-            this.sub     = sub || null;
+            this.sub     = rest[0] || null;
+            this.pfad    = rest;
         },
 
         go(page) {

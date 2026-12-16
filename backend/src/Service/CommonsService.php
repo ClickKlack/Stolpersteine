@@ -102,8 +102,9 @@ class CommonsService
 
         $ergebnis = [];
         $stmt = $pdo->prepare(
-            "SELECT s.id, s.wikimedia_commons, CONCAT_WS(' ', p.vorname, p.nachname) AS name
-             FROM stolpersteine s JOIN personen p ON p.id = s.person_id
+            "SELECT s.id, s.wikimedia_commons,
+                    IF(s.typ = 'schwelle', CONCAT('Stolperschwelle ', s.bezeichnung), CONCAT_WS(' ', p.vorname, p.nachname)) AS name
+             FROM stolpersteine s LEFT JOIN personen p ON p.id = s.person_id
              WHERE REPLACE(s.wikimedia_commons, '_', ' ') IN ($platz)"
         );
         $stmt->execute($namen);

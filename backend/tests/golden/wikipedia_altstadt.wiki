@@ -1,0 +1,96 @@
+Die '''Liste der Stolpersteine in Magdeburg-Altstadt''' enthält die [[Stolpersteine]] im [[Magdeburg]]er Stadtteil [[Altstadt (Magdeburg)|Altstadt]], die an das Schicksal der Menschen erinnern, die im Nationalsozialismus ermordet, deportiert, vertrieben oder in den Suizid getrieben wurden.<ref>{{Internetquelle | url=https://www.magdeburg.de/Start/B%c3%bcrger-Stadt/Stadt/Ehrungen-Preise/Stolpersteine/index.php?La=1&NavID=37.701&object=tx,698.5844.1&kat=&kuo=1&sub=0 | titel=Verlegte Stolpersteine | hrsg=Stadt Magdeburg | abruf=2019-07-22}}</ref> Die Tabelle erfasst insgesamt 4 Stolpersteine und ist teilweise sortierbar; die Grundsortierung erfolgt alphabetisch nach dem Familiennamen.
+
+{{Stolpersteinliste Tabellenkopf}}
+{{Stolpersteinliste Tabellenzeile |
+Anker        =  |
+Bild         =  |
+Inschrift    =  |
+NS           = 52.135 |
+EW           = 11.64 |
+Region       = DE-ST |
+Name         = Abel |
+NameTitel    =  |
+NameArtikel  =  |
+Vorname      = Kurt |
+Ort          = Kein Stein in Magdeburg, Gedenken auf der Tafel am Hauptbahnhof |
+Verlegedatum =  |
+Anmerkungen  = 
+}}
+{{Stolpersteinliste Tabellenzeile |
+Anker        =  |
+Bild         = Stolperstein Magdeburg Breiter Weg 12 Max Cohn.jpg |
+Inschrift    = HIER WOHNTE<br />DR. MAX COHN<br />JG. 1880<br />DEPORTIERT 1942<br />THERESIENSTADT<br />ERMORDET |
+NS           = 52.1301234 |
+EW           = 11.6391234 |
+Region       = DE-ST |
+Name         = Cohn |
+NameTitel    = Dr. |
+NameArtikel  = Max Cohn (Mediziner) |
+Vorname      = Max |
+Ort          = [[Breiter Weg (Magdeburg)|Breiter Weg]] 12, vor dem Eingang<br />zwischen [[Breiter Weg (Magdeburg)|Breitem Weg]] und Hof |
+Verlegedatum = 10.05.2012 |
+Anmerkungen  = Biografie: Arzt in der Altstadt.<br /><br />[https://www.example.org/stolpersteine/Cohn_Max.pdf ''Biografie Cohn''] (Landeshauptstadt Magdeburg; PDF; 240,0&nbsp;kB)
+}}
+{{Stolpersteinliste Tabellenzeile |
+Anker        =  |
+Bild         =  |
+Inschrift    = HIER WOHNTE<br />ROSA COHN<br />GEB. LEVI<br />JG. 1885<br />DEPORTIERT 1942<br />SCHICKSAL ??? |
+NS           = 52.1301234 |
+EW           = 11.6391234 |
+Region       = DE-ST |
+Name         = Cohn |
+NameTitel    =  |
+NameArtikel  =  |
+Vorname      = Rosa |
+Ort          = [[Breiter Weg (Magdeburg)|Breiter Weg]] 12, vor dem Eingang<br />zwischen [[Breiter Weg (Magdeburg)|Breitem Weg]] und Hof <br /><br />Stein 2019 erneuert<br />siehe [[Stolpersteine]] |
+Verlegedatum = 10.05.2012 |
+Anmerkungen  = 
+}}
+{{Stolpersteinliste Tabellenzeile |
+Anker        =  |
+Bild         =  |
+Inschrift    = HIER LEBTE<br />ÄNNCHEN ÖLZE<br />JG 1892<br />FLUCHT 1939<br />HOLLAND |
+NS           = 52.135 |
+EW           = 11.64 |
+Region       = DE-ST |
+Name         = Ölze |
+NameTitel    =  |
+NameArtikel  =  |
+Vorname      = Ännchen |
+Ort          = Krökentorstraße 3a |
+Verlegedatum =  |
+Anmerkungen  = 
+}}
+|}
+
+== Stolperschwellen ==
+Neben den Stolpersteinen erinnert im Stadtteil eine [[Stolperschwelle]] an eine Gruppe von Menschen.
+
+{{Stolpersteinliste Tabellenkopf}}
+{{Stolpersteinliste Tabellenzeile |
+Bild         =  |
+Inschrift    = AUS DIESEM ALTENHEIM<br />WURDEN 1942 30 MENSCHEN<br />DEPORTIERT UND ERMORDET |
+NS           = 52.135 |
+EW           = 11.64 |
+Region       = DE-ST |
+Name         = Israelitisches Altenheim |
+Beschriftung = Stolperschwelle Israelitisches Altenheim |
+Ort          = Krökentorstraße 3a |
+Verlegedatum =  |
+Anmerkungen  = Erinnert an 30 Menschen.<br />Das Altenheim der [[Synagogengemeinde zu Magdeburg|Synagogengemeinde]] bestand bis 1942.<br />Genannt: Rosa Cohn, Hans Schwelle.<br />Siehe auch: [[Israelitisches Altenheim (Magdeburg)|Israelitisches Altenheim]].
+}}
+|}
+
+== Weblinks ==
+{{Commonscat|Stolpersteine in Magdeburg-Altstadt}}
+
+== Einzelnachweise ==
+<references />
+
+{{Hinweis Seiten-Koordinaten}}
+
+{{Navigationsleiste Stolpersteine Magdeburg}}
+
+[[Kategorie:Liste (Stolpersteine in Magdeburg)|Altstadt]]
+[[Kategorie:Wikipedia:Liste|Stolpersteine Magdeburg Altstadt]]
+[[Kategorie:Stolperschwellen in Deutschland|Magdeburg-Altstadt]]

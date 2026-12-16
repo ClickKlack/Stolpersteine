@@ -103,6 +103,7 @@ class FotoHandler extends BaseHandler
         $this->repo->updateFoto($id, [
             'foto_pfad'         => $import['foto_pfad'],
             'wikimedia_commons' => $import['wikimedia_commons'],
+            'commons_sha1'      => $import['commons_sha1'],
             'foto_lizenz_autor' => $import['foto_lizenz_autor'],
             'foto_lizenz_name'  => $import['foto_lizenz_name'],
             'foto_lizenz_url'   => $import['foto_lizenz_url'],

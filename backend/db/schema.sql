@@ -32,6 +32,19 @@ CREATE TABLE IF NOT EXISTS benutzer (
     PRIMARY KEY (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Persistentes Login („angemeldet bleiben“): ein Datensatz pro Gerät (Migration 003)
+CREATE TABLE IF NOT EXISTS remember_tokens (
+    id          INT          NOT NULL AUTO_INCREMENT,
+    benutzer_id INT          NOT NULL,
+    token_hash  VARCHAR(64)  NOT NULL  COMMENT 'SHA-256-Hash des Raw-Tokens (nie Klartext)',
+    ablauf      DATETIME     NOT NULL,
+    erstellt_am DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE  KEY uq_token_hash (token_hash),
+    INDEX   idx_benutzer    (benutzer_id),
+    FOREIGN KEY (benutzer_id) REFERENCES benutzer(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 
 -- ------------------------------------------------------------
 -- Konfiguration (städteübergreifend konfigurierbar)
@@ -61,7 +74,9 @@ INSERT INTO konfiguration (schluessel, wert, beschreibung) VALUES
     ('startseite_ortfoto_id',         NULL, 'ID eines Verlegeort-Fotos als Bild der Startseite'),
     ('ueber_html',                    NULL, 'Seite „Über das Projekt“ (HTML)'),
     ('impressum_html',                NULL, 'Impressum (HTML)'),
-    ('datenschutz_html',              NULL, 'Datenschutzerklärung (HTML)');
+    ('datenschutz_html',              NULL, 'Datenschutzerklärung (HTML)'),
+    ('vollbild_frist_tage',           '30', 'Speicher: lokale Vollbilder, die auf Commons liegen, frühestens so viele Tage nach der letzten Benutzung löschen'),
+    ('vollbild_auto',                 '1',  'Speicher: Vollbilder täglich automatisch löschen (1 = an, 0 = aus; Lauf beim Benutzen der Verwaltung durch einen Admin)');
 
 
 -- ------------------------------------------------------------
@@ -196,8 +211,15 @@ CREATE TABLE IF NOT EXISTS verlegeorte (
 
 CREATE TABLE IF NOT EXISTS stolpersteine (
     id              INT             NOT NULL AUTO_INCREMENT,
-    person_id       INT             NOT NULL,
+    typ             ENUM('stein', 'schwelle') NOT NULL DEFAULT 'stein'
+                                    COMMENT 'stein = eine Person; schwelle = Gruppe, Personen über stolperstein_personen',
+    person_id       INT                         COMMENT 'Pflicht bei typ = stein, leer bei schwelle',
     verlegeort_id   INT             NOT NULL,
+    bezeichnung     VARCHAR(255)                COMMENT 'Nur Schwelle: Name der Gruppe/Institution',
+    beschreibung    TEXT                        COMMENT 'Nur Schwelle: Geschichte der Institution und Gruppe (Wikitext erlaubt)',
+    wikipedia_name  VARCHAR(255)                COMMENT 'Nur Schwelle: Wikipedia-Artikel zur Institution',
+    anzahl_personen INT                         COMMENT 'Nur Schwelle: Zahl der Menschen, an die sie erinnert (falls bekannt)',
+    raster_breite   TINYINT UNSIGNED            COMMENT 'Nur Schwelle: Breite in Stolpersteinen/Rasterzellen (leer = 8)',
     verlegedatum    DATE,
     inschrift       TEXT,
     hinweis         TEXT            COMMENT 'Öffentlicher Hinweis zur Person; Wikipedia-Ort: ersetzt bei kein_stein, sonst angehängt (Wikitext erlaubt)',
@@ -207,6 +229,10 @@ CREATE TABLE IF NOT EXISTS stolpersteine (
     lon_override    DECIMAL(11,8)   COMMENT 'Überschreibt lon des Verlegeorts',
     foto_pfad           VARCHAR(255),
     wikimedia_commons   VARCHAR(255)                COMMENT 'Dateiname auf Wikimedia Commons, z.B. Stolperstein_Berlin.jpg',
+    commons_sha1        CHAR(40)                    COMMENT 'SHA-1, den Commons für die Datei meldet (beim Löschen des Vollbilds geprüft)',
+    commons_geprueft_am DATETIME                    COMMENT 'Letzter erfolgreicher SHA-1-Vergleich mit Commons',
+    zuletzt_benutzt_am  DATETIME                    COMMENT 'Upload bzw. Übernahme eines Fotos',
+    vollbild_entfernt_am DATETIME                   COMMENT 'Lokales Vollbild gelöscht (liegt auf Commons)',
     foto_lizenz_autor   VARCHAR(255)                COMMENT 'Urheber/Fotograf, automatisch aus Commons befüllt',
     foto_lizenz_name    VARCHAR(100)                COMMENT 'Lizenz-Kürzel, z.B. CC BY-SA 4.0',
     foto_lizenz_url     VARCHAR(255)                COMMENT 'URL zur Lizenz',
@@ -238,7 +264,31 @@ CREATE TABLE IF NOT EXISTS stolpersteine (
     INDEX idx_status    (status),
     INDEX idx_zustand   (zustand),
     INDEX idx_wikidata  (wikidata_id_stein),
-    INDEX idx_osm       (osm_id)
+    INDEX idx_osm       (osm_id),
+    INDEX idx_stein_typ (typ)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ------------------------------------------------------------
+-- Personen, an die eine Stolperschwelle erinnert (n:m, sortiert)
+-- Eine Person kann zusätzlich einen eigenen Stein haben.
+-- ------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS stolperstein_personen (
+    id              INT             NOT NULL AUTO_INCREMENT,
+    stolperstein_id INT             NOT NULL,
+    person_id       INT             NOT NULL,
+    reihenfolge     INT             NOT NULL DEFAULT 0,
+    bemerkung       VARCHAR(255)                COMMENT 'z. B. Funktion in der Institution',
+    erstellt_am     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    erstellt_von    VARCHAR(100)    NOT NULL,
+    geaendert_am    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    geaendert_von   VARCHAR(100)    NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_sp_stein_person (stolperstein_id, person_id),
+    CONSTRAINT fk_sp_stein  FOREIGN KEY (stolperstein_id) REFERENCES stolpersteine(id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_sp_person FOREIGN KEY (person_id)       REFERENCES personen(id)      ON UPDATE CASCADE,
+    INDEX idx_sp_person (person_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
@@ -258,6 +308,10 @@ CREATE TABLE IF NOT EXISTS verlegeort_fotos (
     foto_pfad           VARCHAR(255)                COMMENT 'Relativer Pfad unter upload_dir, NULL = nur Commons',
     hash                CHAR(64)                    COMMENT 'SHA-256 der lokalen Datei',
     wikimedia_commons   VARCHAR(255)                COMMENT 'Dateiname auf Wikimedia Commons',
+    commons_sha1        CHAR(40)                    COMMENT 'SHA-1, den Commons für die Datei meldet (beim Löschen des Vollbilds geprüft)',
+    commons_geprueft_am DATETIME                    COMMENT 'Letzter erfolgreicher SHA-1-Vergleich mit Commons',
+    zuletzt_benutzt_am  DATETIME                    COMMENT 'Upload, Arbeitskopie, Öffnen im Steineditor, Speichern von Zuschnitten',
+    vollbild_entfernt_am DATETIME                   COMMENT 'Lokales Vollbild gelöscht (liegt auf Commons)',
     foto_lizenz_autor   VARCHAR(255),
     foto_lizenz_name    VARCHAR(100),
     foto_lizenz_url     VARCHAR(255),
@@ -280,8 +334,9 @@ CREATE TABLE IF NOT EXISTS verlegeort_foto_zuschnitte (
     id                  INT             NOT NULL AUTO_INCREMENT,
     verlegeort_foto_id  INT             NOT NULL,
     dateipfad           VARCHAR(255)    NOT NULL,
-    ecken               JSON            NOT NULL    COMMENT '4 Punkte [[x,y],…] im Originalbild',
+    ecken               JSON            NOT NULL    COMMENT '4 Punkte [[x,y],…] im Originalbild (oben links, oben rechts, unten rechts, unten links; gedreht möglich)',
     reihenfolge         INT             NOT NULL DEFAULT 0,
+    typ                 ENUM('stein','schwelle') NOT NULL DEFAULT 'stein' COMMENT 'Was der Rahmen zeigt: Stolperstein oder Stolperschwelle',
     stolperstein_id     INT                         COMMENT 'NULL bis zur Zuordnung',
     erkennung           JSON                        COMMENT 'Ergebnis des Inschrift-Skills',
     erstellt_am         DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -496,5 +551,18 @@ ALTER TABLE stadtteile
         COMMENT 'Gewähltes Verlegeort-Foto für die Stadtteil-Kachel der Website (NULL = automatisch)'
         AFTER wikipedia_stolpersteine,
     ADD CONSTRAINT fk_stadtteil_website_foto FOREIGN KEY IF NOT EXISTS (website_foto_id) REFERENCES verlegeort_fotos(id) ON DELETE SET NULL;
+
+-- ------------------------------------------------------------
+-- Verlauf des belegten Speichers (Seite „Speicher“, ein Messpunkt je Tag; Migration 031)
+-- ------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS speicher_statistik (
+    datum           DATE            NOT NULL,
+    gesamt_bytes    BIGINT UNSIGNED NOT NULL,
+    bereiche        JSON            NOT NULL COMMENT 'Bytes je Bereich, z. B. {"ortfotos": 123, "spiegel": 456}',
+    erstellt_am     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    geaendert_am    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (datum)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Standard-Templates werden über backend/db/templates.sql eingespielt.

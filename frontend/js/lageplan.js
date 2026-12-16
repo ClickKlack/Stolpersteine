@@ -6,7 +6,8 @@
  * (Meter je Grad, Längengrad mit cos(Breite)) genau genug.
  *
  * Drehung = Richtung (Grad im Uhrzeigersinn ab Norden), in die Rasterzeile 1
- * („oben“) zeigt. Die Steine werden als 9,6-cm-Quadrate gezeichnet.
+ * („oben“) zeigt. Die Steine werden als 9,6-cm-Quadrate gezeichnet, Stolperschwellen
+ * (schwelle: true) als Rechteck über `breite` Rasterzellen (Standard 8 ≈ 94 cm) in Steinhöhe.
  *
  * Bedienung:
  *  - Stein ziehen            → einzelnen Stein verschieben
@@ -18,6 +19,20 @@ const Lageplan = (() => {
     const M_PRO_GRAD = 111320;
     const STEIN      = 0.096;   // Kantenlänge eines Stolpersteins in m
     const RASTER     = 0.12;    // Rastermaß (Stein + Fuge) in m
+    const SCHWELLE_BREITE = 8;  // Standardbreite einer Schwelle in Rasterzellen (≈ 94 cm)
+
+    /** Breite in Rasterzellen: Stein 1, Schwelle `breite` (Standard 8) */
+    function zellen(s) {
+        if (!s.schwelle) return 1;
+        const b = parseInt(s.breite, 10);
+        return b >= 1 ? b : SCHWELLE_BREITE;
+    }
+
+    /** Halbe Breite/Höhe in m (ungedreht): n Zellen = n Steine samt Fugen dazwischen */
+    function halbmass(s) {
+        const n = zellen(s);
+        return { x: ((n - 1) * RASTER + STEIN) / 2, y: STEIN / 2 };
+    }
     const NS         = 'http://www.w3.org/2000/svg';
 
     // ----- Geometrie ---------------------------------------------------------
@@ -60,37 +75,42 @@ const Lageplan = (() => {
      * danach weitere Zeilen unterhalb. Ohne jedes Raster: eine Reihe.
      */
     function rasterPositionen(steine, gridN, gridM) {
-        const maxX = Math.max(0, ...steine.map(s => s.pos_x || 0));
+        const maxX = Math.max(0, ...steine.map(s => (s.pos_x ? s.pos_x + zellen(s) - 1 : 0)));
         const maxY = Math.max(0, ...steine.map(s => s.pos_y || 0));
         let n = Math.max(gridN || 0, maxX);
         let m = Math.max(gridM || 0, maxY);
-        if (n === 0 || m === 0) { n = Math.max(steine.length, 1); m = 1; }
+        if (n === 0 || m === 0) { n = Math.max(steine.reduce((a, s) => a + zellen(s), 0), 1); m = 1; }
 
         const belegt = new Set();
+        const frei   = (c, r, b) => { for (let i = 0; i < b; i++) if (belegt.has((c + i) + '/' + r)) return false; return true; };
+        const setzen = (c, r, b) => { for (let i = 0; i < b; i++) belegt.add((c + i) + '/' + r); };
         const zelle  = new Map();
         const ohne   = [];
         for (const s of steine) {
-            const k = s.pos_x + '/' + s.pos_y;
-            if (s.pos_x && s.pos_y && !belegt.has(k)) {
-                belegt.add(k);
-                zelle.set(s.id, { c: s.pos_x, r: s.pos_y });
+            const b = zellen(s);
+            if (s.pos_x && s.pos_y && frei(s.pos_x, s.pos_y, b)) {
+                setzen(s.pos_x, s.pos_y, b);
+                zelle.set(s.id, { c: s.pos_x, r: s.pos_y, b });
             } else {
                 ohne.push(s);
             }
         }
+        // Ohne (freie) Zelle: zeilenweise die erste Lücke, die breit genug ist
         let c = 1, r = 1;
         for (const s of ohne) {
-            while (belegt.has(c + '/' + r)) {
+            const b = zellen(s);
+            while (!frei(c, r, b) || (c + b - 1 > n && c > 1)) {
                 c++;
-                if (c > n) { c = 1; r++; }
+                if (c + b - 1 > n && c > 1) { c = 1; r++; }
             }
-            belegt.add(c + '/' + r);
-            zelle.set(s.id, { c, r });
+            setzen(c, r, b);
+            zelle.set(s.id, { c, r, b });
         }
 
         const pos = new Map();
         for (const [id, z] of zelle) {
-            pos.set(id, { x: (z.c - (n + 1) / 2) * RASTER, y: -(z.r - (m + 1) / 2) * RASTER });
+            const mitte = z.c + (z.b - 1) / 2;
+            pos.set(id, { x: (mitte - (n + 1) / 2) * RASTER, y: -(z.r - (m + 1) / 2) * RASTER });
         }
         return pos;
     }
@@ -101,7 +121,7 @@ const Lageplan = (() => {
         /**
          * @param {SVGSVGElement} svg
          * @param {object} opt  { lat0, lon0, gridN, gridM, drehung,
-         *                        steine: [{ id, nr, name, pos_x, pos_y, lat, lon }] }
+         *                        steine: [{ id, nr, name, pos_x, pos_y, lat, lon, schwelle?, breite? }] }
          * @param {function} onChange  wird nach jeder Änderung durch den Nutzer aufgerufen
          */
         constructor(svg, opt, onChange) {
@@ -352,9 +372,9 @@ const Lageplan = (() => {
             if (this.steine.length > 0) {
                 const z = schwerpunkt(this.steine);
                 const lokal = this.steine.map(s => drehe(s.x - z.x, s.y - z.y, -this.drehung));
-                const rand = STEIN / 2 + 0.03;
-                const x0 = Math.min(...lokal.map(p => p.x)) - rand, x1 = Math.max(...lokal.map(p => p.x)) + rand;
-                const y0 = Math.min(...lokal.map(p => p.y)) - rand, y1 = Math.max(...lokal.map(p => p.y)) + rand;
+                const m = this.steine.map(halbmass), rand = 0.03;
+                const x0 = Math.min(...lokal.map((p, i) => p.x - m[i].x)) - rand, x1 = Math.max(...lokal.map((p, i) => p.x + m[i].x)) + rand;
+                const y0 = Math.min(...lokal.map((p, i) => p.y - m[i].y)) - rand, y1 = Math.max(...lokal.map((p, i) => p.y + m[i].y)) + rand;
                 const g = this._el('g', { transform: `translate(${z.x * 100} ${-z.y * 100}) rotate(${this.drehung})` }, svg);
                 const rahmen = this._el('rect', {
                     x: x0 * 100, y: -y1 * 100, width: (x1 - x0) * 100, height: (y1 - y0) * 100,
@@ -372,11 +392,11 @@ const Lageplan = (() => {
             for (const s of this.steine) {
                 const g = this._el('g', {
                     transform: `translate(${s.x * 100} ${-s.y * 100}) rotate(${this.drehung})`,
-                    class: 'lp-stein' + (s.neu ? ' lp-neu' : ''), 'data-rolle': 'stein', 'data-id': s.id,
+                    class: 'lp-stein' + (s.neu ? ' lp-neu' : '') + (s.schwelle ? ' lp-schwelle' : ''), 'data-rolle': 'stein', 'data-id': s.id,
                 }, svg);
-                const h = STEIN * 50;
-                this._el('rect', { x: -h, y: -h, width: 2 * h, height: 2 * h, rx: 0.4, 'stroke-width': px }, g);
-                this._el('line', { x1: -h, y1: -h, x2: h, y2: -h, class: 'lp-oben', 'stroke-width': 3 * px }, g);
+                const hm = halbmass(s), hx = hm.x * 100, hy = hm.y * 100;
+                this._el('rect', { x: -hx, y: -hy, width: 2 * hx, height: 2 * hy, rx: 0.4, 'stroke-width': px }, g);
+                this._el('line', { x1: -hx, y1: -hy, x2: hx, y2: -hy, class: 'lp-oben', 'stroke-width': 3 * px }, g);
                 const t = this._el('text', { x: 0, y: 0, transform: `rotate(${-this.drehung})`, 'font-size': Math.max(4, 12 * px), 'dominant-baseline': 'central', 'text-anchor': 'middle' }, g);
                 t.textContent = s.nr;
                 this._el('title', {}, g).textContent = s.nr + ': ' + s.name + (s.neu ? ' (noch ohne Koordinate)' : '');
@@ -400,5 +420,5 @@ const Lageplan = (() => {
         }
     }
 
-    return { Editor, zuLokal, zuWgs, rasterPositionen, STEIN, RASTER };
+    return { Editor, zuLokal, zuWgs, rasterPositionen, halbmass, zellen, STEIN, RASTER, SCHWELLE_BREITE };
 })();

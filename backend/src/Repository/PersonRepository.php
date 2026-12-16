@@ -52,11 +52,15 @@ class PersonRepository
                        dok.titel      AS biografie_dok_titel,
                        dok.quelle_url AS biografie_dok_url,
                        p.wikipedia_name, p.wikidata_id_person, p.status, p.erstellt_am, p.geaendert_am,
-                       COALESCE(sc.anzahl, 0) AS stolpersteine_anzahl
+                       COALESCE(sc.anzahl, 0) AS stolpersteine_anzahl,
+                       COALESCE(sw.anzahl, 0) AS schwellen_anzahl
                 FROM personen p
                 LEFT JOIN dokumente dok ON dok.id = p.biografie_dokument_id
-                LEFT JOIN (SELECT person_id, COUNT(*) AS anzahl FROM stolpersteine GROUP BY person_id) sc
-                    ON sc.person_id = p.id';
+                LEFT JOIN (SELECT person_id, COUNT(*) AS anzahl FROM stolpersteine
+                           WHERE person_id IS NOT NULL GROUP BY person_id) sc
+                    ON sc.person_id = p.id
+                LEFT JOIN (SELECT person_id, COUNT(*) AS anzahl FROM stolperstein_personen GROUP BY person_id) sw
+                    ON sw.person_id = p.id';
 
         if ($where !== []) {
             $sql .= ' WHERE ' . implode(' AND ', $where);
@@ -101,7 +105,11 @@ class PersonRepository
         );
         $stmt->execute([$id]);
         $row = $stmt->fetch();
-        return $row ?: null;
+        if (!$row) {
+            return null;
+        }
+        $row['schwellen'] = (new StolpersteinRepository())->schwellenFuerPerson($id);
+        return $row;
     }
 
     public function create(array $data, string $benutzer): int
@@ -206,6 +214,11 @@ class PersonRepository
         $check->execute([$id]);
         if ((int) $check->fetchColumn() > 0) {
             throw new \RuntimeException('Person hat zugeordnete Stolpersteine und kann nicht gelöscht werden.');
+        }
+        $check = $this->pdo->prepare('SELECT COUNT(*) FROM stolperstein_personen WHERE person_id = ?');
+        $check->execute([$id]);
+        if ((int) $check->fetchColumn() > 0) {
+            throw new \RuntimeException('Person ist auf einer Stolperschwelle genannt und kann nicht gelöscht werden.');
         }
 
         $stmt = $this->pdo->prepare('DELETE FROM personen WHERE id = ?');

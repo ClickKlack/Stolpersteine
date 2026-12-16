@@ -16,7 +16,8 @@ final class Bilder
      */
     public static function fuerStein(array $s, bool $zuschnittZuerst = false): ?array
     {
-        $alt = 'Stolperstein für ' . Format::name($s) . (isset($s['strasse']) ? ', ' . Format::adresse($s) : '');
+        $alt = (Format::istSchwelle($s) ? 'Stolperschwelle ' : 'Stolperstein für ') . Format::name($s)
+            . (isset($s['strasse']) ? ', ' . Format::adresse($s) : '');
 
         $zuschnitt = self::zuschnitt($s, $alt);
         if ($zuschnittZuerst && $zuschnitt !== null) {
@@ -44,7 +45,8 @@ final class Bilder
         if (!Bildnachweis::erlaubt($quelle)) {
             return null;
         }
-        return self::bild('zuschnitt', (int) $s['zuschnitt_id'], $alt, Bildnachweis::teile($quelle, true), 1.0);
+        // Schwellen-Zuschnitte sind Querformat, Steine quadratisch
+        return self::bild('zuschnitt', (int) $s['zuschnitt_id'], $alt, Bildnachweis::teile($quelle, true), Format::istSchwelle($s) ? null : 1.0);
     }
 
     /** Bild eines Verlegeort-Fotos */
@@ -58,14 +60,17 @@ final class Bilder
 
     private static function bild(string $typ, int $id, string $alt, array $nachweis, ?float $verhaeltnis): array
     {
-        $srcset = implode(', ', array_map(fn($g) => Links::bild($typ, $id, $g) . ' ' . $g . 'w', BildService::GROESSEN));
+        $satz = static fn(array $groessen): string => implode(', ', array_map(fn($g) => Links::bild($typ, $id, $g) . ' ' . $g . 'w', $groessen));
         return [
             'typ'         => $typ,
             'id'          => $id,
             'src'         => Links::bild($typ, $id, 800),
             'klein'       => Links::bild($typ, $id, 320),
             'gross'       => Links::bild($typ, $id, 1600),
-            'srcset'      => $srcset,
+            // Hauptbilder/Galerie; Mini-Vorschau (56–130 px); Kacheln (am Handy volle Breite)
+            'srcset'        => $satz([320, 800, 1200, 1600]),
+            'srcset_klein'  => $satz([160, 320]),
+            'srcset_kachel' => $satz([320, 480]),
             'alt'         => $alt,
             'nachweis'    => $nachweis,
             'verhaeltnis' => $verhaeltnis,

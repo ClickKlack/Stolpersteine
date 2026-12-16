@@ -71,7 +71,7 @@ final class Suche
         }
 
         $steine = ($boolean !== '' || $kurz !== [] || $a['erweitert_aktiv'])
-            ? $this->repo->sucheSteine($boolean, $kurz, $filter)
+            ? $this->personenZusammenfassen($this->repo->sucheSteine($boolean, $kurz, $filter))
             : [];
 
         $orte = [];
@@ -93,6 +93,7 @@ final class Suche
                 }
                 $dokumente[] = [
                     'stein'       => $stein,
+                    'link'        => $this->link($stein),
                     'titel'       => Format::dokumentTitel($d['titel']),
                     'quelle'      => $d['quelle_name'] ?: $d['quelle'],
                     'ausschnitt'  => $ausschnitt,
@@ -111,6 +112,33 @@ final class Suche
             'ms' => (int) ((microtime(true) - $start) * 1000),
         ]);
         return compact('steine', 'orte', 'dokumente', 'aehnlich', 'gesamt');
+    }
+
+    /**
+     * Treffer mit Link versehen; Personen mit eigener Seite (mehrere Steine) nur einmal, mit Link auf die Personenseite.
+     */
+    private function personenZusammenfassen(array $steine): array
+    {
+        $ergebnis = [];
+        $gesehen  = [];
+        foreach ($steine as $s) {
+            $pid = (int) ($s['person_id'] ?? 0);
+            if ($pid > 0 && isset($this->repo->personenMitSeite()[$pid])) {
+                if (isset($gesehen[$pid])) {
+                    continue;
+                }
+                $gesehen[$pid] = true;
+            }
+            $s['link'] = $this->link($s);
+            $ergebnis[] = $s;
+        }
+        return $ergebnis;
+    }
+
+    private function link(array $s): string
+    {
+        $pid = (int) ($s['person_id'] ?? 0);
+        return $pid > 0 && isset($this->repo->personenMitSeite()[$pid]) ? Links::person($s) : Links::stein($s);
     }
 
     /**

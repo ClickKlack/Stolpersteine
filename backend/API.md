@@ -634,6 +634,14 @@ CRUD für Lokationen. Erfordert **Admin**.
 
 ## Stolpersteine
 
+Ein Datensatz ist entweder ein **Stolperstein** (`typ = "stein"`, genau eine Person über `person_id`)
+oder eine **Stolperschwelle** (`typ = "schwelle"`): Erinnerung an eine Gruppe am Ort einer Institution,
+`person_id` ist `null`, Pflichtfeld `bezeichnung`; dazu `beschreibung` (Wikitext), `wikipedia_name`
+(Artikel zur Institution), `anzahl_personen` und `raster_breite` (Breite in Stolpersteinen/Rasterzellen, 1–12,
+leer = 8 ≈ 1 m; die Schwelle belegt im Raster die Zellen `pos_x` … `pos_x + raster_breite − 1`). Die Personen, die eine Schwelle nennt, stehen in `personen`
+(siehe [Genannte Personen](#post-apistolpersteineidpersonen)). Alle übrigen Felder gelten für beide Typen.
+Öffentliche Website und Exporte zeigen Schwellen erst nach Phase 2c/2d des Entwicklungspakets.
+
 ### `GET /api/stolpersteine`
 Liste aller Stolpersteine. Optional filterbar.
 
@@ -641,7 +649,8 @@ Liste aller Stolpersteine. Optional filterbar.
 
 | Parameter | Beschreibung |
 |---|---|
-| `name` | Teilsuche (LIKE) in Vorname, Nachname und Geburtsname der verknüpften Person (OR) |
+| `name` | Teilsuche (LIKE) in Vorname, Nachname und Geburtsname der verknüpften Person (OR); bei Schwellen auch Bezeichnung und genannte Personen |
+| `typ` | `stein` oder `schwelle` |
 | `status` | Exakt: `neu`, `validierung`, `freigegeben`, `archiviert`, `fehlerhaft`, `abgleich_wikipedia`, `abgleich_osm`, `abgleich_wikidata` |
 | `zustand` | Exakt: `verfuegbar`, `stein_fehlend`, `kein_stein`, `beschaedigt`, `unleserlich` |
 | `stadtteil` | Teilsuche (LIKE) |
@@ -658,8 +667,12 @@ Liste aller Stolpersteine. Optional filterbar.
   "data": [
     {
       "id": 1,
+      "typ": "stein",
       "person_id": 1,
       "verlegeort_id": 1,
+      "bezeichnung": null,
+      "anzahl_personen": null,
+      "personen_anzahl": 0,
       "vorname": "Anna",
       "nachname": "Schmidt",
       "strasse_aktuell": "Hegelstraße",
@@ -762,6 +775,8 @@ Einen Stolperstein per ID abrufen.
 ```
 
 > `suchindex_aktualisiert_am` ist `null`, wenn kein Suchindexeintrag existiert.
+> Bei Schwellen enthält `personen` die genannten Personen in ihrer Reihenfolge
+> (`person_id`, `reihenfolge`, `bemerkung`, `titel`, `vorname`, `nachname`, …), bei Steinen ist es `[]`.
 
 ---
 
@@ -769,6 +784,29 @@ Einen Stolperstein per ID abrufen.
 Stolperstein aktualisieren. Erfordert Login.
 
 **Antwort `200`:** aktualisierter Datensatz. Suchindex wird automatisch aktualisiert.
+
+**Validierung (POST und PUT):** `typ` (Standard `stein`) muss `stein` oder `schwelle` sein. Stein: `person_id`
+ist Pflicht, Schwellenfelder werden geleert. Schwelle: `bezeichnung` ist Pflicht, `anzahl_personen` eine Zahl ≥ 0,
+`person_id` wird geleert. Freigabe (Status außer `neu` und `validierung`): beim Stein müssen Person und Verlegeort `ok` sein,
+bei der Schwelle nur der Verlegeort. Eine Schwelle, die noch Personen nennt, kann nicht zum Stein werden (`422`).
+
+---
+
+### `POST /api/stolpersteine/{id}/personen`
+Person auf einer Stolperschwelle nennen (am Ende der Liste); ist sie schon genannt, wird nur `bemerkung` geändert.
+Erfordert Login. Body: `{ "person_id": 12, "bemerkung": "Heimleiter" }`.
+**Antwort `200`:** die Personenliste der Schwelle. `404` Schwelle fehlt, `422` kein Schwellen-Datensatz oder Person unbekannt.
+
+### `PUT /api/stolpersteine/{id}/personen/reihenfolge`
+Reihenfolge setzen. Body: `{ "person_ids": [12, 7] }`; nicht genannte Personen folgen in bisheriger Reihenfolge.
+**Antwort `200`:** die Personenliste.
+
+### `DELETE /api/stolpersteine/{id}/personen/{personId}`
+Person von der Schwelle lösen. **Antwort `200`:** die Personenliste; `404`, wenn sie nicht genannt war.
+
+> Alle drei schreiben einen Audit-Eintrag (`stolperstein_personen`, alte und neue Liste) und aktualisieren den Suchindex.
+> Personen, die auf einer Schwelle stehen, lassen sich nicht löschen (`409`); `GET /api/personen/{id}` liefert
+> sie unter `schwellen`, `GET /api/personen` zählt sie als `schwellen_anzahl`.
 
 ---
 
@@ -1456,6 +1494,47 @@ QR-Code (SVG, Download) mit der Adresse `{website_url}/ort/{id}` des Verlegeorts
 **Fehler:** `404` – Verlegeort nicht gefunden · `500` – keine Website-Adresse ermittelbar
 
 ---
+
+## Bilder & Speicher
+
+### `GET /api/bilder/{stein|ortfoto|zuschnitt}/{id}/{320|800|1600|original}`
+Vorschaubild (WebP, Breite in px) bzw. Original eines Fotos für die Verwaltung; angemeldet. Liegt das Vollbild nicht
+(mehr) lokal, kommt die Variante von Commons. `?v=<pfad>` dient nur der Versionierung im Browser-Cache.
+Das Original wird mit neutralem Dateinamen (`typ_id.ext`) ausgeliefert; `/uploads/` ist nicht direkt erreichbar.
+
+### `POST /api/verlegeort-fotos/{id}/arbeitskopie`
+Holt das Vollbild eines Fotos, das nur auf Commons liegt (oder dessen Datei fehlt), in voller Auflösung zurück; angemeldet.
+Lizenzdaten werden nur ergänzt, Zuschnitt-Rahmen bleiben (gleiche Pixel). Der Download wird gegen den SHA-1 von Commons geprüft
+(sonst 502) und als `commons_sha1` gemerkt; die Löschfrist beginnt neu. Antwort: Foto + `datei_vorhanden`, `hinweis` (gesetzt,
+wenn die Commons-Datei vom zuvor gemerkten SHA-1 abweicht – Rahmen prüfen).
+
+### `GET /api/speicher[?neu=1]` *(nur Admin)*
+Übersicht über den belegten Speicher (Bereiche, Herkunft und Status der Fotos, Mehrfachbezüge, Stadtteile, Dokumente/Spiegel,
+größte Dateien, verwaiste/fehlende Dateien) und `verlauf` (ein Messpunkt je Tag). 10 Minuten zwischengespeichert, `neu=1` rechnet neu.
+
+### `GET /api/speicher/vollbilder` *(nur Admin)*
+Probelauf „Vollbilder löschen“, ändert nichts. Eine Datei ist löschbar, wenn jeder Datensatz (Verlegeort-Foto, Steinfoto), der auf sie
+verweist, einen Commons-Link hat, Commons denselben SHA-1 meldet, die letzte Benutzung länger als `vollbild_frist_tage`
+(Konfiguration, Standard 30) zurückliegt und kein Zuschnitt des Fotos ohne Stein ist.
+Antwort: `frist_tage`, `grenze`, `loeschbar` [`pfad`, `bytes`, `sha1`, `datensaetze`], `loeschbar_bytes`,
+`behalten` [`pfad`, `bytes`, `datensaetze`, `gruende` [`code`, `text`]], `gruende` (je Code Anzahl/Bytes), `ohne_commons` (Anzahl/Bytes).
+
+### `POST /api/speicher/vollbilder/loeschen` *(nur Admin)*
+`{"pfade": ["2026/12/…jpg", …]}` – prüft jede Datei erneut (Commons frisch abgefragt), löscht die Datei und setzt an allen
+Datensätzen `foto_pfad = NULL`, `commons_sha1`, `commons_geprueft_am`, `vollbild_entfernt_am` (Audit-Log je Datensatz).
+Antwort: `geloescht`, `bytes`, `uebersprungen` [`pfad`, `gruende`]. 422 ohne Auswahl.
+
+### `POST /api/speicher/taeglich` *(nur Admin)*
+Täglicher Lauf ohne Cron; die Verwaltung ruft ihn im Hintergrund auf, sobald ein Admin sie öffnet. Wirkt höchstens einmal je Tag
+(`{"gelaufen": false, "grund": "heute schon erledigt"}`). Bei `vollbild_auto = 1` (Standard) werden bis zu 50 löschbare Vollbilder
+nach obiger Regel gelöscht, danach wird der Messpunkt des Tages geschrieben. War Commons nicht erreichbar, bleibt der Tag offen.
+Das Ergebnis steht in `GET /api/speicher` unter `taeglich`.
+
+### `GET /api/speicher/spiegel` · `POST /api/speicher/spiegel/loeschen` *(nur Admin)*
+Doppelte Spiegelkopien der Dokumente: Je Dokument werden die Kopien (`dok_<id>_<Datum>`) nach Inhalt gruppiert; je Gruppe bleibt
+die Kopie aus `spiegel_pfad`, sonst die jüngste. Frühere Fassungen mit anderem Inhalt bleiben. Probelauf: `loeschbar`
+[`datei`, `bytes`, `bleibt`, `aktuell`, `dokument`], `loeschbar_bytes`, `dokumente`, `fassungen`. Löschen mit
+`{"dateien": [...]}` prüft erneut; Antwort `geloescht`, `bytes`, `uebersprungen`. 422 ohne Auswahl.
 
 ## Rollen & Berechtigungen
 

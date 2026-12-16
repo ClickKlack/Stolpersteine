@@ -63,6 +63,7 @@ document.addEventListener('alpine:init', () => {
                     charts: [
                         { label: 'Status',  feld: 'status',  data: s.stolpersteine.status },
                         { label: 'Zustand', feld: 'zustand', data: s.stolpersteine.zustand },
+                        { label: 'Typ',     feld: 'typ',     data: s.stolpersteine.typ || {} },
                     ],
                     stadtteile: s.stolpersteine.stadtteile,
                 },
@@ -106,6 +107,8 @@ document.addEventListener('alpine:init', () => {
                 fehler:        '#ef4444',
                 beschaedigt:   '#f97316',
                 unleserlich:   '#eab308',
+                stein:         '#c9a75a',
+                schwelle:      '#6b5520',
             };
             return map[key] ?? '#cbd5e1';
         },
@@ -128,6 +131,8 @@ document.addEventListener('alpine:init', () => {
                 ungeprueft:    'Ungeprüft',
                 umleitung:     'Umleitung',
                 fehler:        'Fehler',
+                stein:         'Stolpersteine',
+                schwelle:      'Stolperschwellen',
             };
             return map[key] ?? key;
         },

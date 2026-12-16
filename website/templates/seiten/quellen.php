@@ -6,7 +6,7 @@ use Stolpersteine\Website\Links;
     <h1><?= e($titel) ?></h1>
 
     <h2>Biografien und Dokumente</h2>
-    <p>Ausführliche Biografien und weitere Dokumente werden auf dieser Website nicht wiedergegeben, sondern immer beim Anbieter verlinkt.
+    <p>Ausführliche Biografien und weitere Dokumente werden auf dieser Webseite nicht wiedergegeben, sondern immer beim Anbieter verlinkt.
        Durchsucht werden sie, damit Sie Biografien zu Orten und Ereignissen finden; in den Suchergebnissen erscheint nur ein kurzer Ausschnitt mit Quellenangabe.</p>
     <ul>
         <?php foreach ($dok_quellen as $q): ?>

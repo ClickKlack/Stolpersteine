@@ -51,8 +51,9 @@ class WebsiteHandler extends BaseHandler
 
         $listen = [
             'bilder_ohne_lizenz' => $this->pdo->query(
-                "SELECT 'stein' AS typ, s.id, s.wikimedia_commons AS datei, CONCAT_WS(' ', p.vorname, p.nachname) AS name, s.status
-                 FROM stolpersteine s JOIN personen p ON p.id = s.person_id
+                "SELECT 'stein' AS typ, s.id, s.wikimedia_commons AS datei,
+                        IF(s.typ = 'schwelle', CONCAT('Stolperschwelle ', s.bezeichnung), CONCAT_WS(' ', p.vorname, p.nachname)) AS name, s.status
+                 FROM stolpersteine s LEFT JOIN personen p ON p.id = s.person_id
                  WHERE s.wikimedia_commons IS NOT NULL AND s.wikimedia_commons <> '' AND s.foto_eigenes = 0
                    AND (s.foto_lizenz_name IS NULL OR s.foto_lizenz_name = '')
                  UNION ALL
@@ -77,9 +78,10 @@ class WebsiteHandler extends BaseHandler
                  ORDER BY d.titel"
             )->fetchAll(),
             'steine_ohne_raster' => $this->pdo->query(
-                "SELECT s.id, CONCAT_WS(' ', p.vorname, p.nachname) AS name, CONCAT_WS(' ', str.name, v.hausnummer_aktuell) AS ort, v.id AS verlegeort_id
+                "SELECT s.id, IF(s.typ = 'schwelle', CONCAT('Stolperschwelle ', s.bezeichnung), CONCAT_WS(' ', p.vorname, p.nachname)) AS name,
+                        CONCAT_WS(' ', str.name, v.hausnummer_aktuell) AS ort, v.id AS verlegeort_id
                  FROM stolpersteine s
-                 JOIN personen p ON p.id = s.person_id
+                 LEFT JOIN personen p ON p.id = s.person_id
                  JOIN verlegeorte v ON v.id = s.verlegeort_id
                  LEFT JOIN adress_lokationen al ON al.id = v.adress_lokation_id
                  LEFT JOIN strassen str ON str.id = al.strasse_id

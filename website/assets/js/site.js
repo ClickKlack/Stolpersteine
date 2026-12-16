@@ -2,6 +2,18 @@
  * Interaktive Teile der öffentlichen Website (Alpine.js).
  * Die Seiten funktionieren auch ohne JavaScript; hier kommen nur Komfortfunktionen dazu.
  */
+// ----- Aufklappbares Hauptmenü (schmale Fenster) ------------------------------
+// Geht ohne JavaScript (details/summary); hier nur: mit Escape oder Klick daneben schließen.
+document.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Escape') return;
+    const menue = document.querySelector('.menue-aufklapp[open]');
+    if (menue) { menue.open = false; menue.querySelector('summary')?.focus(); }
+});
+document.addEventListener('click', (ev) => {
+    const menue = document.querySelector('.menue-aufklapp[open]');
+    if (menue && !menue.contains(ev.target)) menue.open = false;
+});
+
 document.addEventListener('alpine:init', () => {
 
     // ----- Live-Vorschläge im Suchfeld (Combobox) ------------------------------
@@ -78,6 +90,29 @@ document.addEventListener('alpine:init', () => {
             // Mausrad-Zoom erst nach Klick in die Karte (sonst bleibt man beim Scrollen hängen)
             karte.on('click', () => karte.scrollWheelZoom.enable());
 
+            // Touch: Ein Finger scrollt die Seite; die Karte lässt sich erst nach Antippen verschieben
+            // (Zoomen mit zwei Fingern geht immer). Tippen außerhalb sperrt sie wieder.
+            if (window.matchMedia('(pointer: coarse)').matches) {
+                const el = this.$el;
+                karte.dragging.disable();
+                const hinweis = document.createElement('div');
+                hinweis.className = 'karte-hinweis';
+                hinweis.textContent = 'Zum Verschieben antippen';
+                el.appendChild(hinweis);
+                karte.on('click', () => {
+                    if (karte.dragging.enabled()) return;
+                    karte.dragging.enable();
+                    el.classList.add('karte-aktiv');
+                });
+                document.addEventListener('touchstart', (ev) => {
+                    if (el.contains(ev.target) || !karte.dragging.enabled()) return;
+                    karte.dragging.disable();
+                    el.classList.remove('karte-aktiv');
+                }, { passive: true });
+            }
+            // Popups an schmale Karten anpassen
+            const popupBreite = Math.max(180, Math.min(280, this.$el.clientWidth - 70));
+
             const gruppe = optionen.cluster && L.markerClusterGroup
                 ? L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 40 })
                 : L.featureGroup();
@@ -93,15 +128,18 @@ document.addEventListener('alpine:init', () => {
                 titel.textContent = o.titel;
                 div.appendChild(titel);
                 const info = document.createElement('span');
-                // n zählt nur echte Steine; ein Ort nur mit Gedenkeinträgen (Zustand „kein Stein“) hat n = 0
-                info.textContent = (o.teil ? o.teil + ' · ' : '') + (o.n === 0 ? 'Gedenkeintrag ohne Stein' : o.n + (o.n === 1 ? ' Stein' : ' Steine'));
+                // n zählt nur echte Steine, s die Stolperschwellen; ein Ort nur mit Gedenkeinträgen (Zustand „kein Stein“) hat n = s = 0
+                const teile = [];
+                if (o.n > 0) teile.push(o.n + (o.n === 1 ? ' Stein' : ' Steine'));
+                if (o.s > 0) teile.push(o.s + (o.s === 1 ? ' Stolperschwelle' : ' Stolperschwellen'));
+                info.textContent = (o.teil ? o.teil + ' · ' : '') + (teile.length ? teile.join(', ') : 'Gedenkeintrag ohne Stein');
                 div.appendChild(info);
                 if (o.namen) {
                     const namen = document.createElement('small');
                     namen.textContent = o.namen.length > 140 ? o.namen.slice(0, 140) + ' …' : o.namen;
                     div.appendChild(namen);
                 }
-                m.bindPopup(div);
+                m.bindPopup(div, { maxWidth: popupBreite, autoPanPadding: [16, 16] });
                 gruppe.addLayer(m);
             });
             karte.addLayer(gruppe);

@@ -14,7 +14,10 @@ namespace Stolpersteine\Website;
  */
 final class Lageplan
 {
-    /** @var array<int, array{zeile: int, spalte: int}> Stein-ID → Position im dargestellten Raster */
+    /** Breite einer Stolperschwelle ohne Angabe (Rasterzellen, wie in der Verwaltung) */
+    public const SCHWELLE_BREITE = 8;
+
+    /** @var array<int, array{zeile: int, spalte: int, breite: int}> Stein-ID → Position im dargestellten Raster */
     public array $positionen = [];
     /** Anzahl der Rasterspalten/-zeilen einschließlich Lücken (für CSS-Grid) */
     public int $zeilen = 0;
@@ -41,23 +44,38 @@ final class Lageplan
         }
 
         $versteckt = array_filter($ausgeblendet, fn($s) => $s['pos_x'] !== null && $s['pos_y'] !== null);
-        [$sIndex, $this->spaltenLuecke] = self::achse(
-            array_map(fn($s) => (int) $s['pos_x'], $mitPos),
-            array_map(fn($s) => (int) $s['pos_x'], $versteckt),
-        );
+        // Eine Schwelle belegt die Spalten pos_x … pos_x + Breite − 1
+        $spalten = fn(array $liste) => array_merge([], ...array_map(
+            fn($s) => range((int) $s['pos_x'], (int) $s['pos_x'] + self::zellen($s) - 1),
+            array_values($liste)
+        ));
+        [$sIndex, $this->spaltenLuecke] = self::achse($spalten($mitPos), $spalten($versteckt));
         [$zIndex, $this->zeilenLuecke] = self::achse(
             array_map(fn($s) => (int) $s['pos_y'], $mitPos),
             array_map(fn($s) => (int) $s['pos_y'], $versteckt),
         );
 
         foreach ($mitPos as $s) {
+            $x = (int) $s['pos_x'];
             $this->positionen[(int) $s['id']] = [
-                'zeile'  => $zIndex[(int) $s['pos_y']],
-                'spalte' => $sIndex[(int) $s['pos_x']],
+                'zeile'    => $zIndex[(int) $s['pos_y']],
+                'spalte'   => $sIndex[$x],
+                'breite'   => $sIndex[$x + self::zellen($s) - 1] - $sIndex[$x] + 1,
+                'schwelle' => ($s['typ'] ?? 'stein') === 'schwelle',
             ];
         }
         $this->zeilen  = count($this->zeilenLuecke);
         $this->spalten = count($this->spaltenLuecke);
+    }
+
+    /** Anzahl Rasterzellen eines Eintrags: Stein 1, Schwelle raster_breite (leer = 8) */
+    public static function zellen(array $s): int
+    {
+        if (($s['typ'] ?? 'stein') !== 'schwelle') {
+            return 1;
+        }
+        $b = (int) ($s['raster_breite'] ?? 0);
+        return $b > 0 ? $b : self::SCHWELLE_BREITE;
     }
 
     /**
@@ -122,7 +140,7 @@ final class Lageplan
      */
     public function lageText(int $steinId): ?string
     {
-        if (!$this->hatRaster() || !isset($this->positionen[$steinId])) {
+        if (!$this->hatRaster() || !isset($this->positionen[$steinId]) || $this->positionen[$steinId]['schwelle']) {
             return null;
         }
         $p = $this->positionen[$steinId];

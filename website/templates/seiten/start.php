@@ -28,7 +28,7 @@ $kacheln = [
     <?php if ($startfoto): ?>
         <div class="einstieg-bild">
             <a href="<?= e($startfoto['ort']) ?>">
-                <?= $view->teil('teile/bild', ['bild' => $startfoto, 'sizes' => '(min-width: 60rem) 40vw, 100vw', 'eager' => true]) ?>
+                <?= $view->teil('teile/bild', ['bild' => $startfoto, 'sizes' => '(min-width: 60rem) 40vw, calc(100vw - 2rem)', 'eager' => true]) ?>
             </a>
         </div>
     <?php endif; ?>
@@ -47,6 +47,7 @@ $kacheln = [
     <?php if ($statistik['erste_verlegung']): ?>
         Verlegt von <?= e(Format::jahr($statistik['erste_verlegung'])) ?> bis <?= e(Format::jahr($statistik['letzte_verlegung'])) ?>
     <?php endif; ?>
+    <?php if ($statistik['schwellen'] > 0): ?>· <?= mz($statistik['schwellen'], 'Stolperschwelle', 'Stolperschwellen') ?><?php endif; ?>
     · <?= mz($statistik['biografien'], 'Biografie', 'Biografien') ?> verlinkt
 </p>
 
@@ -97,7 +98,7 @@ $kacheln = [
             <li>
                 <a href="<?= e(Links::stadtteil($st['name'])) ?>" class="stadtteil-kachel">
                     <?php $kb = $st['ortfoto'] ? Bilder::fuerOrtfoto($st['ortfoto'], '') : null; if ($kb): ?>
-                        <img src="<?= e($kb['klein']) ?>" alt="" loading="lazy" decoding="async">
+                        <img src="<?= e($kb['klein']) ?>" srcset="<?= e($kb['srcset_kachel']) ?>" sizes="(min-width: 40rem) 16rem, calc(100vw - 2rem)" alt="" loading="lazy" decoding="async">
                     <?php endif; ?>
                     <span class="stadtteil-name"><?= e($st['name']) ?></span>
                     <span class="gedaempft"><?= mz((int) $st['steine'], 'Stein', 'Steine') ?> · <?= mz((int) $st['orte'], 'Ort', 'Orte') ?></span><?php if ($kb): ?><small class="stadtteil-nachweis"><span class="nachweis"><?= e(Bildnachweis::text($kb['nachweis'])) ?></span></small><?php endif; ?>
@@ -112,5 +113,5 @@ $kacheln = [
     <p>Stolpersteine sind kleine Gedenktafeln aus Messing, die vor dem letzten frei gewählten Wohnort von Menschen in den Gehweg eingelassen werden,
        die in der Zeit des Nationalsozialismus verfolgt, vertrieben, deportiert oder ermordet wurden. Jeder Stein nennt einen Namen
        und erzählt in wenigen Worten ein Schicksal.</p>
-    <p><a href="/ueber">Mehr über diese Website</a></p>
+    <p><a href="/ueber">Mehr über diese Webseite</a></p>
 </section>

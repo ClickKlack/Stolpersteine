@@ -38,9 +38,14 @@ class CommonsBeschreibungService
     {
         $s = (new StolpersteinRepository())->findById($id);
         $pdo = Database::connection();
-        $p = $pdo->prepare('SELECT titel, vorname, nachname, geburtsname FROM personen WHERE id = ?');
-        $p->execute([$s['person_id']]);
-        $person = $p->fetch() ?: [];
+        // Stolperschwelle: keine Person, benannt nach der Bezeichnung
+        $schwelle = ($s['typ'] ?? 'stein') === 'schwelle';
+        $person   = [];
+        if (!$schwelle) {
+            $p = $pdo->prepare('SELECT titel, vorname, nachname, geburtsname FROM personen WHERE id = ?');
+            $p->execute([$s['person_id']]);
+            $person = $p->fetch() ?: [];
+        }
 
         // Herkunft: Zuschnitt aus einem Verlegeort-Foto? Nur wenn das Steinfoto genau dieser Zuschnitt ist –
         // ein später selbst hochgeladenes Steinfoto hat mit dem Gesamtbild nichts zu tun
@@ -73,16 +78,22 @@ class CommonsBeschreibungService
         $geb     = !empty($person['geburtsname']) ? ', geb. ' . $person['geburtsname'] : '';
 
         $inschrift = trim((string) ($s['inschrift'] ?? ''));
-        $de = "Stolperstein für {$name}{$geb}, {$adresse}, {$ort}"
-            . ($inschrift !== '' ? '<br>Inschrift: ' . $this->wiki(implode(' – ', array_map('trim', explode("\n", $inschrift)))) : '');
-        $en = "Stolperstein for {$name}, {$adresse}, {$this->stadt}, Germany";
+        $inschriftText = $inschrift !== '' ? '<br>Inschrift: ' . $this->wiki(implode(' – ', array_map('trim', explode("\n", $inschrift)))) : '';
+        if ($schwelle) {
+            $name = trim((string) ($s['bezeichnung'] ?? ''));
+            $de = "Stolperschwelle {$name}, {$adresse}, {$ort}" . $inschriftText;
+            $en = "Stolperschwelle (memorial threshold) {$name}, {$adresse}, {$this->stadt}, Germany";
+        } else {
+            $de = "Stolperstein für {$name}{$geb}, {$adresse}, {$ort}" . $inschriftText;
+            $en = "Stolperstein for {$name}, {$adresse}, {$this->stadt}, Germany";
+        }
 
         $lat = $s['lat_override'] ?? $s['lat'] ?? null;
         $lon = $s['lon_override'] ?? $s['lon'] ?? null;
 
         $kategorien = $this->kategorien(
             $s['stadtteil'] ?? null, $datum, $this->strasseId((int) $s['verlegeort_id']), $s['strasse_aktuell'] ?? '',
-            $person['nachname'] ?? null, $name
+            $person['nachname'] ?? null, $schwelle ? null : $name, $schwelle
         );
 
         $text = $this->seite([
@@ -95,16 +106,20 @@ class CommonsBeschreibungService
             'kamera'  => null,
         ], $kategorien);
 
-        $dateiname = $this->dateiname($this->cfg['dateiname_stein'] ?? 'Stolperstein {stadt} {strasse} {hausnummer} {name}', [
+        $muster = $schwelle
+            ? ($this->cfg['dateiname_schwelle'] ?? 'Stolperschwelle {stadt} {strasse} {hausnummer} {name}')
+            : ($this->cfg['dateiname_stein'] ?? 'Stolperstein {stadt} {strasse} {hausnummer} {name}');
+        $dateiname = $this->dateiname($muster, [
             'stadt' => $this->stadt, 'stadtteil' => $s['stadtteil'] ?? '', 'strasse' => $s['strasse_aktuell'] ?? '',
-            'hausnummer' => $s['hausnummer_aktuell'] ?? '', 'name' => trim(($person['vorname'] ?? '') . ' ' . ($person['nachname'] ?? '')),
+            'hausnummer' => $s['hausnummer_aktuell'] ?? '',
+            'name' => $schwelle ? $name : trim(($person['vorname'] ?? '') . ' ' . ($person['nachname'] ?? '')),
             'vorname' => $person['vorname'] ?? '', 'nachname' => $person['nachname'] ?? '',
         ], $s['foto_pfad']);
 
         return [
             'dateiname'  => $dateiname,
             'text'       => $text,
-            'kommentar'  => "Stolperstein für {$name}, {$adresse}, {$this->stadt}",
+            'kommentar'  => ($schwelle ? "Stolperschwelle {$name}" : "Stolperstein für {$name}") . ", {$adresse}, {$this->stadt}",
             'kategorien' => $kategorien,
             'hinweise'   => $hinweise,
         ];
@@ -118,18 +133,18 @@ class CommonsBeschreibungService
 
         // Personen: aus den Zuschnitten dieses Fotos, sonst alle Steine am Ort
         $q = $pdo->prepare(
-            "SELECT DISTINCT CONCAT_WS(' ', p.titel, p.vorname, p.nachname) AS name,
+            "SELECT DISTINCT IF(s.typ = 'schwelle', CONCAT('Stolperschwelle ', s.bezeichnung), CONCAT_WS(' ', p.titel, p.vorname, p.nachname)) AS name,
                     -- nur eigene Zuschnitte dieses Fotos, die schon auf Commons liegen, sind „andere Versionen“
                     IF(s.foto_eigenes = 1 AND s.foto_pfad IS NOT NULL, s.wikimedia_commons, NULL) AS wikimedia_commons
-             FROM verlegeort_foto_zuschnitte z JOIN stolpersteine s ON s.id = z.stolperstein_id JOIN personen p ON p.id = s.person_id
+             FROM verlegeort_foto_zuschnitte z JOIN stolpersteine s ON s.id = z.stolperstein_id LEFT JOIN personen p ON p.id = s.person_id
              WHERE z.verlegeort_foto_id = ? ORDER BY z.reihenfolge"
         );
         $q->execute([$id]);
         $steine = $q->fetchAll();
         if ($steine === []) {
             $q = $pdo->prepare(
-                "SELECT CONCAT_WS(' ', p.titel, p.vorname, p.nachname) AS name, NULL AS wikimedia_commons
-                 FROM stolpersteine s JOIN personen p ON p.id = s.person_id WHERE s.verlegeort_id = ? ORDER BY s.pos_y, s.pos_x, p.nachname"
+                "SELECT IF(s.typ = 'schwelle', CONCAT('Stolperschwelle ', s.bezeichnung), CONCAT_WS(' ', p.titel, p.vorname, p.nachname)) AS name, NULL AS wikimedia_commons
+                 FROM stolpersteine s LEFT JOIN personen p ON p.id = s.person_id WHERE s.verlegeort_id = ? ORDER BY s.pos_y, s.pos_x, p.nachname"
             );
             $q->execute([(int) $f['verlegeort_id']]);
             $steine = $q->fetchAll();
@@ -236,9 +251,13 @@ class CommonsBeschreibungService
     }
 
     /** Kategorie-Vorschläge mit Existenzprüfung: [{titel, existiert, grund}] */
-    private function kategorien(?string $stadtteil, ?string $datum, ?int $strasseId, string $strasse, ?string $nachname, ?string $name): array
+    private function kategorien(?string $stadtteil, ?string $datum, ?int $strasseId, string $strasse, ?string $nachname, ?string $name, bool $schwelle = false): array
     {
         $vorschlaege = [];
+        if ($schwelle) {
+            $vorschlaege[] = ['titel' => 'Category:Stolperschwellen in ' . $this->stadt, 'grund' => 'Stolperschwelle',
+                              'ersatz' => 'Category:Stolperschwellen in Germany'];
+        }
         $stadtKat = 'Category:Stolpersteine in ' . $this->stadt;
         if ($stadtteil) {
             $vorschlaege[] = ['titel' => $stadtKat . '-' . $stadtteil, 'grund' => 'Stadtteil', 'ersatz' => $stadtKat];

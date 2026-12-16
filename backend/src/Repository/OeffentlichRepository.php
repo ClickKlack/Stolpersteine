@@ -12,11 +12,20 @@ use Stolpersteine\Config\Logger;
  *
  * Grundregel: Öffentlich ist nur, was an einem Stein mit status = 'freigegeben' hängt.
  * Orte, Stadtteile, Personen, Dokumente und Fotos ohne freigegebenen Stein bleiben unsichtbar.
+ *
+ * Stolperschwellen (typ = schwelle) haben keine Person. Abfragen mit innerem JOIN auf personen
+ * schließen sie von selbst aus; Listen von Stolpersteinen nutzen FREI_STEIN.
  */
 class OeffentlichRepository
 {
-    /** Bedingung für sichtbare Steine (Alias s) */
+    /** Bedingung für sichtbare Steine und Schwellen (Alias s) */
     public const FREI = "s.status = 'freigegeben'";
+    /** Nur Stolpersteine (Steinliste, Kennzahlen, „zuletzt verlegt“) */
+    public const FREI_STEIN = "s.status = 'freigegeben' AND s.typ = 'stein'";
+    /** Zählt echte Stolpersteine (ohne Gedenkeinträge und Schwellen) */
+    private const ZAEHLT_STEIN = "s.typ = 'stein' AND s.zustand <> 'kein_stein'";
+    /** Name eines Eintrags für Listen: Familienname bzw. „Stolperschwelle Bezeichnung“ */
+    private const KURZNAME = "IF(s.typ = 'schwelle', CONCAT('Stolperschwelle ', s.bezeichnung), p.nachname)";
 
     /** Bedingung für zeigbare Fotos (Alias als Parameter): eigenes Foto oder Lizenzangabe */
     public static function fotoErlaubt(string $a): string
@@ -33,6 +42,8 @@ class OeffentlichRepository
         LEFT JOIN plz                 ON plz.id = al.plz_id';
 
     private \PDO $pdo;
+    /** @var array<int, true>|null Zwischenspeicher für personenMitSeite() (je Anfrage) */
+    private ?array $mitSeite = null;
 
     public function __construct()
     {
@@ -43,7 +54,8 @@ class OeffentlichRepository
     private function steinSelect(): string
     {
         $erlaubt = self::fotoErlaubt('f2');
-        return "SELECT s.id, s.person_id, s.verlegeort_id, s.verlegedatum, s.inschrift, s.hinweis, s.zustand, s.pos_x, s.pos_y,
+        return "SELECT s.id, s.typ, s.bezeichnung, s.raster_breite, s.anzahl_personen,
+                       s.person_id, s.verlegeort_id, s.verlegedatum, s.inschrift, s.hinweis, s.zustand, s.pos_x, s.pos_y,
                        s.foto_pfad, s.wikimedia_commons, s.foto_eigenes, s.foto_lizenz_autor, s.foto_lizenz_name, s.foto_lizenz_url,
                        p.titel, p.vorname, p.nachname, p.geburtsname,
                        p.geburtsdatum, p.geburtsdatum_genauigkeit, p.sterbedatum, p.sterbedatum_genauigkeit,
@@ -53,7 +65,7 @@ class OeffentlichRepository
                        zf.foto_lizenz_autor AS z_foto_lizenz_autor, zf.foto_lizenz_name AS z_foto_lizenz_name, zf.foto_lizenz_url AS z_foto_lizenz_url,
                        str.name AS strasse, v.hausnummer_aktuell AS hausnummer, st.name AS stadtteil, st.id AS stadtteil_id
                 FROM stolpersteine s
-                JOIN personen p    ON p.id = s.person_id
+                LEFT JOIN personen p ON p.id = s.person_id
                 JOIN verlegeorte v ON v.id = s.verlegeort_id
                 " . self::ADRESSE_JOINS . "
                 LEFT JOIN verlegeort_foto_zuschnitte z ON z.id = (
@@ -69,11 +81,12 @@ class OeffentlichRepository
 
     public function statistik(): array
     {
-        $frei = self::FREI;
+        $frei   = self::FREI;
+        $zaehlt = self::ZAEHLT_STEIN;
         $row = $this->pdo->query(
             "SELECT
-                COUNT(DISTINCT CASE WHEN s.zustand <> 'kein_stein' THEN s.id END) AS steine,
-                COUNT(DISTINCT s.person_id)     AS personen,
+                COUNT(DISTINCT CASE WHEN $zaehlt THEN s.id END) AS steine,
+                COUNT(DISTINCT CASE WHEN s.typ = 'schwelle' THEN s.id END) AS schwellen,
                 COUNT(DISTINCT s.verlegeort_id) AS verlegeorte,
                 COUNT(DISTINCT al.stadtteil_id) AS stadtteile,
                 COUNT(DISTINCT al.strasse_id)   AS strassen,
@@ -85,6 +98,15 @@ class OeffentlichRepository
              WHERE $frei"
         )->fetch();
 
+        // Personen mit eigenem Stein und Personen, die nur auf einer Schwelle genannt sind
+        $row['personen'] = (int) $this->pdo->query(
+            "SELECT COUNT(*) FROM (
+                SELECT s.person_id FROM stolpersteine s WHERE $frei AND s.person_id IS NOT NULL
+                UNION
+                SELECT sp.person_id FROM stolperstein_personen sp JOIN stolpersteine s ON s.id = sp.stolperstein_id WHERE $frei
+             ) t"
+        )->fetchColumn();
+
         $row['biografien'] = (int) $this->pdo->query(
             "SELECT COUNT(DISTINCT p.id) FROM personen p
              JOIN stolpersteine s ON s.person_id = p.id AND $frei
@@ -93,7 +115,7 @@ class OeffentlichRepository
                            WHERE dp.person_id = p.id AND d.quelle_url IS NOT NULL)"
         )->fetchColumn();
 
-        foreach (['steine', 'personen', 'verlegeorte', 'stadtteile', 'strassen'] as $k) {
+        foreach (['steine', 'schwellen', 'personen', 'verlegeorte', 'stadtteile', 'strassen'] as $k) {
             $row[$k] = (int) $row[$k];
         }
         return $row;
@@ -110,6 +132,7 @@ class OeffentlichRepository
                 COALESCE((SELECT MAX(geaendert_am) FROM dokumente), '1970-01-01'),
                 COALESCE((SELECT MAX(geaendert_am) FROM verlegeort_fotos), '1970-01-01'),
                 COALESCE((SELECT MAX(geaendert_am) FROM verlegeort_foto_zuschnitte), '1970-01-01'),
+                COALESCE((SELECT MAX(geaendert_am) FROM stolperstein_personen), '1970-01-01'),
                 COALESCE((SELECT MAX(aktualisiert_am) FROM suchindex), '1970-01-01'),
                 COALESCE((SELECT MAX(extrahiert_am) FROM dokument_texte), '1970-01-01')
              ) AS stand"
@@ -119,7 +142,7 @@ class OeffentlichRepository
             'SELECT CONCAT_WS(\',\',
                 (SELECT COUNT(*) FROM stolpersteine), (SELECT COUNT(*) FROM personen), (SELECT COUNT(*) FROM verlegeorte),
                 (SELECT COUNT(*) FROM dokumente), (SELECT COUNT(*) FROM dokument_personen), (SELECT COUNT(*) FROM verlegeort_fotos),
-                (SELECT COUNT(*) FROM verlegeort_foto_zuschnitte))'
+                (SELECT COUNT(*) FROM verlegeort_foto_zuschnitte), (SELECT COUNT(*) FROM stolperstein_personen))'
         )->fetchColumn();
         return (string) $werte . '#' . (string) $anzahlen;
     }
@@ -141,11 +164,13 @@ class OeffentlichRepository
     public function stadtteile(): array
     {
         $frei    = self::FREI;
+        $zaehlt  = self::ZAEHLT_STEIN;
         $erlaubt = self::fotoErlaubt('f');
         $zeilen  = $this->pdo->query(
             "SELECT st.id, st.name, st.wikidata_id, st.wikipedia_stadtteil, st.wikipedia_stolpersteine,
                     COUNT(DISTINCT v.id) AS orte,
-                    COUNT(DISTINCT CASE WHEN s.zustand <> 'kein_stein' THEN s.id END) AS steine,
+                    COUNT(DISTINCT CASE WHEN $zaehlt THEN s.id END) AS steine,
+                    COUNT(DISTINCT CASE WHEN s.typ = 'schwelle' THEN s.id END) AS schwellen,
                     COUNT(DISTINCT s.person_id) AS personen,
                     -- Gewähltes Foto (Verwaltung → Website → Bilder), sonst automatisch
                     COALESCE(
@@ -239,20 +264,23 @@ class OeffentlichRepository
     {
         $frei = self::FREI;
         $erlaubt = self::fotoErlaubt('f');
+        $zaehlt = self::ZAEHLT_STEIN;
+        $name  = self::KURZNAME;
         $where = $stadtteilId !== null ? 'WHERE al.stadtteil_id = ?' : '';
         $stmt = $this->pdo->prepare(
             "SELECT v.id, v.lat, v.lon, v.beschreibung,
                     str.name AS strasse, v.hausnummer_aktuell AS hausnummer, st.name AS stadtteil, st.id AS stadtteil_id, plz.plz,
-                    COUNT(DISTINCT CASE WHEN s.zustand <> 'kein_stein' THEN s.id END) AS steine,
+                    COUNT(DISTINCT CASE WHEN $zaehlt THEN s.id END) AS steine,
+                    COUNT(DISTINCT CASE WHEN s.typ = 'schwelle' THEN s.id END) AS schwellen,
                     COUNT(DISTINCT s.id) AS eintraege,
-                    GROUP_CONCAT(DISTINCT p.nachname ORDER BY p.nachname SEPARATOR ', ') AS familien,
+                    GROUP_CONCAT(DISTINCT $name ORDER BY s.typ = 'schwelle', $name SEPARATOR ', ') AS familien,
                     MIN(s.verlegedatum) AS erste_verlegung,
                     (SELECT f.id FROM verlegeort_fotos f WHERE f.verlegeort_id = v.id AND $erlaubt
                       ORDER BY f.hauptbild DESC, f.typ = 'steine' DESC, f.reihenfolge, f.id LIMIT 1) AS ortfoto_id
              FROM verlegeorte v
              " . self::ADRESSE_JOINS . "
              JOIN stolpersteine s ON s.verlegeort_id = v.id AND $frei
-             JOIN personen p ON p.id = s.person_id
+             LEFT JOIN personen p ON p.id = s.person_id
              $where
              GROUP BY v.id
              ORDER BY str.name, CAST(v.hausnummer_aktuell AS UNSIGNED), v.hausnummer_aktuell"
@@ -298,7 +326,7 @@ class OeffentlichRepository
     public function ausgeblendetePositionen(int $ortId): array
     {
         $stmt = $this->pdo->prepare(
-            'SELECT s.pos_x, s.pos_y FROM stolpersteine s
+            'SELECT s.pos_x, s.pos_y, s.typ, s.raster_breite FROM stolpersteine s
              WHERE s.verlegeort_id = ? AND NOT (' . self::FREI . ') AND s.pos_x IS NOT NULL AND s.pos_y IS NOT NULL'
         );
         $stmt->execute([$ortId]);
@@ -323,11 +351,12 @@ class OeffentlichRepository
     public function naehe(float $lat, float $lon, int $limit = 5, ?int $ohneOrt = null, float $maxMeter = 5000): array
     {
         $frei = self::FREI;
+        $name = self::KURZNAME;
         $stmt = $this->pdo->prepare(
             "SELECT * FROM (
                 SELECT v.id, v.lat, v.lon, str.name AS strasse, v.hausnummer_aktuell AS hausnummer, st.name AS stadtteil,
                        COUNT(DISTINCT s.id) AS steine,
-                       GROUP_CONCAT(DISTINCT p.nachname ORDER BY p.nachname SEPARATOR ', ') AS familien,
+                       GROUP_CONCAT(DISTINCT $name ORDER BY s.typ = 'schwelle', $name SEPARATOR ', ') AS familien,
                        6371000 * 2 * ASIN(SQRT(
                            POWER(SIN(RADIANS(v.lat - ?) / 2), 2) +
                            COS(RADIANS(?)) * COS(RADIANS(v.lat)) * POWER(SIN(RADIANS(v.lon - ?) / 2), 2)
@@ -335,7 +364,7 @@ class OeffentlichRepository
                 FROM verlegeorte v
                 " . self::ADRESSE_JOINS . "
                 JOIN stolpersteine s ON s.verlegeort_id = v.id AND $frei
-                JOIN personen p ON p.id = s.person_id
+                LEFT JOIN personen p ON p.id = s.person_id
                 WHERE v.lat IS NOT NULL AND v.lon IS NOT NULL AND v.id <> ?
                 GROUP BY v.id
              ) t WHERE entfernung <= ? ORDER BY entfernung LIMIT " . max(1, min(50, $limit))
@@ -386,16 +415,19 @@ class OeffentlichRepository
     /** Kartendaten: alle Orte mit Koordinaten */
     public function karte(): array
     {
-        $frei = self::FREI;
+        $frei   = self::FREI;
+        $zaehlt = self::ZAEHLT_STEIN;
+        $name   = "IF(s.typ = 'schwelle', CONCAT('Stolperschwelle ', s.bezeichnung), CONCAT_WS(' ', p.vorname, p.nachname))";
         return $this->pdo->query(
             "SELECT v.id, ROUND(v.lat, 6) AS lat, ROUND(v.lon, 6) AS lon,
                     str.name AS strasse, v.hausnummer_aktuell AS hausnummer, st.name AS stadtteil,
-                    COUNT(DISTINCT CASE WHEN s.zustand <> 'kein_stein' THEN s.id END) AS steine,
-                    GROUP_CONCAT(DISTINCT CONCAT_WS(' ', p.vorname, p.nachname) ORDER BY p.nachname, p.vorname SEPARATOR '; ') AS namen
+                    COUNT(DISTINCT CASE WHEN $zaehlt THEN s.id END) AS steine,
+                    COUNT(DISTINCT CASE WHEN s.typ = 'schwelle' THEN s.id END) AS schwellen,
+                    GROUP_CONCAT(DISTINCT $name ORDER BY s.typ = 'schwelle', p.nachname, p.vorname SEPARATOR '; ') AS namen
              FROM verlegeorte v
              " . self::ADRESSE_JOINS . "
              JOIN stolpersteine s ON s.verlegeort_id = v.id AND $frei
-             JOIN personen p ON p.id = s.person_id
+             LEFT JOIN personen p ON p.id = s.person_id
              WHERE v.lat IS NOT NULL AND v.lon IS NOT NULL
              GROUP BY v.id"
         )->fetchAll();
@@ -413,6 +445,7 @@ class OeffentlichRepository
                 'p.biografie_kurz, p.biografie_dokument_id,',
                 'p.biografie_kurz, p.biografie_quelle, p.biografie_dokument_id, p.wikipedia_name AS person_wikipedia, p.wikidata_id_person,
                  s.wikidata_id_stein, s.osm_id, s.lat_override, s.lon_override, v.lat, v.lon, v.beschreibung AS ort_beschreibung, plz.plz,
+                 s.beschreibung AS schwelle_beschreibung, s.wikipedia_name AS schwelle_wikipedia,
                  v.grid_n, v.grid_m,',
                 $this->steinSelect()
             ) . ' WHERE s.id = ? AND ' . self::FREI
@@ -428,7 +461,88 @@ class OeffentlichRepository
         $stmt = $this->pdo->prepare('SELECT s.id FROM stolpersteine s WHERE s.person_id = ? AND ' . self::FREI . ' ORDER BY s.id LIMIT 1');
         $stmt->execute([$personId]);
         $id = $stmt->fetchColumn();
+        if (!$id) {
+            // Person nur auf einer Stolperschwelle genannt
+            $stmt = $this->pdo->prepare(
+                'SELECT s.id FROM stolperstein_personen sp JOIN stolpersteine s ON s.id = sp.stolperstein_id
+                 WHERE sp.person_id = ? AND ' . self::FREI . ' ORDER BY s.id LIMIT 1'
+            );
+            $stmt->execute([$personId]);
+            $id = $stmt->fetchColumn();
+        }
         return $id ? (int) $id : null;
+    }
+
+    /**
+     * Personen, an die eine Schwelle erinnert, in der gepflegten Reihenfolge.
+     * stein_id: eigener freigegebener Stein der Person (für den Link), sonst null.
+     */
+    public function personenDerSchwelle(int $schwelleId): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT p.id AS person_id, p.titel, p.vorname, p.nachname, p.geburtsname,
+                    p.geburtsdatum, p.geburtsdatum_genauigkeit, p.sterbedatum, p.sterbedatum_genauigkeit, sp.bemerkung,
+                    (SELECT MIN(s.id) FROM stolpersteine s WHERE s.person_id = p.id AND ' . self::FREI . ') AS stein_id
+             FROM stolperstein_personen sp
+             JOIN personen p ON p.id = sp.person_id
+             WHERE sp.stolperstein_id = ?
+             ORDER BY sp.reihenfolge, p.nachname, p.vorname'
+        );
+        $stmt->execute([$schwelleId]);
+        return $stmt->fetchAll();
+    }
+
+    /** Freigegebene Schwellen, auf denen eine Person genannt ist */
+    public function schwellenDerPerson(int $personId): array
+    {
+        $stmt = $this->pdo->prepare(
+            $this->steinSelect() . ' JOIN stolperstein_personen sp ON sp.stolperstein_id = s.id
+             WHERE sp.person_id = ? AND ' . self::FREI . ' ORDER BY s.bezeichnung'
+        );
+        $stmt->execute([$personId]);
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Personen mit eigener Personenseite: mehr als ein freigegebener Eintrag (Steine und Nennungen
+     * auf Schwellen) oder nur auf Schwellen genannt. Bei genau einem Stein bleibt die Steinseite maßgeblich.
+     * @return array<int, true> Person-ID → true
+     */
+    public function personenMitSeite(): array
+    {
+        $frei = self::FREI;
+        return $this->mitSeite ??= array_fill_keys(array_map('intval', $this->pdo->query(
+            "SELECT person_id FROM (
+                SELECT s.person_id, 1 AS stein FROM stolpersteine s WHERE $frei AND s.person_id IS NOT NULL
+                UNION ALL
+                SELECT sp.person_id, 0 FROM stolperstein_personen sp JOIN stolpersteine s ON s.id = sp.stolperstein_id WHERE $frei
+             ) t GROUP BY person_id HAVING COUNT(*) > 1 OR SUM(stein) = 0"
+        )->fetchAll(\PDO::FETCH_COLUMN)), true);
+    }
+
+    /** Person für die Personenseite (nur Personen mit Seite, siehe personenMitSeite) */
+    public function person(int $personId): ?array
+    {
+        if (!isset($this->personenMitSeite()[$personId])) {
+            return null;
+        }
+        $stmt = $this->pdo->prepare(
+            'SELECT p.id AS person_id, p.titel, p.vorname, p.nachname, p.geburtsname,
+                    p.geburtsdatum, p.geburtsdatum_genauigkeit, p.sterbedatum, p.sterbedatum_genauigkeit,
+                    p.biografie_kurz, p.biografie_quelle, p.biografie_dokument_id,
+                    p.wikipedia_name AS person_wikipedia, p.wikidata_id_person
+             FROM personen p WHERE p.id = ?'
+        );
+        $stmt->execute([$personId]);
+        return $stmt->fetch() ?: null;
+    }
+
+    /** Alle freigegebenen Steine einer Person */
+    public function steineDerPerson(int $personId): array
+    {
+        $stmt = $this->pdo->prepare($this->steinSelect() . ' WHERE s.person_id = ? AND ' . self::FREI . ' ORDER BY s.verlegedatum IS NULL, s.verlegedatum, s.id');
+        $stmt->execute([$personId]);
+        return $stmt->fetchAll();
     }
 
     /** Weitere freigegebene Steine derselben Person */
@@ -465,13 +579,27 @@ class OeffentlichRepository
         return $this->pdo->query(
             "SELECT p.id AS person_id, MIN(s.id) AS id, p.titel, p.vorname, p.nachname, p.geburtsname,
                     p.geburtsdatum, p.geburtsdatum_genauigkeit, p.sterbedatum, p.sterbedatum_genauigkeit,
-                    MIN(str.name) AS strasse, MIN(v.hausnummer_aktuell) AS hausnummer, MIN(st.name) AS stadtteil
+                    MIN(str.name) AS strasse, MIN(v.hausnummer_aktuell) AS hausnummer, MIN(st.name) AS stadtteil,
+                    NULL AS schwelle
              FROM personen p
              JOIN stolpersteine s ON s.person_id = p.id AND $frei
              JOIN verlegeorte v ON v.id = s.verlegeort_id
              " . self::ADRESSE_JOINS . "
              GROUP BY p.id
-             ORDER BY p.nachname, p.vorname, p.geburtsdatum"
+             UNION ALL
+             -- Personen ohne eigenen Stein, die auf einer Stolperschwelle genannt sind: Link auf die Schwelle
+             SELECT p.id, MIN(s.id), p.titel, p.vorname, p.nachname, p.geburtsname,
+                    p.geburtsdatum, p.geburtsdatum_genauigkeit, p.sterbedatum, p.sterbedatum_genauigkeit,
+                    MIN(str.name), MIN(v.hausnummer_aktuell), MIN(st.name),
+                    MIN(s.bezeichnung)
+             FROM personen p
+             JOIN stolperstein_personen sp ON sp.person_id = p.id
+             JOIN stolpersteine s ON s.id = sp.stolperstein_id AND $frei
+             JOIN verlegeorte v ON v.id = s.verlegeort_id
+             " . self::ADRESSE_JOINS . "
+             WHERE NOT EXISTS (SELECT 1 FROM stolpersteine s2 WHERE s2.person_id = p.id AND s2.status = 'freigegeben')
+             GROUP BY p.id
+             ORDER BY nachname, vorname, geburtsdatum"
         )->fetchAll();
     }
 
@@ -504,10 +632,18 @@ class OeffentlichRepository
         return ['zeilen' => $stmt->fetchAll(), 'gesamt' => $gesamt];
     }
 
-    /** WHERE-Teil für Steinlisten und erweiterte Suche */
-    public function steinFilter(array $f): array
+    /** Alle freigegebenen Stolperschwellen (Übersicht über der Steinliste) */
+    public function schwellen(): array
     {
-        $where = [self::FREI];
+        return $this->pdo->query(
+            $this->steinSelect() . " WHERE " . self::FREI . " AND s.typ = 'schwelle' ORDER BY s.bezeichnung, s.id"
+        )->fetchAll();
+    }
+
+    /** WHERE-Teil für Steinlisten und erweiterte Suche */
+    public function steinFilter(array $f, bool $mitSchwellen = false): array
+    {
+        $where = [$mitSchwellen ? self::FREI : self::FREI_STEIN];
         $werte = [];
         $jahr  = static fn($v) => is_numeric($v) && (int) $v >= 1700 && (int) $v <= 2100 ? (int) $v : null;
 
@@ -559,7 +695,7 @@ class OeffentlichRepository
     public function verlegejahre(): array
     {
         return array_map('intval', $this->pdo->query(
-            'SELECT DISTINCT YEAR(s.verlegedatum) FROM stolpersteine s WHERE ' . self::FREI . ' AND s.verlegedatum IS NOT NULL ORDER BY 1 DESC'
+            'SELECT DISTINCT YEAR(s.verlegedatum) FROM stolpersteine s WHERE ' . self::FREI_STEIN . ' AND s.verlegedatum IS NOT NULL ORDER BY 1 DESC'
         )->fetchAll(\PDO::FETCH_COLUMN));
     }
 
@@ -567,7 +703,7 @@ class OeffentlichRepository
     public function zuletztVerlegt(int $anzahl = 6): array
     {
         $stmt = $this->pdo->prepare(
-            $this->steinSelect() . " WHERE " . self::FREI . " AND s.zustand <> 'kein_stein' AND s.verlegedatum IS NOT NULL
+            $this->steinSelect() . " WHERE " . self::FREI_STEIN . " AND s.zustand <> 'kein_stein' AND s.verlegedatum IS NOT NULL
              ORDER BY s.verlegedatum DESC, s.id DESC LIMIT " . max(1, min(24, $anzahl))
         );
         $stmt->execute();
@@ -578,7 +714,7 @@ class OeffentlichRepository
     public function anDiesemTag(int $monat, int $tag): array
     {
         $stmt = $this->pdo->prepare(
-            $this->steinSelect() . " WHERE " . self::FREI . " AND (
+            $this->steinSelect() . " WHERE " . self::FREI_STEIN . " AND (
                 (p.geburtsdatum_genauigkeit = 'tag' AND MONTH(p.geburtsdatum) = ? AND DAY(p.geburtsdatum) = ?)
              OR (p.sterbedatum_genauigkeit  = 'tag' AND MONTH(p.sterbedatum)  = ? AND DAY(p.sterbedatum)  = ?))
              GROUP BY s.person_id
@@ -598,8 +734,8 @@ class OeffentlichRepository
         $frei = self::FREI;
         return $this->pdo->query(
             "SELECT 'stein' AS typ, s.id, s.wikimedia_commons, s.foto_lizenz_autor, s.foto_lizenz_name, s.foto_lizenz_url, s.foto_eigenes,
-                    CONCAT_WS(' ', p.vorname, p.nachname) AS bezug, s.id AS link_id
-             FROM stolpersteine s JOIN personen p ON p.id = s.person_id
+                    IF(s.typ = 'schwelle', CONCAT('Stolperschwelle ', s.bezeichnung), CONCAT_WS(' ', p.vorname, p.nachname)) AS bezug, s.id AS link_id
+             FROM stolpersteine s LEFT JOIN personen p ON p.id = s.person_id
              WHERE $frei AND " . self::fotoErlaubt('s') . "
              UNION ALL
              SELECT 'ortfoto', f.id, f.wikimedia_commons, f.foto_lizenz_autor, f.foto_lizenz_name, f.foto_lizenz_url, f.foto_eigenes,
@@ -636,9 +772,13 @@ class OeffentlichRepository
         $frei = self::FREI;
         return [
             'steine' => $this->pdo->query(
-                "SELECT s.id, p.titel, p.vorname, p.nachname, GREATEST(s.geaendert_am, p.geaendert_am) AS geaendert
-                 FROM stolpersteine s JOIN personen p ON p.id = s.person_id WHERE $frei"
+                "SELECT s.id, s.typ, s.bezeichnung, p.titel, p.vorname, p.nachname,
+                        GREATEST(s.geaendert_am, COALESCE(p.geaendert_am, s.geaendert_am)) AS geaendert
+                 FROM stolpersteine s LEFT JOIN personen p ON p.id = s.person_id WHERE $frei"
             )->fetchAll(),
+            'personen' => array_values(array_filter($this->pdo->query(
+                'SELECT p.id AS person_id, p.titel, p.vorname, p.nachname, p.geaendert_am AS geaendert FROM personen p'
+            )->fetchAll(), fn($p) => isset($this->personenMitSeite()[(int) $p['person_id']]))),
             'orte' => $this->pdo->query(
                 "SELECT v.id, str.name AS strasse, v.hausnummer_aktuell AS hausnummer, MAX(GREATEST(v.geaendert_am, s.geaendert_am)) AS geaendert
                  FROM verlegeorte v
@@ -661,7 +801,7 @@ class OeffentlichRepository
     public function sucheSteine(string $boolean, array $kurzeWoerter, array $filter, int $limit = 200): array
     {
         // Platzhalter strikt in Textreihenfolge: SELECT-Relevanz, Filter, MATCH, LIKE
-        [$where, $filterWerte] = $this->steinFilter($filter);
+        [$where, $filterWerte] = $this->steinFilter($filter, true);
         $relevanz = '0';
         $werte    = [];
         if ($boolean !== '') {
@@ -675,15 +815,15 @@ class OeffentlichRepository
         }
         foreach ($kurzeWoerter as $wort) {
             // Wörter unter der FULLTEXT-Mindestlänge: LIKE auf Namen und Straße
-            $where .= ' AND (p.nachname LIKE ? OR p.vorname LIKE ? OR p.geburtsname LIKE ? OR str.name LIKE ?)';
+            $where .= ' AND (p.nachname LIKE ? OR p.vorname LIKE ? OR p.geburtsname LIKE ? OR str.name LIKE ? OR s.bezeichnung LIKE ?)';
             $muster = addcslashes($wort, '%_\\') . '%';
-            array_push($werte, $muster, $muster, $muster, $muster);
+            array_push($werte, $muster, $muster, $muster, $muster, $muster);
         }
 
         $sql = str_replace('SELECT s.id,', 'SELECT ' . $relevanz . ' AS relevanz, s.id,', $this->steinSelect())
             . ' LEFT JOIN suchindex si ON si.stolperstein_id = s.id'
             . ' WHERE ' . $where
-            . ' ORDER BY relevanz DESC, p.nachname, p.vorname LIMIT ' . max(1, min(500, $limit));
+            . ' ORDER BY relevanz DESC, COALESCE(p.nachname, s.bezeichnung), p.vorname LIMIT ' . max(1, min(500, $limit));
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($werte);
         return $stmt->fetchAll();
@@ -704,13 +844,14 @@ class OeffentlichRepository
             $nummer = str_replace(' ', '', $m[2]);
         }
         $muster = '%' . addcslashes($text, '%_\\') . '%';
+        $name = self::KURZNAME;
         $sql = "SELECT v.id, str.name AS strasse, v.hausnummer_aktuell AS hausnummer, st.name AS stadtteil,
                        COUNT(DISTINCT s.id) AS steine,
-                       GROUP_CONCAT(DISTINCT p.nachname ORDER BY p.nachname SEPARATOR ', ') AS familien
+                       GROUP_CONCAT(DISTINCT $name ORDER BY s.typ = 'schwelle', $name SEPARATOR ', ') AS familien
                 FROM verlegeorte v
                 " . self::ADRESSE_JOINS . "
                 JOIN stolpersteine s ON s.verlegeort_id = v.id AND $frei
-                JOIN personen p ON p.id = s.person_id
+                LEFT JOIN personen p ON p.id = s.person_id
                 WHERE (str.name LIKE ? OR st.name LIKE ?)";
         $werte = [$muster, $muster];
         if ($nummer !== null) {
@@ -780,10 +921,13 @@ class OeffentlichRepository
         $wort   = '% ' . addcslashes($text, '%_\\') . '%';
 
         $personen = $this->pdo->prepare(
-            "SELECT MIN(s.id) AS id, p.titel, p.vorname, p.nachname, p.geburtsdatum, p.sterbedatum
-             FROM personen p JOIN stolpersteine s ON s.person_id = p.id AND $frei
-             WHERE p.nachname LIKE ? OR p.vorname LIKE ? OR p.geburtsname LIKE ? OR CONCAT_WS(' ', p.vorname, p.nachname) LIKE ?
-             GROUP BY p.id ORDER BY p.nachname, p.vorname LIMIT " . max(1, $limit)
+            "SELECT p.id AS person_id, (SELECT MIN(s.id) FROM stolpersteine s WHERE s.person_id = p.id AND $frei) AS id,
+                    p.titel, p.vorname, p.nachname, p.geburtsdatum, p.sterbedatum
+             FROM personen p
+             WHERE (p.nachname LIKE ? OR p.vorname LIKE ? OR p.geburtsname LIKE ? OR CONCAT_WS(' ', p.vorname, p.nachname) LIKE ?)
+               AND (EXISTS (SELECT 1 FROM stolpersteine s WHERE s.person_id = p.id AND $frei)
+                    OR EXISTS (SELECT 1 FROM stolperstein_personen sp JOIN stolpersteine s ON s.id = sp.stolperstein_id WHERE sp.person_id = p.id AND $frei))
+             ORDER BY p.nachname, p.vorname LIMIT " . max(1, $limit)
         );
         $personen->execute([$anfang, $anfang, $anfang, $anfang]);
 
@@ -798,6 +942,20 @@ class OeffentlichRepository
         );
         $strassen->execute([$anfang, $wort]);
 
+        $schwellen = $this->pdo->prepare(
+            "SELECT s.id, s.typ, s.bezeichnung, str.name AS strasse, v.hausnummer_aktuell AS hausnummer
+             FROM stolpersteine s
+             JOIN verlegeorte v ON v.id = s.verlegeort_id
+             " . self::ADRESSE_JOINS . "
+             WHERE $frei AND s.typ = 'schwelle' AND (s.bezeichnung LIKE ? OR s.bezeichnung LIKE ?
+                OR EXISTS (SELECT 1 FROM stolperstein_personen sp JOIN personen pg ON pg.id = sp.person_id
+                            WHERE sp.stolperstein_id = s.id
+                              AND (pg.nachname LIKE ? OR pg.vorname LIKE ? OR pg.geburtsname LIKE ? OR CONCAT_WS(' ', pg.vorname, pg.nachname) LIKE ?)))
+             ORDER BY s.bezeichnung LIMIT 3"
+        );
+        // Auch über die Namen der genannten Personen (die oft zusätzlich einen eigenen Stein haben)
+        $schwellen->execute([$anfang, $wort, $anfang, $anfang, $anfang, $anfang]);
+
         $stadtteile = $this->pdo->prepare(
             "SELECT DISTINCT st.id, st.name
              FROM stadtteile st
@@ -811,6 +969,7 @@ class OeffentlichRepository
 
         $ergebnis = [
             'personen'   => $personen->fetchAll(),
+            'schwellen'  => $schwellen->fetchAll(),
             'strassen'   => $strassen->fetchAll(),
             'stadtteile' => $stadtteile->fetchAll(),
         ];

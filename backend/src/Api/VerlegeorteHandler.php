@@ -284,6 +284,10 @@ class VerlegeorteHandler extends BaseHandler
             if ($x < 1 || $x > $n || $y < 1 || $y > $m) {
                 Response::error("$nr: Position $x/$y liegt außerhalb des Rasters {$n}×{$m}.", 422);
             }
+            $breite = self::rasterBreite($bestand[$steinId]);
+            if ($x + $breite - 1 > $n) {
+                Response::error("$nr: Die Schwelle ist $breite Zellen breit und ragt ab Spalte $x über das Raster {$n}×{$m} hinaus.", 422);
+            }
             $neu[$steinId] = [$x, $y];
         }
 
@@ -296,11 +300,14 @@ class VerlegeorteHandler extends BaseHandler
             if ($p === null) {
                 continue;
             }
-            $k = $p[0] . '/' . $p[1];
-            if (isset($belegt[$k])) {
-                Response::error("Zelle $k wäre doppelt belegt (Steine {$belegt[$k]} und $steinId).", 422);
+            // Eine Schwelle belegt die Zellen pos_x … pos_x + Breite − 1
+            for ($i = 0; $i < self::rasterBreite($s); $i++) {
+                $k = ($p[0] + $i) . '/' . $p[1];
+                if (isset($belegt[$k])) {
+                    Response::error("Zelle $k wäre doppelt belegt (Steine {$belegt[$k]} und $steinId).", 422);
+                }
+                $belegt[$k] = $steinId;
             }
-            $belegt[$k] = $steinId;
         }
 
         // --- Schreiben (nur was sich geändert hat) ---
@@ -390,5 +397,15 @@ class VerlegeorteHandler extends BaseHandler
         Logger::get()->warning('Verlegeort gelöscht', ['id' => $id, 'adresse' => ($alt['strasse_aktuell'] ?? '') . ' ' . ($alt['hausnummer_aktuell'] ?? ''), 'von' => $user['benutzername']]);
 
         Response::noContent();
+    }
+
+    /** Breite im Raster: Stein 1, Schwelle raster_breite (leer = Standard) */
+    private static function rasterBreite(array $stein): int
+    {
+        if (($stein['typ'] ?? 'stein') !== 'schwelle') {
+            return 1;
+        }
+        $b = (int) ($stein['raster_breite'] ?? 0);
+        return $b >= 1 ? $b : StolpersteinRepository::SCHWELLE_BREITE_STANDARD;
     }
 }

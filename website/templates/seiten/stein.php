@@ -3,6 +3,8 @@
  * @var array $stein @var string $name @var string $ueberschrift @var string $adresse @var array $ort
  * @var ?array $bild @var ?string $lage @var array $am_ort @var array $weitere
  * @var ?array $biografie @var array $dokumente @var ?string $bio_quelle @var array $links @var string $qr
+ * @var array $schwellen Stolperschwellen, auf denen die Person genannt ist
+ * @var ?string $personenseite Link auf die Personenseite (bei mehreren Steinen/Schwellen)
  */
 use Stolpersteine\Website\Format;
 use Stolpersteine\Website\Links;
@@ -16,42 +18,13 @@ $zustandText = [
     'kein_stein'    => 'Für diese Person liegt kein Stolperstein. Sie wird hier dokumentiert, um an sie zu erinnern.',
 ][$stein['zustand']] ?? null;
 
-/** Dokument-Link: Titel, Format, Größe, Quelle – immer zum Original beim Anbieter */
-$dokumentLink = function (array $d, string $ueberschrift) {
-    $titel  = Format::dokumentTitel($d['titel']);
-    $quelle = $d['quelle_name'] ?: ($d['quelle'] ?: Format::domain($d['quelle_url']));
-    $domain = Format::domain($d['quelle_url']);
-    $format = preg_match('/\.pdf(\?|$)/i', (string) $d['quelle_url']) || stripos((string) $d['titel'], '.pdf') !== false ? 'PDF' : null;
-    $groesse = Format::groesse($d['groesse_bytes'] !== null ? (int) $d['groesse_bytes'] : null);
-    $defekt = $d['url_status'] !== null && (int) $d['url_status'] !== 200;
-    ob_start(); ?>
-    <div class="dokument">
-        <span class="dokument-icon"><?= icon('dokument') ?></span>
-        <div>
-            <p class="dokument-art"><?= e($ueberschrift) ?></p>
-            <p class="dokument-titel">
-                <a href="<?= e($d['quelle_url']) ?>" target="_blank" rel="noopener"><?= e($titel) ?><?= icon('extern') ?><span class="visually-hidden"> (öffnet die Seite des Anbieters)</span></a>
-            </p>
-            <p class="dokument-meta">
-                <?= e(implode(' · ', array_filter([$format, $groesse]))) ?>
-                <?php if ($quelle): ?>
-                    <?= $format || $groesse ? '·' : '' ?> Quelle: <?php if (!empty($d['quelle_website'])): ?><a href="<?= e($d['quelle_website']) ?>" target="_blank" rel="noopener"><?= e($quelle) ?></a><?php else: ?><?= e($quelle) ?><?php endif; ?><?= $domain && $domain !== $quelle ? ' (' . e($domain) . ')' : '' ?>
-                <?php endif; ?>
-            </p>
-            <?php if ($defekt): ?>
-                <p class="dokument-warnung">Das Dokument ist derzeit beim Anbieter nicht erreichbar.
-                    <a href="https://web.archive.org/web/*/<?= e($d['quelle_url']) ?>" target="_blank" rel="noopener">Im Webarchiv suchen</a></p>
-            <?php endif; ?>
-        </div>
-    </div>
-    <?php return (string) ob_get_clean();
-};
+$dokumentLink = fn(array $d, string $ueberschrift) => $view->teil('teile/dokument', ['d' => $d, 'ueberschrift' => $ueberschrift]);
 ?>
 <article class="steinseite">
     <div class="stein-kopf">
         <div class="stein-bild">
             <?php if ($bild): ?>
-                <?= $view->teil('teile/bild', ['bild' => $bild, 'sizes' => '(min-width: 50rem) 24rem, 100vw', 'eager' => true]) ?>
+                <?= $view->teil('teile/bild', ['bild' => $bild, 'sizes' => '(min-width: 50rem) 24rem, calc(100vw - 2rem)', 'eager' => true]) ?>
             <?php else: ?>
                 <?= $view->teil('teile/inschrift', ['inschrift' => $stein['inschrift'], 'name' => $name]) ?>
             <?php endif; ?>
@@ -62,6 +35,9 @@ $dokumentLink = function (array $d, string $ueberschrift) {
             <h1><?= e($name) ?></h1>
             <?php if ($geb || $gest): ?>
                 <p class="unterzeile"><?= $geb ? 'geboren ' . e($geb) : '' ?><?= $geb && $gest ? ' · ' : '' ?><?= $gest ? 'gestorben ' . e($gest) : '' ?></p>
+            <?php endif; ?>
+            <?php if ($personenseite): ?>
+                <p class="personenseite-link"><a href="<?= e($personenseite) ?>">Alles zu <?= e($name) ?>: Steine, Schwellen und Dokumente <?= icon('pfeil') ?></a></p>
             <?php endif; ?>
 
             <?php if ($zustandText): ?><p class="zustand-hinweis"><?= icon('info') ?> <?= e($zustandText) ?></p><?php endif; ?>
@@ -116,6 +92,15 @@ $dokumentLink = function (array $d, string $ueberschrift) {
             <h2>Weitere Stolpersteine für <?= e($name) ?></h2>
             <div class="kachelraster kachelraster-klein">
                 <?php foreach ($weitere as $s): ?><?= $view->teil('teile/steinkachel', ['s' => $s, 'mitOrt' => true]) ?><?php endforeach; ?>
+            </div>
+        </section>
+    <?php endif; ?>
+
+    <?php if ($schwellen !== []): ?>
+        <section>
+            <h2>Auch genannt auf</h2>
+            <div class="kachelraster kachelraster-klein">
+                <?php foreach ($schwellen as $s): ?><?= $view->teil('teile/steinkachel', ['s' => $s, 'mitOrt' => true]) ?><?php endforeach; ?>
             </div>
         </section>
     <?php endif; ?>

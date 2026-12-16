@@ -31,7 +31,7 @@ final class App
             ['GET',  '#^/steine$#',                             [Seiten::class, 'steine']],
             ['GET',  '#^/ort/(?P<id>\d+)(?:-(?P<slug>[a-z0-9\-]*))?$#',   [Seiten::class, 'ort']],
             ['GET',  '#^/stein/(?P<id>\d+)(?:-(?P<slug>[a-z0-9\-]*))?$#', [Seiten::class, 'stein']],
-            ['GET',  '#^/person/(?P<id>\d+)$#',                 [Seiten::class, 'person']],
+            ['GET',  '#^/person/(?P<id>\d+)(?:-[^/]*)?$#',                 [Seiten::class, 'person']],
             ['GET',  '#^/suche$#',                              [Seiten::class, 'suche']],
             ['GET',  '#^/karte$#',                              [Seiten::class, 'karte']],
             ['GET',  '#^/ueber$#',                              [Seiten::class, 'ueber']],
