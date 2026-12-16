@@ -101,6 +101,9 @@ class ExportHandler extends BaseHandler
     public function osmDiff(array $params): void
     {
         Auth::requireAdmin();
+        // Der Abgleich wartet bis zu einer Minute auf Overpass: Sitzung vorher freigeben,
+        // sonst hängen alle anderen Anfragen derselben Sitzung so lange mit
+        session_write_close();
 
         $stadtteilIdRaw = $this->queryParam('stadtteil_id');
         $stadtteilId    = null;

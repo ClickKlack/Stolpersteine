@@ -1095,6 +1095,10 @@ class ExportService
      */
     protected function fetchOverpass(string $query): array
     {
+        // Overpass braucht für die Stadt oft 30–60 s: Ohne eigenes Limit bricht PHP bei
+        // max_execution_time (Standard 30 s) mitten im Abruf ab – im Entwicklungsserver endet
+        // dabei der ganze Prozess. Reicht für alle Server samt Timeout plus Auswertung.
+        set_time_limit(count(self::OVERPASS_SERVER) * 90 + 30);
         $fehler = [];
         foreach (self::OVERPASS_SERVER as $url) {
             $ch = curl_init($url);
