@@ -6219,6 +6219,52 @@
                                     </template>
                                 </section>
 
+                                <!-- Aufräumen: Spiegelkopien -->
+                                <section class="sp-block">
+                                    <h4>Spiegelkopien bereinigen <small class="sp-leise">(doppelte Kopien der Dokumente)</small></h4>
+                                    <p class="sp-leise" style="margin-top:0;">
+                                        Jedes erneute Spiegeln legt eine weitere Kopie an. Gelöscht werden nur Kopien mit gleichem Inhalt: Es bleibt die aktuelle
+                                        Kopie des Dokuments bzw. je Inhalt die jüngste. Frühere Fassungen mit anderem Inhalt bleiben erhalten.
+                                    </p>
+                                    <div class="sp-aktion">
+                                        <button type="button" @click="spProbelauf()" :disabled="spLaden || spLoeschen" :aria-busy="spLaden">Probelauf</button>
+                                        <button type="button" class="contrast" x-show="spDaten && spDaten.loeschbar.length" @click="spAusfuehren()"
+                                                :disabled="spLoeschen" :aria-busy="spLoeschen"
+                                                x-text="spDaten ? spDaten.loeschbar.length + ' löschen (' + groesse(spDaten.loeschbar_bytes) + ')' : ''"></button>
+                                    </div>
+                                    <template x-if="spFehler"><p style="color:var(--pico-del-color);" x-text="spFehler"></p></template>
+                                    <template x-if="spErgebnis">
+                                        <p class="sp-hinweis">
+                                            <strong x-text="spErgebnis.geloescht.length + ' Spiegelkopie(n) gelöscht, ' + groesse(spErgebnis.bytes) + ' frei.'"></strong>
+                                            <span x-show="spErgebnis.uebersprungen.length" x-text="' ' + spErgebnis.uebersprungen.length + ' übersprungen (nicht mehr doppelt).'"></span>
+                                        </p>
+                                    </template>
+                                    <template x-if="spDaten">
+                                        <div>
+                                            <p>
+                                                <strong x-text="zahl(spDaten.loeschbar.length) + ' doppelte Kopie(n) bei ' + zahl(spDaten.dokumente) + ' Dokument(en), ' + groesse(spDaten.loeschbar_bytes)"></strong>
+                                                <span class="sp-leise" x-show="spDaten.fassungen.anzahl"
+                                                      x-text="'· ' + zahl(spDaten.fassungen.anzahl) + ' frühere Fassung(en) mit anderem Inhalt bleiben (' + groesse(spDaten.fassungen.bytes) + ')'"></span>
+                                            </p>
+                                            <table class="sp-tabelle" x-show="spDaten.loeschbar.length">
+                                                <thead><tr><th>Dokument</th><th>Kopie</th><th>gleich wie (bleibt)</th><th class="sp-r">Größe</th></tr></thead>
+                                                <tbody>
+                                                    <template x-for="d in (spAlle ? spDaten.loeschbar : spDaten.loeschbar.slice(0, 30))" :key="d.datei">
+                                                        <tr>
+                                                            <td><a href="#" class="sp-verweis" @click.prevent="verweisOeffnen(d.dokument)" x-text="verweisText(d.dokument)"></a></td>
+                                                            <td class="sp-datei" x-text="d.datei"></td>
+                                                            <td class="sp-datei" x-text="d.bleibt + (d.aktuell ? ' (aktuell)' : '')"></td>
+                                                            <td class="sp-r" x-text="groesse(d.bytes)"></td>
+                                                        </tr>
+                                                    </template>
+                                                </tbody>
+                                            </table>
+                                            <button type="button" class="outline sp-mehr" x-show="spDaten.loeschbar.length > 30 && !spAlle" @click="spAlle = true"
+                                                    x-text="'Alle ' + spDaten.loeschbar.length + ' zeigen'"></button>
+                                        </div>
+                                    </template>
+                                </section>
+
                                 <!-- Verlauf -->
                                 <section class="sp-block">
                                     <h4>Verlauf <small class="sp-leise">(ein Messpunkt je Tag, beim Berechnen der Übersicht)</small></h4>

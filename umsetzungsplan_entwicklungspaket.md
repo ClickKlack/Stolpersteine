@@ -254,6 +254,9 @@ Jeder Schritt (Teilschritte wie 2a, 2b … siehe Smoke-Tests) läuft so ab:
     „↓ Commons“ (Admin, ersetzt Datei und Lizenz) nur noch bei Fotos mit lokaler Datei.
 - Die Zuschnitt-Dateien (≤ 1600 px) bleiben immer lokal. Steinfotos (`stolpersteine.foto_pfad`) folgen derselben Regel.
 - `storage/spiegel`: Ältere Spiegelkopien mit identischem Inhalt werden entfernt; pro Dokument bleibt die jeweils jüngste mit gleichem Hash. Teil von „Speicher aufräumen“, mit Probelauf.
+  *Umsetzung 4d:* `Service/SpiegelAufraeumen`; je Dokument und Inhalt bleibt die Kopie aus `spiegel_pfad`, sonst die jüngste;
+  frühere Fassungen mit anderem Inhalt und Kopien gelöschter Dokumente bleiben. Nur von Hand (Probelauf, Ausführen mit
+  erneuter Prüfung), ein Audit-Eintrag je Lauf. Lokal (16.12.): 427 doppelte Kopien, 181 MB von 381 MB.
 
 **Eigene Verwaltungsseite „Speicher“ (nur Admin, `#speicher`, neue `frontend/js/pages/speicher.js`)**
 - Backend `SpeicherHandler` + `SpeicherService::uebersicht()`: Das Dateisystem wird ausgewertet und mit der DB abgeglichen. Das Ergebnis wird einige Minuten gecacht, weil das Durchlaufen dauert.

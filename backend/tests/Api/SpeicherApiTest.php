@@ -158,5 +158,13 @@ final class SpeicherApiTest extends ApiTestCase
         $this->assertArrayHasKey('gelaufen', $this->daten($r));
         $this->assertArrayHasKey('taeglich', $this->daten($this->admin()->get('/speicher')));
     }
+
+    public function testSpiegelNurAdmin(): void
+    {
+        $this->assertSame(403, $this->editor()->get('/speicher/spiegel')['status']);
+        $this->assertSame(403, $this->editor()->post('/speicher/spiegel/loeschen', ['dateien' => ['x']])['status']);
+        $this->assertSame(422, $this->admin()->post('/speicher/spiegel/loeschen', ['dateien' => []])['status']);
+        $this->assertArrayHasKey('loeschbar', $this->daten($this->admin()->get('/speicher/spiegel')));
+    }
 }
 

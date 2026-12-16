@@ -1530,6 +1530,12 @@ Täglicher Lauf ohne Cron; die Verwaltung ruft ihn im Hintergrund auf, sobald ei
 nach obiger Regel gelöscht, danach wird der Messpunkt des Tages geschrieben. War Commons nicht erreichbar, bleibt der Tag offen.
 Das Ergebnis steht in `GET /api/speicher` unter `taeglich`.
 
+### `GET /api/speicher/spiegel` · `POST /api/speicher/spiegel/loeschen` *(nur Admin)*
+Doppelte Spiegelkopien der Dokumente: Je Dokument werden die Kopien (`dok_<id>_<Datum>`) nach Inhalt gruppiert; je Gruppe bleibt
+die Kopie aus `spiegel_pfad`, sonst die jüngste. Frühere Fassungen mit anderem Inhalt bleiben. Probelauf: `loeschbar`
+[`datei`, `bytes`, `bleibt`, `aktuell`, `dokument`], `loeschbar_bytes`, `dokumente`, `fassungen`. Löschen mit
+`{"dateien": [...]}` prüft erneut; Antwort `geloescht`, `bytes`, `uebersprungen`. 422 ohne Auswahl.
+
 ## Rollen & Berechtigungen
 
 | Endpunkt | editor | admin |

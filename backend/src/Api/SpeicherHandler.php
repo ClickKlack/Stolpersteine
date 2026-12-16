@@ -8,6 +8,7 @@ use Stolpersteine\Auth\Auth;
 use Stolpersteine\Config\Logger;
 use Stolpersteine\Service\SpeicherService;
 use Stolpersteine\Service\SpeicherTaeglich;
+use Stolpersteine\Service\SpiegelAufraeumen;
 use Stolpersteine\Service\VollbildService;
 
 /**
@@ -90,6 +91,42 @@ class SpeicherHandler extends BaseHandler
         } catch (\Throwable $e) {
             Logger::get()->error('Täglicher Speicherlauf fehlgeschlagen', ['fehler' => $e->getMessage()]);
             Response::error('Täglicher Speicherlauf fehlgeschlagen.', 500);
+        }
+        Response::success($daten);
+    }
+
+    // GET /speicher/spiegel   Probelauf: doppelte Spiegelkopien der Dokumente (ändert nichts)
+    public function spiegelPruefen(array $params): void
+    {
+        $user = Auth::requireAdmin();
+        session_write_close();
+        set_time_limit(300);
+        try {
+            $daten = (new SpiegelAufraeumen())->pruefen();
+        } catch (\Throwable $e) {
+            Logger::get()->error('Probelauf Spiegelkopien fehlgeschlagen', ['fehler' => $e->getMessage()]);
+            Response::error('Probelauf fehlgeschlagen.', 500);
+        }
+        Logger::get()->info('Probelauf Spiegelkopien', ['loeschbar' => count($daten['loeschbar']), 'bytes' => $daten['loeschbar_bytes'], 'von' => $user['benutzername']]);
+        Response::success($daten);
+    }
+
+    // POST /speicher/spiegel/loeschen  {dateien: [...]}   prüft erneut und löscht doppelte Kopien
+    public function spiegelLoeschen(array $params): void
+    {
+        $user    = Auth::requireAdmin();
+        $dateien = $this->jsonBody()['dateien'] ?? null;
+        if (!is_array($dateien) || $dateien === []) {
+            Logger::get()->warning('Spiegelkopien löschen ohne Auswahl abgelehnt', ['von' => $user['benutzername']]);
+            Response::error('Keine Dateien ausgewählt.', 422);
+        }
+        session_write_close();
+        set_time_limit(300);
+        try {
+            $daten = (new SpiegelAufraeumen())->ausfuehren($dateien, $user['benutzername']);
+        } catch (\Throwable $e) {
+            Logger::get()->error('Spiegelkopien löschen fehlgeschlagen', ['fehler' => $e->getMessage()]);
+            Response::error('Löschen fehlgeschlagen.', 500);
         }
         Response::success($daten);
     }

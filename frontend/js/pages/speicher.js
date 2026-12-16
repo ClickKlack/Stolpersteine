@@ -28,6 +28,14 @@ document.addEventListener('alpine:init', () => {
         vbAlleBehalten: false,
         vbAutoSpeichern: false,
 
+        // Spiegelkopien bereinigen
+        spLaden: false,
+        spDaten: null,
+        spLoeschen: false,
+        spErgebnis: null,
+        spFehler: null,
+        spAlle: false,
+
         async init() {
             this.vbFristLaden();
             await this.ladeDaten(false);
@@ -136,6 +144,38 @@ document.addEventListener('alpine:init', () => {
                 this.vbFehler = e.message || 'Löschen fehlgeschlagen.';
             } finally {
                 this.vbLoeschen = false;
+            }
+        },
+
+        async spProbelauf() {
+            this.spLaden = true;
+            this.spFehler = null;
+            this.spErgebnis = null;
+            try {
+                this.spDaten = await api.get('/speicher/spiegel');
+                this.spAlle = false;
+            } catch (e) {
+                this.spFehler = e.message || 'Probelauf fehlgeschlagen.';
+            } finally {
+                this.spLaden = false;
+            }
+        },
+
+        async spAusfuehren() {
+            const liste = this.spDaten?.loeschbar || [];
+            if (!liste.length) return;
+            if (!window.confirm(liste.length + ' doppelte Spiegelkopie(n) mit ' + this.groesse(this.spDaten.loeschbar_bytes) + ' löschen?\n\n'
+                + 'Je Dokument bleibt die aktuelle Kopie bzw. je Inhalt die jüngste; frühere Fassungen mit anderem Inhalt bleiben.')) return;
+            this.spLoeschen = true;
+            this.spFehler = null;
+            try {
+                this.spErgebnis = await api.post('/speicher/spiegel/loeschen', { dateien: liste.map(d => d.datei) });
+                this.spDaten = null;
+                if (this.spErgebnis.geloescht.length) await this.ladeDaten(true);
+            } catch (e) {
+                this.spFehler = e.message || 'Löschen fehlgeschlagen.';
+            } finally {
+                this.spLoeschen = false;
             }
         },
 

@@ -102,6 +102,8 @@ $router->add('GET',    '/speicher',                             'Stolpersteine\A
 $router->add('GET',    '/speicher/vollbilder',                  'Stolpersteine\Api\SpeicherHandler', 'vollbilderPruefen');
 $router->add('POST',   '/speicher/vollbilder/loeschen',         'Stolpersteine\Api\SpeicherHandler', 'vollbilderLoeschen');
 $router->add('POST',   '/speicher/taeglich',                    'Stolpersteine\Api\SpeicherHandler', 'taeglich');
+$router->add('GET',    '/speicher/spiegel',                     'Stolpersteine\Api\SpeicherHandler', 'spiegelPruefen');
+$router->add('POST',   '/speicher/spiegel/loeschen',            'Stolpersteine\Api\SpeicherHandler', 'spiegelLoeschen');
 $router->add('POST',   '/verlegeort-fotos/{id}/arbeitskopie',   'Stolpersteine\Api\ZuschnittHandler', 'arbeitskopie');
 $router->add('POST',   '/verlegeort-fotos/{id}/zuschnitte',     'Stolpersteine\Api\ZuschnittHandler', 'speichern');
 $router->add('GET',    '/verlegeort-fotos/{id}/zuschnitte.zip', 'Stolpersteine\Api\ZuschnittHandler', 'zip');
