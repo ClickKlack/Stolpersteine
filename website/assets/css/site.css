@@ -372,6 +372,24 @@ input[type="checkbox"]:focus:not(:focus-visible), input[type="radio"]:focus:not(
 .steintabelle-bild img { width: 3.5rem; height: 3.5rem; object-fit: cover; border-radius: 3px; }
 .marke-zustand { display: inline-block; margin-left: 0.4rem; font-family: var(--sans); font-size: 0.72rem; padding: 0.05rem 0.4rem; border: 1px solid var(--linie); border-radius: 1rem; color: var(--text-leise); }
 .seitenwahl { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-top: 1.5rem; font-family: var(--sans); }
+.seitenwahl a { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 2.75rem; padding: 0 0.4rem; }
+
+/* Steinliste am Handy: Karten statt Tabelle mit Querscroll */
+@media (max-width: 39.99rem) {
+    .tabelle-rahmen { overflow: visible; }
+    .steintabelle thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .steintabelle, .steintabelle tbody { display: block; }
+    .steintabelle tr {
+        display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); column-gap: 0.8rem; align-items: start;
+        padding: 0.75rem 0; border-bottom: 1px solid var(--linie);
+    }
+    .steintabelle td { display: block; border: 0; padding: 0; grid-column: 2; }
+    .steintabelle td.steintabelle-bild { grid-column: 1; grid-row: 1 / span 4; width: auto; }
+    .steintabelle td:nth-child(2) a { display: inline-block; font-weight: 600; padding: 0.1rem 0; }
+    .steintabelle td:nth-child(3), .steintabelle td:nth-child(5) { font-family: var(--sans); font-size: 0.85rem; color: var(--text-leise); }
+    .steintabelle td:nth-child(5):not(:empty)::before { content: 'verlegt '; }
+    .steintabelle td:nth-child(4) { margin-top: 0.2rem; }
+}
 
 /* ----- Verlegeort ---------------------------------------------------------- */
 .seitenkopf { margin-bottom: 1.2rem; }
@@ -410,7 +428,15 @@ input[type="checkbox"]:focus:not(:focus-visible), input[type="radio"]:focus:not(
 .ort-karte-links { font-family: var(--sans); font-size: 0.9rem; margin-top: 0.4rem; }
 .kartenpunkt span { display: block; width: 18px; height: 18px; border-radius: 50%; background: var(--messing); border: 3px solid #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); }
 .karten-popup { display: flex; flex-direction: column; gap: 0.15rem; font-family: var(--sans); font-size: 0.85rem; }
-.karten-popup a { font-weight: 600; font-size: 0.95rem; }
+.karten-popup a { font-weight: 600; font-size: 0.95rem; padding: 0.3rem 0; }
+.karte { position: relative; }
+.karte-hinweis {
+    position: absolute; left: 50%; bottom: 1.6rem; transform: translateX(-50%); z-index: 500; pointer-events: none;
+    padding: 0.35rem 0.75rem; border-radius: 999px; background: rgba(0, 0, 0, 0.68); color: #fff;
+    font-family: var(--sans); font-size: 0.8rem; white-space: nowrap; transition: opacity 0.2s;
+}
+.karte-aktiv .karte-hinweis { opacity: 0; }
+.karte-aktiv { box-shadow: 0 0 0 2px var(--messing); }
 .karten-popup small { color: #555; }
 .leaflet-container { font-family: var(--sans); }
 .marker-cluster-small, .marker-cluster-medium, .marker-cluster-large { background-color: rgba(168, 131, 74, 0.35); }
@@ -446,6 +472,10 @@ input[type="checkbox"]:focus:not(:focus-visible), input[type="radio"]:focus:not(
 .inschrift { margin: 1.2rem 0 0; padding: 1rem 1.2rem; background: var(--flaeche); border-left: 4px solid var(--messing); border-radius: 0 var(--radius) var(--radius) 0; }
 .inschrift figcaption { font-family: var(--sans); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-leise); margin-bottom: 0.3rem; }
 .inschrift blockquote { margin: 0; font-family: var(--sans); text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.95rem; line-height: 1.55; }
+/* Schwellen-Inschriften haben lange Zeilen: am Handy etwas kleiner, damit sie seltener umbrechen */
+@media (max-width: 39.99rem) {
+    .schwelle-inschrift blockquote { font-size: 0.82rem; letter-spacing: 0.02em; }
+}
 .zustand-hinweis { display: flex; gap: 0.5rem; align-items: flex-start; padding: 0.6rem 0.8rem; background: var(--flaeche-2); border-radius: var(--radius); font-family: var(--sans); font-size: 0.92rem; }
 
 .fakten dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1.5rem; margin: 0; }

@@ -33,7 +33,7 @@ $zustandText = [
             <?php if (trim((string) ($stein['hinweis'] ?? '')) !== ''): ?><p class="zustand-hinweis"><?= Format::wikitext($stein['hinweis']) ?></p><?php endif; ?>
 
             <?php if (!empty($stein['inschrift'])): ?>
-                <figure class="inschrift">
+                <figure class="inschrift schwelle-inschrift">
                     <figcaption>Inschrift</figcaption>
                     <blockquote><?= e_nl($stein['inschrift']) ?></blockquote>
                 </figure>

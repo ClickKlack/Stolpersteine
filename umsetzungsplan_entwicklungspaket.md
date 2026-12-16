@@ -303,6 +303,10 @@ Jeder Schritt (Teilschritte wie 2a, 2b … siehe Smoke-Tests) läuft so ab:
   - Ziehen mit einem Finger lässt die Seite scrollen; die Karte bewegt sich erst nach Antippen oder mit zwei Fingern (`dragging` erst nach Antippen aktivieren).
   - Marker-Popups an Mobilbreite anpassen.
 - Tabellen und Listen (`steine.php`, `personen.php`): auf schmalen Breiten als Karten statt mit Querscroll.
+  *Umsetzung 5b:* Steintabelle unter 40rem per CSS als Karten (Foto links, Name, Lebensdaten, Ort, „verlegt …“);
+  das Personenregister ist schon eine Liste. Karte bei Touch (`pointer: coarse`): Ziehen erst nach Antippen, Hinweis
+  „Zum Verschieben antippen“, Tippen außerhalb sperrt wieder; Popups an die Kartenbreite angepasst. Blätterleiste 44 px,
+  Schwellen-Inschrift am Handy kleiner. Asset-Version 3.
 - Inschrift-Darstellung (auch der neuen Schwelle) und Lageplan im Hochformat prüfen.
 - Bildgrößen: `sizes`-Attribute prüfen, damit am Handy 320/800 statt 1600 geladen werden.
 - Prüfung mit `scripts/check-website.sh`, dazu Playwright-Screenshots bei 360/390/430/768 px (nutzt das Node-Setup aus Phase 1) und Lighthouse-Mobile.

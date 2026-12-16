@@ -25,7 +25,7 @@ $menueListe = static function () use ($menue, $pfadJetzt): string {
     }
     return $html;
 };
-$assetVersion = '2';
+$assetVersion = '3';
 ?><!DOCTYPE html>
 <html lang="de">
 <head>
