@@ -471,6 +471,18 @@ document.addEventListener('alpine:init', () => {
                     return;
                 }
             }
+            if (tpl.name === 'ignorieren') {
+                try {
+                    const parsed = JSON.parse(tpl.inhalt);
+                    if (!Array.isArray(parsed) || parsed.some(t => typeof t !== 'string')) {
+                        tpl._fehler = 'Ungültiges JSON: Muss eine Liste von Tag-Namen sein, z. B. ["object:*"].';
+                        return;
+                    }
+                } catch (e) {
+                    tpl._fehler = 'Ungültiges JSON: ' + e.message;
+                    return;
+                }
+            }
 
             tpl._saving = true;
             try {
@@ -590,6 +602,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         osmTagFarbe(diff) {
+            if (diff.ignoriert) return 'color:var(--pico-muted-color); font-style:italic;';
             if (diff.gleich) return 'color:var(--pico-color-green-500,#2d9c55)';
             if (diff.in_lokal && diff.in_osm) return 'color:var(--pico-color-orange-500,#d97706)';
             if (diff.in_lokal && !diff.in_osm) return 'color:var(--pico-color-red-500,#dc2626)';
@@ -717,6 +730,7 @@ document.addEventListener('alpine:init', () => {
                 abfrage:       'Overpass-Abfrage (abfrage)',
                 tags:          'Tag-Mapping Stolpersteine (tags)',
                 tags_schwelle: 'Tag-Mapping Stolperschwellen (tags_schwelle)',
+                ignorieren:    'Ignorierte Tags (ignorieren)',
             }[name] || name;
         },
 

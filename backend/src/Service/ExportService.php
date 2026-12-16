@@ -842,7 +842,7 @@ class ExportService
         }
 
         $matching = $this->matchOsmNodes($alleSteineVerarbeitet, $osmNodes);
-        return $this->buildOsmDiff($matching, $osmNodes);
+        return $this->buildOsmDiff($matching, $osmNodes, $mappings['ignorieren']);
     }
 
     /**
@@ -870,7 +870,44 @@ class ExportService
                 throw new \RuntimeException('OSM-Tags-Template „tags_schwelle“ enthält kein gültiges JSON.');
             }
         }
-        return ['stein' => $stein, 'schwelle' => $schwelle];
+        return ['stein' => $stein, 'schwelle' => $schwelle, 'ignorieren' => $this->osmIgnorierMuster()];
+    }
+
+    /**
+     * Tags, die der Export nicht verwaltet (Template „ignorieren“: JSON-Liste, „*“ als Platzhalter,
+     * z. B. "object:*"). Sie werden nie erzeugt, ihre OSM-Werte bleiben in der .osm-Datei erhalten
+     * und zählen im Abgleich nicht als Unterschied. Ohne Template: keine.
+     *
+     * @return list<string> reguläre Ausdrücke
+     */
+    private function osmIgnorierMuster(): array
+    {
+        $tpl = $this->templateRepo->findAktiv('osm', 'ignorieren');
+        if ($tpl === null) {
+            return [];
+        }
+        $liste = json_decode($tpl['inhalt'], true);
+        if (!is_array($liste) || !array_is_list($liste)) {
+            throw new \RuntimeException('OSM-Template „ignorieren“ muss eine JSON-Liste von Tag-Namen sein.');
+        }
+        $muster = [];
+        foreach ($liste as $eintrag) {
+            $eintrag = trim((string) $eintrag);
+            if ($eintrag !== '') {
+                $muster[] = '/^' . str_replace('\\*', '.*', preg_quote($eintrag, '/')) . '$/u';
+            }
+        }
+        return $muster;
+    }
+
+    private function osmIgnoriert(string $tag, array $muster): bool
+    {
+        foreach ($muster as $m) {
+            if (preg_match($m, $tag)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Ein Eintrag des OSM-Exports bzw. -Diffs: Tags aus dem Template passend zum Typ */
@@ -884,6 +921,9 @@ class ExportService
         }
         $tags = [];
         foreach ($mapping as $tag => $platzhalter) {
+            if ($this->osmIgnoriert((string) $tag, $mappings['ignorieren'] ?? [])) {
+                continue;
+            }
             $wert = $this->renderOsmWert((string) $platzhalter, $stein);
             if ($wert !== '') {
                 $tags[$tag] = $wert;
@@ -927,8 +967,9 @@ class ExportService
      * Generiert eine .osm XML-Datei (JOSM-kompatibel).
      *
      * Vorhandene Knoten (osm_id) werden vorher über die OSM-API geladen: JOSM braucht
-     * deren aktuelle Version. Unsere Tags und Koordinaten ersetzen die OSM-Werte vollständig
-     * (auch Tags, die das Template nicht kennt, fallen weg) – entschieden wird im Diff in JOSM.
+     * deren aktuelle Version. Unsere Tags und Koordinaten ersetzen die OSM-Werte (auch Tags, die
+     * das Template nicht kennt, fallen weg) – entschieden wird im Diff in JOSM. Ausnahme: Tags aus
+     * dem Template „ignorieren“ werden mit ihrem OSM-Wert unverändert übernommen.
      * Ohne eigene Koordinaten bleibt die OSM-Position. action='modify' nur bei Änderung.
      * Gelöschte oder nicht vorhandene Knoten werden als neue Knoten ausgegeben.
      */
@@ -936,6 +977,7 @@ class ExportService
     {
         $exportData = $this->osmExport($stadtteilId);
         $steine = $exportData['steine'];
+        $ignorieren = $this->osmIgnorierMuster();
 
         $osmIds = array_values(array_unique(array_filter(array_column($steine, 'osm_id'))));
         $vorhanden = $osmIds ? $this->fetchOsmNodes($osmIds) : [];
@@ -950,6 +992,11 @@ class ExportService
 
             if ($osmNode !== null) {
                 $tags = $stein['tags'];
+                foreach ($osmNode['tags'] as $k => $v) {
+                    if ($this->osmIgnoriert((string) $k, $ignorieren)) {
+                        $tags[$k] = $v;
+                    }
+                }
                 $lat  = $stein['koordinaten']['lat'] ?? $osmNode['lat'];
                 $lon  = $stein['koordinaten']['lon'] ?? $osmNode['lon'];
                 ksort($tags);
@@ -1294,7 +1341,7 @@ class ExportService
     /**
      * Baut die vollständige Diff-Datenstruktur.
      */
-    private function buildOsmDiff(array $matching, array $osmNodes): array
+    private function buildOsmDiff(array $matching, array $osmNodes, array $ignorieren = []): array
     {
         $gematchteErgebnis         = [];
         $inOsmNichtFreigErgebnis   = [];
@@ -1304,7 +1351,7 @@ class ExportService
         $matchedName               = 0;
 
         // Hilfsfunktion: Diff-Eintrag für ein Paar bauen
-        $buildPaarDiff = function(array $paar) use (&$matchedOsmId, &$matchedKoord, &$matchedWikidata, &$matchedName): array {
+        $buildPaarDiff = function(array $paar) use ($ignorieren, &$matchedOsmId, &$matchedKoord, &$matchedWikidata, &$matchedName): array {
             $lokalStein = $paar['lokal'];
             $osmNode    = $paar['osm'];
 
@@ -1364,17 +1411,19 @@ class ExportService
             foreach ($alleTags as $tag) {
                 $lokalWert = $lokalStein['tags'][$tag] ?? null;
                 $osmWert   = $osmNode['tags'][$tag] ?? null;
+                $ignoriert = $this->osmIgnoriert((string) $tag, $ignorieren);
                 $gleich    = $lokalWert === $osmWert;
-                if (!$gleich) {
+                if (!$gleich && !$ignoriert) {
                     $hatUnterschiede = true;
                 }
                 $tagDiffs[] = [
-                    'tag'      => $tag,
-                    'lokal'    => $lokalWert,
-                    'osm'      => $osmWert,
-                    'in_lokal' => $lokalWert !== null,
-                    'in_osm'   => $osmWert !== null,
-                    'gleich'   => $gleich,
+                    'tag'       => $tag,
+                    'lokal'     => $lokalWert,
+                    'osm'       => $osmWert,
+                    'in_lokal'  => $lokalWert !== null,
+                    'in_osm'    => $osmWert !== null,
+                    'gleich'    => $gleich,
+                    'ignoriert' => $ignoriert,
                 ];
             }
 

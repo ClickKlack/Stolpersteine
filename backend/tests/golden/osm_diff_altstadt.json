@@ -59,7 +59,8 @@
                     "osm": null,
                     "in_lokal": true,
                     "in_osm": false,
-                    "gleich": false
+                    "gleich": false,
+                    "ignoriert": false
                 },
                 {
                     "tag": "image",
@@ -67,7 +68,8 @@
                     "osm": null,
                     "in_lokal": true,
                     "in_osm": false,
-                    "gleich": false
+                    "gleich": false,
+                    "ignoriert": false
                 },
                 {
                     "tag": "inscription",
@@ -75,7 +77,8 @@
                     "osm": null,
                     "in_lokal": true,
                     "in_osm": false,
-                    "gleich": false
+                    "gleich": false,
+                    "ignoriert": false
                 },
                 {
                     "tag": "memorial",
@@ -83,15 +86,8 @@
                     "osm": "stolperstein",
                     "in_lokal": true,
                     "in_osm": true,
-                    "gleich": true
-                },
-                {
-                    "tag": "memorial:addr",
-                    "lokal": "Breiter Weg 12, Magdeburg",
-                    "osm": null,
-                    "in_lokal": true,
-                    "in_osm": false,
-                    "gleich": false
+                    "gleich": true,
+                    "ignoriert": false
                 },
                 {
                     "tag": "name",
@@ -99,7 +95,8 @@
                     "osm": "Max Cohn",
                     "in_lokal": true,
                     "in_osm": true,
-                    "gleich": false
+                    "gleich": false,
+                    "ignoriert": false
                 },
                 {
                     "tag": "network",
@@ -107,55 +104,8 @@
                     "osm": null,
                     "in_lokal": true,
                     "in_osm": false,
-                    "gleich": false
-                },
-                {
-                    "tag": "object:city",
-                    "lokal": "Magdeburg",
-                    "osm": null,
-                    "in_lokal": true,
-                    "in_osm": false,
-                    "gleich": false
-                },
-                {
-                    "tag": "object:country",
-                    "lokal": "DE",
-                    "osm": null,
-                    "in_lokal": true,
-                    "in_osm": false,
-                    "gleich": false
-                },
-                {
-                    "tag": "object:housenumber",
-                    "lokal": "12",
-                    "osm": null,
-                    "in_lokal": true,
-                    "in_osm": false,
-                    "gleich": false
-                },
-                {
-                    "tag": "object:postcode",
-                    "lokal": "39104",
-                    "osm": null,
-                    "in_lokal": true,
-                    "in_osm": false,
-                    "gleich": false
-                },
-                {
-                    "tag": "object:street",
-                    "lokal": "Breiter Weg",
-                    "osm": null,
-                    "in_lokal": true,
-                    "in_osm": false,
-                    "gleich": false
-                },
-                {
-                    "tag": "object:suburb",
-                    "lokal": "Altstadt",
-                    "osm": null,
-                    "in_lokal": true,
-                    "in_osm": false,
-                    "gleich": false
+                    "gleich": false,
+                    "ignoriert": false
                 },
                 {
                     "tag": "person:date_of_birth",
@@ -163,7 +113,8 @@
                     "osm": null,
                     "in_lokal": true,
                     "in_osm": false,
-                    "gleich": false
+                    "gleich": false,
+                    "ignoriert": false
                 },
                 {
                     "tag": "person:date_of_death",
@@ -171,7 +122,8 @@
                     "osm": null,
                     "in_lokal": true,
                     "in_osm": false,
-                    "gleich": false
+                    "gleich": false,
+                    "ignoriert": false
                 },
                 {
                     "tag": "sorting_name",
@@ -179,7 +131,8 @@
                     "osm": null,
                     "in_lokal": true,
                     "in_osm": false,
-                    "gleich": false
+                    "gleich": false,
+                    "ignoriert": false
                 },
                 {
                     "tag": "start_date",
@@ -187,7 +140,8 @@
                     "osm": null,
                     "in_lokal": true,
                     "in_osm": false,
-                    "gleich": false
+                    "gleich": false,
+                    "ignoriert": false
                 },
                 {
                     "tag": "subject:wikidata",
@@ -195,7 +149,8 @@
                     "osm": null,
                     "in_lokal": true,
                     "in_osm": false,
-                    "gleich": false
+                    "gleich": false,
+                    "ignoriert": false
                 },
                 {
                     "tag": "website",
@@ -203,7 +158,8 @@
                     "osm": null,
                     "in_lokal": true,
                     "in_osm": false,
-                    "gleich": false
+                    "gleich": false,
+                    "ignoriert": false
                 },
                 {
                     "tag": "wikidata",
@@ -211,7 +167,8 @@
                     "osm": null,
                     "in_lokal": true,
                     "in_osm": false,
-                    "gleich": false
+                    "gleich": false,
+                    "ignoriert": false
                 },
                 {
                     "tag": "wikimedia_commons",
@@ -219,7 +176,8 @@
                     "osm": null,
                     "in_lokal": true,
                     "in_osm": false,
-                    "gleich": false
+                    "gleich": false,
+                    "ignoriert": false
                 }
             ],
             "hat_unterschiede": true
@@ -269,7 +227,8 @@
                     "osm": null,
                     "in_lokal": true,
                     "in_osm": false,
-                    "gleich": false
+                    "gleich": false,
+                    "ignoriert": false
                 },
                 {
                     "tag": "inscription",
@@ -277,7 +236,8 @@
                     "osm": null,
                     "in_lokal": true,
                     "in_osm": false,
-                    "gleich": false
+                    "gleich": false,
+                    "ignoriert": false
                 },
                 {
                     "tag": "memorial",
@@ -285,15 +245,8 @@
                     "osm": "stolperstein",
                     "in_lokal": true,
                     "in_osm": true,
-                    "gleich": true
-                },
-                {
-                    "tag": "memorial:addr",
-                    "lokal": "Krökentorstraße 3a, Magdeburg",
-                    "osm": null,
-                    "in_lokal": true,
-                    "in_osm": false,
-                    "gleich": false
+                    "gleich": true,
+                    "ignoriert": false
                 },
                 {
                     "tag": "name",
@@ -301,7 +254,8 @@
                     "osm": "Ännchen Ölze",
                     "in_lokal": true,
                     "in_osm": true,
-                    "gleich": true
+                    "gleich": true,
+                    "ignoriert": false
                 },
                 {
                     "tag": "network",
@@ -309,55 +263,8 @@
                     "osm": null,
                     "in_lokal": true,
                     "in_osm": false,
-                    "gleich": false
-                },
-                {
-                    "tag": "object:city",
-                    "lokal": "Magdeburg",
-                    "osm": null,
-                    "in_lokal": true,
-                    "in_osm": false,
-                    "gleich": false
-                },
-                {
-                    "tag": "object:country",
-                    "lokal": "DE",
-                    "osm": null,
-                    "in_lokal": true,
-                    "in_osm": false,
-                    "gleich": false
-                },
-                {
-                    "tag": "object:housenumber",
-                    "lokal": "3a",
-                    "osm": null,
-                    "in_lokal": true,
-                    "in_osm": false,
-                    "gleich": false
-                },
-                {
-                    "tag": "object:postcode",
-                    "lokal": "39104",
-                    "osm": null,
-                    "in_lokal": true,
-                    "in_osm": false,
-                    "gleich": false
-                },
-                {
-                    "tag": "object:street",
-                    "lokal": "Krökentorstraße",
-                    "osm": null,
-                    "in_lokal": true,
-                    "in_osm": false,
-                    "gleich": false
-                },
-                {
-                    "tag": "object:suburb",
-                    "lokal": "Altstadt",
-                    "osm": null,
-                    "in_lokal": true,
-                    "in_osm": false,
-                    "gleich": false
+                    "gleich": false,
+                    "ignoriert": false
                 },
                 {
                     "tag": "person:date_of_death",
@@ -365,7 +272,8 @@
                     "osm": null,
                     "in_lokal": true,
                     "in_osm": false,
-                    "gleich": false
+                    "gleich": false,
+                    "ignoriert": false
                 },
                 {
                     "tag": "sorting_name",
@@ -373,7 +281,8 @@
                     "osm": null,
                     "in_lokal": true,
                     "in_osm": false,
-                    "gleich": false
+                    "gleich": false,
+                    "ignoriert": false
                 }
             ],
             "hat_unterschiede": true
@@ -399,13 +308,6 @@
                 "inscription": "HIER WOHNTE ROSA COHN GEB. LEVI JG. 1885 DEPORTIERT 1942 SCHICKSAL ???",
                 "person:date_of_birth": "1885-06",
                 "start_date": "2012-05-10",
-                "memorial:addr": "Breiter Weg 12, Magdeburg",
-                "object:street": "Breiter Weg",
-                "object:housenumber": "12",
-                "object:postcode": "39104",
-                "object:suburb": "Altstadt",
-                "object:city": "Magdeburg",
-                "object:country": "DE",
                 "network": "Stolpersteine Magdeburg"
             }
         },
@@ -426,13 +328,6 @@
                 "name": "Israelitisches Altenheim",
                 "inscription": "AUS DIESEM ALTENHEIM WURDEN 1942 30 MENSCHEN DEPORTIERT UND ERMORDET",
                 "subject:wikipedia": "de:Israelitisches Altenheim (Magdeburg)",
-                "memorial:addr": "Krökentorstraße 3a, Magdeburg",
-                "object:street": "Krökentorstraße",
-                "object:housenumber": "3a",
-                "object:postcode": "39104",
-                "object:suburb": "Altstadt",
-                "object:city": "Magdeburg",
-                "object:country": "DE",
                 "network": "Stolpersteine Magdeburg"
             }
         }

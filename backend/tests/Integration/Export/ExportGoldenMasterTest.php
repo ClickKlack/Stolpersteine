@@ -101,6 +101,36 @@ final class ExportGoldenMasterTest extends DbTestCase
         $this->assertGolden('osm_datei.osm', $xml);
     }
 
+    public function testOsmIgnorierteTagsBleibenErhalten(): void
+    {
+        $export = $this->export->osmExport(null);
+        foreach ($export['steine'] as $s) {
+            $this->assertEmpty(preg_grep('/^object:|^memorial:addr$/', array_keys($s['tags'])), 'Adress-Tags werden nicht erzeugt');
+        }
+
+        $this->export->osmKnoten[900000001] = [
+            'id' => 900000001, 'version' => 7, 'lat' => 52.1301, 'lon' => 11.6391,
+            'tags' => ['historic' => 'memorial', 'memorial' => 'stolperstein', 'name' => 'Max Cohn',
+                       'object:street' => 'Fremde Straße', 'memorial:addr' => 'Irgendwo 1', 'fixme' => 'weg damit'],
+        ];
+        $xml = $this->export->osmDatei(null);
+        $this->assertStringContainsString("<tag k='object:street' v='Fremde Straße'/>", $xml);
+        $this->assertStringContainsString("<tag k='memorial:addr' v='Irgendwo 1'/>", $xml);
+        $this->assertStringNotContainsString('fixme', $xml, 'Nicht ignorierte fremde Tags fallen weg');
+
+        // Diff: ignorierte Tags werden angezeigt, zählen aber nicht als Unterschied
+        $max = array_values(array_filter($export['steine'], fn($s) => $s['osm_id'] === 900000001))[0];
+        $this->export->overpass = [[
+            'id' => 900000001, 'lat' => $max['koordinaten']['lat'], 'lon' => $max['koordinaten']['lon'],
+            'tags' => $max['tags'] + ['object:street' => 'Fremde Straße'],
+        ]];
+        $r = $this->export->osmDiff(null);
+        $g = array_values(array_filter($r['gematchte'], fn($g) => $g['osm_id'] === 900000001))[0];
+        $diff = array_column($g['tag_diffs'], null, 'tag');
+        $this->assertTrue($diff['object:street']['ignoriert']);
+        $this->assertFalse($g['hat_unterschiede']);
+    }
+
     public function testOsmDiff(): void
     {
         $this->export->overpass = [

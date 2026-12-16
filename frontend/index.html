@@ -4364,7 +4364,7 @@
                                                                   x-text="g.koordinaten.abstand_m + ' m'"></span>
                                                             <span style="flex:0 0 auto; font-size:0.75rem; color:var(--pico-color-red-500,#dc2626);"
                                                                   x-show="g.hat_unterschiede"
-                                                                  x-text="g.tag_diffs.filter(d => !d.gleich).length + ' Unterschied(e)'"></span>
+                                                                  x-text="g.tag_diffs.filter(d => !d.gleich && !d.ignoriert).length + ' Unterschied(e)'"></span>
                                                             <a :href="'https://www.openstreetmap.org/node/' + g.osm_id"
                                                                target="_blank" rel="noopener"
                                                                style="font-size:0.75rem; white-space:nowrap;"
@@ -4391,9 +4391,9 @@
                                                                 <template x-for="d in g.tag_diffs" :key="d.tag">
                                                                     <div style="display:contents;">
                                                                         <div :style="'padding:0.2rem 0.4rem; font-family:monospace; ' + (d.tag === 'lat' || d.tag === 'lon' ? osmKoordFarbe(d.abstand_m) : osmTagFarbe(d))" x-text="d.tag"></div>
-                                                                        <div :style="'padding:0.2rem 0.4rem; word-break:break-word; ' + (!d.gleich && d.in_lokal ? 'background:rgba(0,160,100,0.08); border-radius:3px;' : '')"
-                                                                             x-text="d.lokal ?? '—'"></div>
-                                                                        <div :style="'padding:0.2rem 0.4rem; word-break:break-word; ' + (!d.gleich && d.in_osm ? 'background:rgba(210,100,0,0.08); border-radius:3px;' : '')"
+                                                                        <div :style="'padding:0.2rem 0.4rem; word-break:break-word; ' + (d.ignoriert ? 'color:var(--pico-muted-color); font-style:italic;' : (!d.gleich && d.in_lokal ? 'background:rgba(0,160,100,0.08); border-radius:3px;' : ''))"
+                                                                             x-text="d.ignoriert ? 'ignoriert – bleibt wie in OSM' : (d.lokal ?? '—')"></div>
+                                                                        <div :style="'padding:0.2rem 0.4rem; word-break:break-word; ' + (!d.gleich && !d.ignoriert && d.in_osm ? 'background:rgba(210,100,0,0.08); border-radius:3px;' : '')"
                                                                              x-text="d.osm ?? '—'"></div>
                                                                     </div>
                                                                 </template>
@@ -4496,7 +4496,7 @@
                                                                   x-text="s.status"></span>
                                                             <span style="flex:0 0 auto; font-size:0.75rem; color:var(--pico-color-red-500,#dc2626);"
                                                                   x-show="s.hat_unterschiede"
-                                                                  x-text="s.tag_diffs.filter(d => !d.gleich).length + ' Unterschied(e)'"></span>
+                                                                  x-text="s.tag_diffs.filter(d => !d.gleich && !d.ignoriert).length + ' Unterschied(e)'"></span>
                                                             <a :href="'https://www.openstreetmap.org/node/' + s.osm_id"
                                                                target="_blank" rel="noopener"
                                                                style="font-size:0.75rem; white-space:nowrap;"
@@ -4513,9 +4513,9 @@
                                                                 <template x-for="d in s.tag_diffs" :key="d.tag">
                                                                     <div style="display:contents;">
                                                                         <div :style="'padding:0.2rem 0.4rem; font-family:monospace; ' + (d.tag === 'lat' || d.tag === 'lon' ? osmKoordFarbe(d.abstand_m) : osmTagFarbe(d))" x-text="d.tag"></div>
-                                                                        <div :style="'padding:0.2rem 0.4rem; word-break:break-word; ' + (!d.gleich && d.in_lokal ? 'background:rgba(0,160,100,0.08); border-radius:3px;' : '')"
-                                                                             x-text="d.lokal ?? '—'"></div>
-                                                                        <div :style="'padding:0.2rem 0.4rem; word-break:break-word; ' + (!d.gleich && d.in_osm ? 'background:rgba(210,100,0,0.08); border-radius:3px;' : '')"
+                                                                        <div :style="'padding:0.2rem 0.4rem; word-break:break-word; ' + (d.ignoriert ? 'color:var(--pico-muted-color); font-style:italic;' : (!d.gleich && d.in_lokal ? 'background:rgba(0,160,100,0.08); border-radius:3px;' : ''))"
+                                                                             x-text="d.ignoriert ? 'ignoriert – bleibt wie in OSM' : (d.lokal ?? '—')"></div>
+                                                                        <div :style="'padding:0.2rem 0.4rem; word-break:break-word; ' + (!d.gleich && !d.ignoriert && d.in_osm ? 'background:rgba(210,100,0,0.08); border-radius:3px;' : '')"
                                                                              x-text="d.osm ?? '—'"></div>
                                                                     </div>
                                                                 </template>
@@ -4573,6 +4573,11 @@
                                                         JSON-Objekt: OSM-Tag → Platzhalter oder Literalwert. Leere Werte werden weggelassen.
                                                         <span x-show="tpl.name === 'tags_schwelle'">Gilt für Stolperschwellen (memorial=stolperschwelle); ohne person:*-Tags.</span>
                                                     </p>
+                                                    <p x-show="tpl.name === 'ignorieren'" style="font-size:0.78rem; color:var(--pico-muted-color); margin-bottom:0.4rem;">
+                                                        JSON-Liste von Tag-Namen, <code>*</code> als Platzhalter (z. B. <code>"object:*"</code>).
+                                                        Diese Tags erzeugt der Export nie; ihre Werte in OSM bleiben in der .osm-Datei unverändert erhalten
+                                                        und zählen im Abgleich nicht als Unterschied.
+                                                    </p>
                                                     <textarea :id="'osm-tpl-textarea-' + tpl.id"
                                                               x-model="tpl.inhalt"
                                                               rows="12"
@@ -4591,6 +4596,7 @@
                                             <template x-for="tpl in osmTemplates" :key="'sidebar-' + tpl.id">
                                                 <div style="margin-bottom:1rem;">
                                                     <div style="font-size:0.75rem; font-weight:600; color:var(--pico-muted-color); margin-bottom:0.25rem;"
+                                                         x-show="osmPlatzhalter[tpl.name]"
                                                          x-text="tpl.name === 'abfrage' ? 'Abfrage-Template' : 'Tag-Template'"></div>
                                                     <template x-for="gruppe in (osmPlatzhalter[tpl.name] || [])" :key="gruppe.gruppe">
                                                         <div style="margin-bottom:0.5rem;">
