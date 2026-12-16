@@ -8,10 +8,10 @@ Entwickelt für Magdeburg, konfigurierbar für andere Städte.
 
 ## Voraussetzungen
 
-- PHP 8.1+
+- PHP 8.2+
 - MariaDB / MySQL 8+
 - Composer
-- Node.js (optional, für Bruno CLI)
+- Node.js (für die JavaScript-Tests und optional Bruno CLI)
 
 ## PHP-Abhängigkeiten
 
@@ -140,6 +140,33 @@ auth/logout
 npm install -g @usebruno/cli
 bru run bruno/ --env local --recursive
 ```
+
+---
+
+## Tests
+
+```bash
+(cd backend && composer install)   # einmal: PHPUnit
+npm ci                             # einmal: Vitest + jsdom
+git config core.hooksPath .githooks   # einmal: Tests vor jedem Commit
+
+./test.sh            # alles: PHP (Unit, Integration, API) + JavaScript
+./test.sh --unit     # schnell, ohne Datenbank
+./test.sh --php | --js
+./test.sh -- --filter Export      # Argumente für PHPUnit
+```
+
+- **PHP** (`backend/tests/`, PHPUnit 11): Jeder Lauf baut die Datenbank `Stolpersteine_test` aus
+  `db/schema.sql`, `db/templates.sql` und allen Migrationen neu auf (Name muss auf `_test` enden).
+  Zugang über `STST_TEST_DB_HOST/_PORT/_NAME/_USER/_PASS`, Standard: lokaler Socket, eigener Benutzer.
+  API- und Website-Tests laufen per HTTP gegen `php -S` mit der Testkonfiguration (`STST_CONFIG`).
+  Netzzugriffe sind in Tests gesperrt.
+- **Golden-Master** (`backend/tests/golden/`): erwartete Wikipedia- und OSM-Exporte. Nach gewollten
+  Änderungen neu schreiben mit `GOLDEN_UPDATE=1 ./test.sh --php` und den Diff prüfen.
+- **JavaScript** (`frontend/tests/`, Vitest + jsdom): lädt die Skripte der Verwaltung und der Website
+  ohne Build (`frontend/tests/laden.js`, Alpine als Stub).
+- **CI**: `.github/workflows/tests.yml` (PHP 8.2/8.4 mit MariaDB, Node).
+- Regel: Jede neue Funktion und jeder Bugfix bringt einen Test mit.
 
 ---
 

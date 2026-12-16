@@ -1,0 +1,14 @@
+{
+  "name": "stolpersteine-tests",
+  "private": true,
+  "description": "JS-Tests für Verwaltung und Website (Vitest + jsdom). Kein Build – die Anwendung lädt die Skripte direkt.",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "jsdom": "^31.3.0",
+    "vitest": "^5.1.2"
+  }
+}

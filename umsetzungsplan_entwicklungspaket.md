@@ -15,12 +15,12 @@ Die Reihenfolge ist bewusst gewählt: Zuerst kommen die Tests als Sicherheitsnet
 
 Jeder Schritt (Teilschritte wie 2a, 2b … siehe Smoke-Tests) läuft so ab:
 1. Umsetzen, ohne zu committen.
-2. Unittests laufen grün: `scripts/test.sh` mit PHPUnit und Vitest. Das gilt ab dem Zeitpunkt, an dem Phase 1 steht.
+2. Unittests laufen grün: `./test.sh` mit PHPUnit und Vitest. Das gilt ab dem Zeitpunkt, an dem Phase 1 steht.
 3. Claude übergibt eine Smoke-Test-Liste für den Schritt: was geändert wurde, URLs, Klickpfade, erwartetes Ergebnis.
 4. Der Nutzer testet von Hand und gibt ausdrücklich frei.
 5. Erst danach wird committet. Kein Commit ohne grüne Tests und ohne Freigabe nach dem Smoke-Test.
 
-- Technisch abgesichert durch einen Git-`pre-commit`-Hook (`scripts/hooks/pre-commit` → `scripts/test.sh`). Er wird über `git config core.hooksPath scripts/hooks` aktiviert, ist ein versioniertes Verzeichnis und kommt nicht nach `scripts/`, weil dieses in `.gitignore` steht. Der Hook selbst wird im ersten Commit von Phase 1 eingecheckt.
+- Technisch abgesichert durch einen Git-`pre-commit`-Hook (`.githooks/pre-commit` → `./test.sh`), aktiviert über `git config core.hooksPath .githooks`. Beides liegt versioniert außerhalb von `scripts/`, weil dieses in `.gitignore` steht.
 - Migrationen werden lokal erst nach der Freigabe des Schritts eingespielt, wenn sie Daten umbauen. Vorher gibt es eine Sicherung per `mysqldump` nach `backups/`.
 
 ## Phase 0 – Branch und Plan
@@ -75,8 +75,8 @@ Jeder Schritt (Teilschritte wie 2a, 2b … siehe Smoke-Tests) läuft so ab:
 - Optional später: Playwright-Rauchtest für die mobile Website (siehe Phase 5).
 
 **CI und Werkzeuge**
-- `.github/workflows/tests.yml` mit PHP 8.1 und 8.3, MariaDB-Service-Container, `composer install`, `phpunit`, `npm ci`, `npx vitest run`.
-- `scripts/test.sh` startet lokal alles in einem Lauf.
+- `.github/workflows/tests.yml` mit PHP 8.2 und 8.4 (`chillerlan/php-qrcode` und PHPUnit 11 verlangen ohnehin PHP ≥ 8.2), MariaDB-Service-Container, `composer install`, `phpunit`, `npm ci`, `npx vitest run`.
+- `./test.sh` startet lokal alles in einem Lauf.
 - In `CLAUDE.local.md` und README einen Abschnitt „Tests“ anlegen. Arbeitsregel: Jede neue Funktion und jeder Bugfix bringt einen Test mit.
 
 ## Phase 2 – Stolperschwellen
@@ -265,7 +265,7 @@ Voraussetzung: `./dev.sh` läuft (API :8080, Verwaltung :8001, Website :8002) un
 
 **Phase 1 – Tests**
 - 1a PHPUnit + Test-DB:
-  - `scripts/test.sh` lokal ausführen; die Ausgabe zeigt die Anzahl der Tests und grün.
+  - `./test.sh` lokal ausführen; die Ausgabe zeigt die Anzahl der Tests und grün.
   - Prüfen, dass die echte DB `Stolpersteine` unberührt ist (Zeilenzahl von `stolpersteine` vorher und nachher gleich).
 - 1b Golden-Master: Wikipedia-Export eines Stadtteils in der Verwaltung (Export → Wikipedia) ist unverändert gegenüber vorher, per Diff im Vergleichstool.
 - 1c `STST_CONFIG`-Änderung in `index.php`: Login in der Verwaltung, je eine Person und einen Stein öffnen und speichern, die Website-Startseite lädt.
@@ -368,12 +368,12 @@ Voraussetzung: `./dev.sh` läuft (API :8080, Verwaltung :8001, Website :8002) un
 - Website: `website/templates/layout.php`, `seiten/stein.php`, `seiten/ort.php`, `teile/inschrift.php`, `website/assets/css/site.css`, `assets/js/site.js`
 - Speicher: neu `backend/src/Service/SpeicherService.php`, `backend/src/Api/SpeicherHandler.php`, `frontend/js/pages/speicher.js`
 - Skill: `.claude/skills/stolperstein-inschrift/SKILL.md`
-- Neu: `backend/tests/**`, `backend/phpunit.xml`, `package.json`, `frontend/tests/**`, `.github/workflows/tests.yml`, `scripts/test.sh`
+- Neu: `backend/tests/**`, `backend/phpunit.xml`, `package.json`, `frontend/tests/**`, `.github/workflows/tests.yml`, `./test.sh`
 
 ## Verifikation
 
 - Nach jeder Phase:
-  - `scripts/test.sh` läuft durch: PHPUnit (alle Suites) und Vitest. Auch CI ist grün.
+  - `./test.sh` läuft durch: PHPUnit (alle Suites) und Vitest. Auch CI ist grün.
   - Golden-Master: Exporte für reine Steine bleiben byte-gleich zum Stand vor der Phase.
   - Gegen eine frische Kopie der Produktiv-DB (`pull-prod-db.sh --import`, nur mit Zustimmung) läuft der Skill `wikipedia-listen` ohne neue Abweichungen.
 - Phase 2: Schwelle anlegen, Personen verknüpfen, freigeben. Danach auf der Website (Steinseite, Register, Karte, Suche) und in den Wikipedia- und OSM-Exporten prüfen.
