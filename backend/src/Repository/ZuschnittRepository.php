@@ -35,6 +35,24 @@ class ZuschnittRepository
         return array_map([$this, 'dekodieren'], $stmt->fetchAll());
     }
 
+    /** Anzahl Zuschnitte (gesamt, zugeordnet) je Foto eines Verlegeorts: [foto_id => [gesamt, zugeordnet]] */
+    public function anzahlJeFoto(int $verlegeortId): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT f.id, COUNT(z.id) AS gesamt, COUNT(z.stolperstein_id) AS zugeordnet
+             FROM verlegeort_fotos f
+             LEFT JOIN verlegeort_foto_zuschnitte z ON z.verlegeort_foto_id = f.id
+             WHERE f.verlegeort_id = ?
+             GROUP BY f.id'
+        );
+        $stmt->execute([$verlegeortId]);
+        $erg = [];
+        foreach ($stmt->fetchAll() as $r) {
+            $erg[(int) $r['id']] = ['gesamt' => (int) $r['gesamt'], 'zugeordnet' => (int) $r['zugeordnet']];
+        }
+        return $erg;
+    }
+
     public function findById(int $id): ?array
     {
         $stmt = $this->pdo->prepare('SELECT * FROM verlegeort_foto_zuschnitte WHERE id = ?');

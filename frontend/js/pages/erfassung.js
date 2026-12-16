@@ -1,5 +1,10 @@
 /**
- * Stein-Extraktion: Zuschnitt-Editor für ein Verlegeort-Foto (#erfassung/{fotoId}).
+ * Stein-Extraktion: Zuschnitt-Editor für die Fotos eines Verlegeorts
+ * (#erfassung/ort/{verlegeortId}[/{fotoId}]; die alte Adresse #erfassung/{fotoId} wird umgeleitet).
+ *
+ * - Fotoleiste mit allen Fotos des Orts (Steinfotos zuerst); bearbeitet wird je ein Foto,
+ *   beim Wechsel mit ungespeicherten Rahmen wird vorher gespeichert (oder nicht gewechselt)
+ * - Nummern laufen über alle Fotos durch (Fotoreihenfolge, dann zeilenweise)
  *
  * - Ein Rahmen je Stein, immer ein gerades (achsenparalleles) Rechteck:
  *   auf freier Fläche aufziehen, Ecken/Kanten ziehen, im Inneren verschieben
@@ -25,6 +30,9 @@ const ERF_MIN_SEITE = 20;    // Mindestgröße eines Rahmens (Bildpixel)
 
 document.addEventListener('alpine:init', () => {
     Alpine.data('erfassungPage', () => ({
+        ortId: null,
+        fotos: [],             // alle bearbeitbaren Fotos des Verlegeorts (Übersicht, Anzahl Zuschnitte)
+        fotoWechselLaeuft: false,
         fotoId: null,
         foto: null,
         verlegeort: null,
@@ -50,9 +58,15 @@ document.addEventListener('alpine:init', () => {
         fotoUebernahmeLaeuft: null,     // Zuschnitt-ID, deren Foto gerade übernommen wird
 
         async init() {
-            this.fotoId = parseInt(Alpine.store('router').sub, 10);
-            if (!this.fotoId) {
-                this.fehler = 'Kein Foto angegeben.';
+            const pfad = Alpine.store('router').pfad || [];
+            if (pfad[0] === 'ort') {
+                this.ortId  = parseInt(pfad[1], 10) || null;
+                this.fotoId = parseInt(pfad[2], 10) || null;
+            } else {
+                this.fotoId = parseInt(pfad[0], 10) || null;   // alte Adresse #erfassung/{fotoId}
+            }
+            if (!this.ortId && !this.fotoId) {
+                this.fehler = 'Kein Verlegeort angegeben.';
                 this.laden = false;
                 return;
             }
@@ -62,7 +76,100 @@ document.addEventListener('alpine:init', () => {
             window.addEventListener('resize', this._resize);
             this._verlassen = (e) => { if (this.ungespeichert) { e.preventDefault(); e.returnValue = ''; } };
             window.addEventListener('beforeunload', this._verlassen);
+            try {
+                if (!this.ortId) {
+                    const d = await api.get('/verlegeort-fotos/' + this.fotoId + '/erfassung');
+                    this.ortId = Number(d.foto.verlegeort_id);
+                }
+                await this.ladeOrt();
+            } catch (e) {
+                this.fehler = e.message || 'Verlegeort konnte nicht geladen werden.';
+                this.laden = false;
+                return;
+            }
+            if (!this.fotos.some(f => f.id === this.fotoId)) {
+                const start = this.fotos.find(f => f.foto_pfad && f.typ === 'steine') || this.fotos.find(f => f.foto_pfad) || this.fotos[0];
+                this.fotoId = start ? start.id : null;
+            }
+            if (!this.fotoId) {
+                this.fehler = 'Dieser Verlegeort hat noch keine Fotos.';
+                this.laden = false;
+                return;
+            }
+            this._adresseSetzen();
             await this.ladeDaten();
+        },
+
+        // Übersicht aller Fotos des Verlegeorts (auch nach Speichern/Zuordnen: Anzahl Zuschnitte)
+        async ladeOrt() {
+            const d = await api.get('/verlegeorte/' + this.ortId + '/erfassung');
+            this.verlegeort = d.verlegeort;
+            this.fotos      = d.fotos || [];
+        },
+
+        // Adresszeile auf das gewählte Foto setzen, ohne die Seite neu aufzubauen
+        _adresseSetzen() {
+            history.replaceState(null, '', '#erfassung/ort/' + this.ortId + '/' + this.fotoId);
+        },
+
+        async fotoWaehlen(id) {
+            if (id === this.fotoId || this.fotoWechselLaeuft || this.speichern_laeuft) return;
+            if (this.ungespeichert) {
+                if (!window.confirm('Die Rahmen auf diesem Foto sind noch nicht gespeichert.\n\nJetzt speichern und das Foto wechseln?')) return;
+                await this.speichern();
+                if (this.ungespeichert) return;   // Speichern fehlgeschlagen: bleiben
+            }
+            this.fotoWechselLaeuft = true;
+            if (_erfBild && typeof _erfBild.close === 'function') _erfBild.close();
+            _erfBild = null; _erfDrag = null;
+            for (const r of this.rahmen) if (r.vorschau?.startsWith('blob:')) URL.revokeObjectURL(r.vorschau);
+            this.fotoId = id;
+            this.foto = null;
+            this.rahmen = [];
+            this.auswahl = null;
+            this.erkennungInfo = null;
+            this.importHinweise = [];
+            this.zuordnung = [];
+            this._adresseSetzen();
+            try {
+                await this.ladeDaten();
+            } finally {
+                this.fotoWechselLaeuft = false;
+            }
+        },
+
+        // Fotoleiste: Vorschaubild (lokal oder Commons)
+        fotoVorschau(f) {
+            if (f.foto_pfad) return this.dateiUrl(f.foto_pfad);
+            if (f.wikimedia_commons) return 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(this.commonsName(f.wikimedia_commons)) + '?width=200';
+            return null;
+        },
+
+        // Nummernbereich eines Fotos in der durchgehenden Zählung, z. B. „Nr. 8–14“
+        fotoBereich(f) {
+            const n = f.id === this.fotoId ? this.rahmen.length : f.zuschnitte;
+            if (!n) return 'keine Zuschnitte';
+            const start = this._versatzFuer(this.fotos, f.id, this.fotoId, this.rahmen.length) + 1;
+            return n === 1 ? 'Nr. ' + start : 'Nr. ' + start + '–' + (start + n - 1);
+        },
+
+        fotoTypText(typ) {
+            return { steine: 'Steine', lage: 'Lage', umgebung: 'Umgebung', sonstig: 'Sonstiges' }[typ] || typ;
+        },
+
+        // Anzahl Zuschnitte auf den Fotos vor fotoId (gewähltes Foto zählt mit seiner aktuellen Rahmenzahl)
+        _versatzFuer(fotos, fotoId, aktivId, aktivAnzahl) {
+            let n = 0;
+            for (const f of fotos) {
+                if (f.id === fotoId) break;
+                n += f.id === aktivId ? aktivAnzahl : (f.zuschnitte || 0);
+            }
+            return n;
+        },
+
+        // Durchgehende Nummer des ersten Zuschnitts auf dem gewählten Foto − 1
+        get versatz() {
+            return this._versatzFuer(this.fotos, this.fotoId, this.fotoId, this.rahmen.length);
         },
 
         destroy() {
@@ -119,6 +226,7 @@ document.addEventListener('alpine:init', () => {
             this.bildLaden = true;
             try {
                 this.foto = await api.post('/verlegeort-fotos/' + this.fotoId + '/arbeitskopie', {});
+                await this.ladeOrt().catch(() => {});
                 await this.ladeBild();
             } catch (e) {
                 this.fehler = e.message || 'Arbeitskopie konnte nicht geladen werden.';
@@ -138,7 +246,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         nummer(key) {
-            return this.sortiert.findIndex(r => r.key === key) + 1;
+            return this.versatz + this.sortiert.findIndex(r => r.key === key) + 1;
         },
 
         dateiUrl(pfad) {
@@ -166,6 +274,7 @@ document.addEventListener('alpine:init', () => {
             ctx.drawImage(_erfBild, 0, 0, cv.width, cv.height);
 
             const sortiert = this.sortiert;
+            const versatz  = this.versatz;
             for (const rah of this.rahmen) {
                 const gewaehlt = rah.key === this.auswahl;
                 const { x0, y0, x1, y1 } = rah.r;
@@ -176,7 +285,7 @@ document.addEventListener('alpine:init', () => {
                 ctx.strokeStyle = gewaehlt ? '#0a74ff' : '#ffcc00';
                 ctx.strokeRect(a, b, c, d);
                 // Nummer
-                const nr = String(sortiert.findIndex(x => x.key === rah.key) + 1);
+                const nr = String(versatz + sortiert.findIndex(x => x.key === rah.key) + 1);
                 ctx.font = `bold ${14 * dpr}px sans-serif`;
                 ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
                 ctx.fillStyle = 'rgba(0,0,0,0.6)';
@@ -803,6 +912,7 @@ document.addEventListener('alpine:init', () => {
                     'Übernommen: ' + (n.bestand || 0) + ' Bestand, ' + ((n.neu || 0) + (n.person || 0)) + ' neue Steine'
                     + ((n.neu || 0) ? ' (' + n.neu + ' neue Personen)' : '') + '.');
                 await this.ladeDaten(false);
+                await this.ladeOrt().catch(() => {});
                 this.zeichnen();
             } catch (e) {
                 this.fehler = e.message || 'Übernehmen fehlgeschlagen.';
@@ -852,8 +962,9 @@ document.addEventListener('alpine:init', () => {
                 fd.append('zuschnitte', JSON.stringify(liste));
                 await api.upload('/verlegeort-fotos/' + this.fotoId + '/zuschnitte', fd);
                 Alpine.store('notify').success(liste.length + ' Zuschnitt' + (liste.length === 1 ? '' : 'e') + ' gespeichert.');
-                const auswahlNr = this.auswahl ? this.nummer(this.auswahl) : null;
+                const auswahlNr = this.auswahl ? this.sortiert.findIndex(r => r.key === this.auswahl) + 1 : null;
                 await this.ladeDaten(false);
+                await this.ladeOrt().catch(() => {});
                 this.auswahl = auswahlNr ? this.sortiert[auswahlNr - 1]?.key ?? null : null;
                 this.zeichnen();
             } catch (e) {
@@ -887,7 +998,7 @@ document.addEventListener('alpine:init', () => {
         zurueck() {
             if (this.ungespeichert && !window.confirm('Ungespeicherte Änderungen verwerfen?')) return;
             this.ungespeichert = false;
-            navigateTo('verlegeorte', { openEditId: this.foto?.verlegeort_id });
+            navigateTo('verlegeorte', { openEditId: this.ortId || this.foto?.verlegeort_id });
         },
     }));
 });

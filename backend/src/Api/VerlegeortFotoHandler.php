@@ -193,6 +193,7 @@ class VerlegeortFotoHandler extends BaseHandler
         $datei = $this->bildSpeichern($_FILES['foto'], (int) $alt['verlegeort_id']);
         $exif  = $this->fotoService->exifLesen($datei['dateipfad']);
 
+        $hinweis = $this->zuschnitteAnpassen($id, $alt['foto_pfad'] ?? null, $datei['dateipfad']);
         if (!empty($alt['foto_pfad'])) {
             $this->dateiService->delete($alt['foto_pfad']);
         }
@@ -209,7 +210,7 @@ class VerlegeortFotoHandler extends BaseHandler
         AuditRepository::log($user['benutzername'], 'UPDATE', 'verlegeort_fotos', $id, $alt, $neu);
         Logger::get()->info('Datei für Verlegeort-Foto hochgeladen', ['id' => $id, 'pfad' => $datei['dateipfad'], 'von' => $user['benutzername']]);
 
-        Response::success($neu);
+        Response::success($neu + ['hinweis' => $hinweis]);
     }
 
     // POST /verlegeort-fotos/{id}/commons-import  (nur Admins)
@@ -230,6 +231,7 @@ class VerlegeortFotoHandler extends BaseHandler
             Response::error($e->getMessage(), $e->getCode() ?: 500);
         }
 
+        $hinweis = $this->zuschnitteAnpassen($id, $alt['foto_pfad'] ?? null, $import['foto_pfad']);
         if (!empty($alt['foto_pfad'])) {
             $this->dateiService->delete($alt['foto_pfad']);
         }
@@ -245,7 +247,7 @@ class VerlegeortFotoHandler extends BaseHandler
         AuditRepository::log($user['benutzername'], 'UPDATE', 'verlegeort_fotos', $id, $alt, $neu);
         Logger::get()->info('Commons-Bild für Verlegeort-Foto importiert', ['id' => $id, 'datei' => $alt['wikimedia_commons'], 'von' => $user['benutzername']]);
 
-        Response::success($neu);
+        Response::success($neu + ['hinweis' => $hinweis]);
     }
 
     // POST /verlegeort-fotos/{id}/drehen  (JSON: grad = 90 | 180 | 270, im Uhrzeigersinn)
@@ -449,6 +451,40 @@ class VerlegeortFotoHandler extends BaseHandler
             Response::error('Verlegeort nicht gefunden.', 404);
         }
         return $ort;
+    }
+
+    /**
+     * Wird die Datei eines Fotos ersetzt, beziehen sich die Ecken vorhandener Zuschnitte auf das alte Bild.
+     * Gleiche Größe: nichts zu tun. Gleiches Seitenverhältnis (±1 %, z. B. kleiner gerechnete Commons-Version):
+     * Ecken mitskalieren. Sonst (beschnitten, anderes Bild) bleiben sie, und es gibt einen Hinweis.
+     * Muss vor dem Löschen der alten Datei laufen.
+     */
+    private function zuschnitteAnpassen(int $fotoId, ?string $altPfad, string $neuPfad): ?string
+    {
+        $anzahl = count($this->repo->zuschnittPfade($fotoId));
+        if ($anzahl === 0) {
+            return null;
+        }
+        $alt = $this->fotoService->anzeigeGroesse($altPfad);
+        $neu = $this->fotoService->anzeigeGroesse($neuPfad);
+        $warnung = "Die Rahmen von $anzahl Zuschnitt" . ($anzahl === 1 ? '' : 'en')
+            . ' passen nicht mehr sicher zum neuen Bild – bitte im Steineditor prüfen und neu setzen.';
+        if ($alt === null || $neu === null) {
+            Logger::get()->warning('Foto ersetzt: Zuschnitt-Rahmen nicht prüfbar', ['foto_id' => $fotoId, 'zuschnitte' => $anzahl, 'alt' => $alt, 'neu' => $neu]);
+            return $warnung;
+        }
+        if ($alt === $neu) {
+            return null;
+        }
+        $fx = $neu[0] / $alt[0];
+        $fy = $neu[1] / $alt[1];
+        if (abs($fx / $fy - 1) <= 0.01) {
+            $this->repo->zuschnittEckenUmrechnen($fotoId, fn(float $x, float $y) => [$x * $fx, $y * $fy]);
+            Logger::get()->info('Foto ersetzt: Zuschnitt-Rahmen mitskaliert', ['foto_id' => $fotoId, 'zuschnitte' => $anzahl, 'alt' => $alt, 'neu' => $neu]);
+            return null;
+        }
+        Logger::get()->warning('Foto ersetzt: Zuschnitt-Rahmen passen nicht zum neuen Bild', ['foto_id' => $fotoId, 'zuschnitte' => $anzahl, 'alt' => $alt, 'neu' => $neu]);
+        return $warnung;
     }
 
     private function fotoOder404(int $id): array

@@ -880,6 +880,8 @@ document.addEventListener('alpine:init', () => {
                     this.fotos = this.fotos.map(f => f.id === neu.id ? { ...f, ...neu } : f);
                 }
                 if (meldung) Alpine.store('notify').success(meldung);
+                // z. B. „Rahmen von N Zuschnitten passen nicht mehr …“ nach dem Ersetzen der Datei: stehen lassen
+                if (neu && neu.hinweis) this.fotoFehler = neu.hinweis;
                 return neu;
             } catch (e) {
                 this.fotoFehler = e.message || 'Aktion fehlgeschlagen.';
@@ -918,9 +920,9 @@ document.addEventListener('alpine:init', () => {
             if (foto.wikimedia_commons) this.fotoVergleichen(foto);
         },
 
-        // Zuschnitt-Editor für genau dieses Foto öffnen
+        // Zuschnitt-Editor des Verlegeorts öffnen, dieses Foto vorgewählt
         steineExtrahieren(foto) {
-            this.modalVerlassen(() => { location.hash = 'erfassung/' + foto.id; });
+            this.modalVerlassen(() => { location.hash = 'erfassung/ort/' + foto.verlegeort_id + '/' + foto.id; });
         },
 
         async fotoDrehen(foto, grad) {

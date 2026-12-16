@@ -231,6 +231,29 @@ class FotoService
      * Vergleicht die lokale Datei per SHA1 mit der Commons-Datei.
      * identisch = null, wenn keine lokale Datei vorhanden ist.
      */
+    /**
+     * Breite und Höhe in angezeigter Ausrichtung (EXIF-Orientierung 5–8 vertauscht die Seiten) –
+     * dasselbe Koordinatensystem wie die Zuschnitt-Ecken. null, wenn die Datei fehlt oder kein Bild ist.
+     *
+     * @return array{0: int, 1: int}|null
+     */
+    public function anzeigeGroesse(?string $fotoPfad): ?array
+    {
+        if (empty($fotoPfad)) {
+            return null;
+        }
+        $datei = $this->uploadDir . '/' . $fotoPfad;
+        $info  = is_file($datei) ? @getimagesize($datei) : false;
+        if ($info === false || $info[0] <= 0 || $info[1] <= 0) {
+            return null;
+        }
+        $orientierung = 1;
+        if (($info[2] ?? null) === IMAGETYPE_JPEG && function_exists('exif_read_data')) {
+            $orientierung = (int) ((@exif_read_data($datei))['Orientation'] ?? 1);
+        }
+        return $orientierung >= 5 && $orientierung <= 8 ? [$info[1], $info[0]] : [$info[0], $info[1]];
+    }
+
     /** SHA-1 der lokalen Datei (wie Commons sie berechnet), null wenn keine Datei da ist */
     public function sha1Lokal(?string $fotoPfad): ?string
     {

@@ -2985,6 +2985,30 @@
                             <button type="button" class="outline" @click="zurueck()" style="margin:0;">← Zurück zum Verlegeort</button>
                         </div>
 
+                        <!-- Fotoleiste: alle Fotos des Verlegeorts -->
+                        <template x-if="fotos.length > 1">
+                            <div class="erf-fotoleiste" role="tablist" aria-label="Fotos des Verlegeorts">
+                                <template x-for="(f, fi) in fotos" :key="f.id">
+                                    <button type="button" role="tab" class="erf-fotokachel"
+                                            :aria-selected="f.id === fotoId ? 'true' : 'false'"
+                                            :class="{ 'erf-fotokachel-aktiv': f.id === fotoId, 'erf-fotokachel-laedt': fotoWechselLaeuft && f.id === fotoId }"
+                                            :disabled="fotoWechselLaeuft || speichern_laeuft"
+                                            @click="fotoWaehlen(f.id)"
+                                            :title="(f.beschreibung || fotoTypText(f.typ)) + (f.foto_pfad ? '' : ' – nur auf Commons')">
+                                        <template x-if="fotoVorschau(f)">
+                                            <img :src="fotoVorschau(f)" alt="" loading="lazy">
+                                        </template>
+                                        <span class="erf-fotokachel-text">
+                                            <strong x-text="'Foto ' + (fi + 1)"></strong>
+                                            <span x-text="fotoTypText(f.typ) + (f.foto_pfad ? '' : ' · Commons')"></span>
+                                            <span x-text="fotoBereich(f)"></span>
+                                            <span x-show="f.id === fotoId && ungespeichert" style="color:#c0392b;">nicht gespeichert</span>
+                                        </span>
+                                    </button>
+                                </template>
+                            </div>
+                        </template>
+
                         <div x-show="laden" aria-busy="true" style="height:3rem;"></div>
                         <template x-if="fehler">
                             <p style="color:var(--pico-del-color);" x-text="fehler"></p>
@@ -3108,7 +3132,7 @@
                                     <template x-for="(e, i) in zuordnung" :key="e.id">
                                         <article class="erf-karte" :class="'erf-art-' + e.art">
                                             <div class="erf-karte-kopf">
-                                                <span class="erf-nr" x-text="i + 1"></span>
+                                                <span class="erf-nr" x-text="versatz + i + 1"></span>
                                                 <span class="erf-badge" :class="'erf-badge-' + e.art" x-text="artText(e.art)"></span>
                                                 <span x-show="e.konflikt" class="erf-badge erf-badge-konflikt" title="Mehrere Zuschnitte passen zum selben Stein">Konflikt</span>
                                                 <span x-show="e.erk && e.erk.lesbar === false" class="erf-badge erf-badge-konflikt">schlecht lesbar</span>

@@ -135,6 +135,7 @@ document.addEventListener('alpine:init', () => {
     Alpine.store('router', {
         current: 'dashboard',
         sub: null,
+        pfad: [],   // alle Teile nach der Seite, z. B. #erfassung/ort/218/163 → ['ort', '218', '163']
 
         // Alle bekannten Seiten
         pages: ['dashboard', 'personen', 'stolpersteine', 'verlegeorte', 'erfassung', 'dokumente', 'import', 'export', 'adressen', 'benutzerverwaltung', 'profil', 'website'],
@@ -146,9 +147,10 @@ document.addEventListener('alpine:init', () => {
 
         _sync() {
             const raw  = location.hash.replace(/^#\/?/, '') || 'dashboard';
-            const [page, sub] = raw.split('/');
+            const [page, ...rest] = raw.split('/');
             this.current = this.pages.includes(page) ? page : 'dashboard';
-            this.sub     = sub || null;
+            this.sub     = rest[0] || null;
+            this.pfad    = rest;
         },
 
         go(page) {

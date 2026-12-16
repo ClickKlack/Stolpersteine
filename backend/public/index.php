@@ -90,6 +90,7 @@ $router->add('POST',   '/verlegeort-fotos/{id}/drehen',        'Stolpersteine\Ap
 $router->add('POST',   '/verlegeort-fotos/{id}/zuschneiden',   'Stolpersteine\Api\VerlegeortFotoHandler', 'zuschneiden');
 
 // Stein-Extraktion aus einem Verlegeort-Foto
+$router->add('GET',    '/verlegeorte/{id}/erfassung',           'Stolpersteine\Api\ZuschnittHandler', 'erfassungOrt');
 $router->add('GET',    '/verlegeort-fotos/{id}/erfassung',      'Stolpersteine\Api\ZuschnittHandler', 'erfassung');
 $router->add('GET',    '/verlegeort-fotos/{id}/bild',           'Stolpersteine\Api\ZuschnittHandler', 'bild');
 $router->add('POST',   '/verlegeort-fotos/{id}/arbeitskopie',   'Stolpersteine\Api\ZuschnittHandler', 'arbeitskopie');

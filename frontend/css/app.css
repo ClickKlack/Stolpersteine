@@ -1364,6 +1364,51 @@ tr.tr-clickable:hover td {
 }
 
 /* ----- Stein-Extraktion (Zuschnitt-Editor) ---------------- */
+/* Fotoleiste des Steineditors: alle Fotos des Verlegeorts */
+.erf-fotoleiste {
+    display: flex;
+    gap: 0.5rem;
+    overflow-x: auto;
+    padding-bottom: 0.4rem;
+    margin-bottom: 0.75rem;
+}
+.erf-fotoleiste .erf-fotokachel {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex: 0 0 auto;
+    width: auto;
+    margin: 0;
+    padding: 0.3rem 0.6rem 0.3rem 0.3rem;
+    background: var(--pico-card-background-color);
+    /* Pico setzt in Knöpfen eine helle Schriftfarbe – hier wie normaler Text */
+    --pico-color: var(--pico-contrast, #1f2937);
+    color: var(--pico-contrast, #1f2937);
+    border: 2px solid var(--pico-muted-border-color);
+    text-align: left;
+    transition: none;
+}
+/* Während des Wechsels nicht verschieben (kein aria-busy-Spinner), nur das gewählte Foto abblenden */
+.erf-fotoleiste .erf-fotokachel:disabled { opacity: 1; }
+.erf-fotoleiste .erf-fotokachel-laedt { opacity: 0.6; }
+.erf-fotoleiste .erf-fotokachel-aktiv {
+    border-color: var(--pico-primary);
+    box-shadow: 0 0 0 1px var(--pico-primary);
+}
+.erf-fotokachel img {
+    width: 72px;
+    height: 54px;
+    object-fit: cover;
+    border-radius: 3px;
+    background: #eee;
+}
+.erf-fotokachel-text {
+    display: flex;
+    flex-direction: column;
+    font-size: 0.75rem;
+    line-height: 1.25;
+}
+
 .erf-layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 260px;

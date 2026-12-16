@@ -61,6 +61,44 @@ class ZuschnittHandler extends BaseHandler
         Response::success($daten);
     }
 
+    // GET /verlegeorte/{id}/erfassung
+    // Übersicht für den Editor über alle Fotos eines Verlegeorts: Fotos (Steinfotos zuerst) mit Anzahl
+    // ihrer Zuschnitte. Bearbeitet wird je Foto über /verlegeort-fotos/{id}/erfassung.
+    public function erfassungOrt(array $params): void
+    {
+        Auth::required();
+        $ortId = $this->intParam($params, 'id');
+        $ort   = $this->ortRepo->findById($ortId);
+        if ($ort === null) {
+            Response::error('Verlegeort nicht gefunden.', 404);
+        }
+        $anzahl = $this->repo->anzahlJeFoto($ortId);
+        $fotos  = [];
+        foreach ($this->fotoRepo->findByVerlegeort($ortId) as $f) {
+            // Ohne Datei und ohne Commons-Link gibt es nichts zu bearbeiten
+            if (empty($f['foto_pfad']) && empty($f['wikimedia_commons'])) {
+                continue;
+            }
+            $fotos[] = [
+                'id'                => (int) $f['id'],
+                'typ'               => $f['typ'],
+                'beschreibung'      => $f['beschreibung'],
+                'hauptbild'         => (bool) $f['hauptbild'],
+                'reihenfolge'       => (int) $f['reihenfolge'],
+                'foto_pfad'         => $f['foto_pfad'],
+                'wikimedia_commons' => $f['wikimedia_commons'],
+                'zuschnitte'        => $anzahl[(int) $f['id']]['gesamt'] ?? 0,
+                'zugeordnet'        => $anzahl[(int) $f['id']]['zugeordnet'] ?? 0,
+            ];
+        }
+        // Steinfotos zuerst, sonst Reihenfolge der Galerie (stabil sortieren)
+        usort($fotos, fn($a, $b) => [$a['typ'] !== 'steine', $a['hauptbild'] ? 0 : 1, $a['reihenfolge'], $a['id']]
+                                   <=> [$b['typ'] !== 'steine', $b['hauptbild'] ? 0 : 1, $b['reihenfolge'], $b['id']]);
+
+        Logger::get()->debug('Erfassung (Verlegeort) geladen', ['verlegeort_id' => $ortId, 'fotos' => count($fotos)]);
+        Response::success(['verlegeort' => $ort, 'fotos' => $fotos]);
+    }
+
     // GET /verlegeort-fotos/{id}/bild
     // Liefert die lokale Datei über die API aus (für Canvas-Verarbeitung ohne CORS-Probleme)
     public function bild(array $params): void

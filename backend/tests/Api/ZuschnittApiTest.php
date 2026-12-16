@@ -65,6 +65,44 @@ final class ZuschnittApiTest extends ApiTestCase
         return array_map(fn($z) => (int) $z['id'], $liste);
     }
 
+    public function testErfassungDesVerlegeorts(): void
+    {
+        $c = $this->editor();
+        // Zweites Foto: Lage (nur Commons), drittes ohne Datei und ohne Commons (nicht bearbeitbar)
+        $lage = Fabrik::ortFoto(['verlegeort_id' => $this->ort, 'typ' => 'lage', 'reihenfolge' => 0, 'wikimedia_commons' => 'Test.jpg']);
+        Fabrik::ortFoto(['verlegeort_id' => $this->ort, 'typ' => 'sonstig']);
+        $this->zweiZuschnitte($c);
+
+        $d = $this->daten($c->get("/verlegeorte/{$this->ort}/erfassung"));
+        $this->assertSame($this->ort, (int) $d['verlegeort']['id']);
+        $this->assertSame([$this->foto, $lage], array_column($d['fotos'], 'id'), 'Steinfotos zuerst, Foto ohne Datei/Commons fehlt');
+        $this->assertSame([2, 0], array_column($d['fotos'], 'zuschnitte'));
+        $this->assertSame(404, $c->get('/verlegeorte/999999/erfassung')['status']);
+    }
+
+    public function testDateiErsetzenPasstRahmenAn(): void
+    {
+        $c = $this->editor();
+        [$a] = $this->zweiZuschnitte($c);   // Foto 400×300, Rahmen ab (10,10) bis (110,110)
+        $tmp = sys_get_temp_dir() . '/stst-ersatz-' . getmypid();
+        $hochladen = fn(int $b, int $h) => $c->anfrage('POST', "/verlegeort-fotos/{$this->foto}/upload", null,
+            ['foto' => new \CURLFile(self::jpeg("$tmp-{$b}x{$h}.jpg", $b, $h, 0x101010 + $b), 'image/jpeg', "ersatz-$b.jpg")]);
+        $ecken = function () use ($c, $a): array {
+            $liste = $this->daten($c->get("/verlegeort-fotos/{$this->foto}/erfassung"))['zuschnitte'];
+            return array_values(array_filter($liste, fn($z) => (int) $z['id'] === $a))[0]['ecken'];
+        };
+
+        // Halb so groß, gleiches Seitenverhältnis: Rahmen werden mitskaliert
+        $d = $this->daten($hochladen(200, 150));
+        $this->assertNull($d['hinweis']);
+        $this->assertEquals([[5, 5], [55, 5], [55, 55], [5, 55]], $ecken());
+
+        // Anderes Seitenverhältnis (beschnitten): Rahmen bleiben, Hinweis
+        $d = $this->daten($hochladen(150, 150));
+        $this->assertStringContainsString('2 Zuschnitten passen nicht mehr', (string) $d['hinweis']);
+        $this->assertEquals([[5, 5], [55, 5], [55, 55], [5, 55]], $ecken());
+    }
+
     public function testSpeichernPrueftEingaben(): void
     {
         $c = $this->editor();

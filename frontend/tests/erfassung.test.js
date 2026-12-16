@@ -67,3 +67,16 @@ describe('Rahmen-Geometrie', () => {
         expect(seite._innerhalb([10.1, 5], q)).toBe(false);
     });
 });
+
+describe('_versatzFuer (durchgehende Nummern über alle Fotos)', () => {
+    const fotos = [{ id: 5, zuschnitte: 3 }, { id: 7, zuschnitte: 4 }, { id: 9, zuschnitte: 2 }];
+    it('zählt die Zuschnitte der Fotos davor', () => {
+        expect(seite._versatzFuer(fotos, 5, 5, 3)).toBe(0);
+        expect(seite._versatzFuer(fotos, 7, 5, 3)).toBe(3);
+        expect(seite._versatzFuer(fotos, 9, 5, 3)).toBe(7);
+    });
+    it('gewähltes Foto zählt mit seiner aktuellen (ungespeicherten) Rahmenzahl', () => {
+        expect(seite._versatzFuer(fotos, 9, 7, 6)).toBe(9);
+        expect(seite._versatzFuer(fotos, 7, 7, 6)).toBe(3);
+    });
+});
