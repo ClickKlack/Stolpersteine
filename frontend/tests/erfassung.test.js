@@ -176,3 +176,13 @@ describe('Foto nur auf Commons (3c)', () => {
         expect(s.foto.foto_pfad).toBe('neu.jpg');
     });
 });
+
+describe('bildVorschau (api.js)', () => {
+    it('Adresse mit Typ, Größe und Version aus dem Dateipfad', () => {
+        laden(['frontend/js/api.js']);
+        globalThis.CONFIG = { apiBase: '/api' };
+        expect(window.bildVorschau('ortfoto', 12, '2026/12/a b.jpg', 800)).toBe('/api/bilder/ortfoto/12/800?v=2026%2F12%2Fa%20b.jpg');
+        expect(window.bildVorschau('stein', 3)).toBe('/api/bilder/stein/3/320');
+        expect(window.bildVorschau('stein', null, 'x.jpg')).toBeNull();
+    });
+});

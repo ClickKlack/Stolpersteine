@@ -1573,9 +1573,11 @@
                                                                     <code style="font-size:0.7rem; margin-left:auto;" x-text="fotoVergleich.hash_lokal.slice(0,10) + '…'"></code>
                                                                 </template>
                                                             </p>
-                                                            <img :src="fotoUrl(form.foto_pfad)"
-                                                                 alt="Lokales Foto"
-                                                                 style="width:100%; max-height:200px; object-fit:contain; display:block; background:var(--pico-card-background-color);">
+                                                            <a :href="fotoUrl(form.foto_pfad)" target="_blank" rel="noopener" title="Original öffnen">
+                                                                <img :src="fotoVorschauUrl()"
+                                                                     alt="Lokales Foto"
+                                                                     style="width:100%; max-height:200px; object-fit:contain; display:block; background:var(--pico-card-background-color);">
+                                                            </a>
                                                             <template x-if="form.foto_lizenz_autor && !form.foto_eigenes">
                                                                 <p style="font-size:0.7rem; color:var(--pico-muted-color); margin:0.3rem 0 0;">
                                                                     © <span x-text="form.foto_lizenz_autor"></span>
@@ -1644,8 +1646,10 @@
                                             <p style="font-size:0.75rem; color:var(--pico-muted-color); margin:0 0 0.35rem; display:flex; align-items:center; gap:0.3rem;">
                                                 <span x-html="ICONS.foto"></span> Lokal · noch nicht auf Commons
                                             </p>
-                                            <img :src="fotoUrl(form.foto_pfad)" alt="Lokales Foto"
-                                                 style="width:100%; max-height:260px; object-fit:contain; display:block; background:var(--pico-card-background-color);">
+                                            <a :href="fotoUrl(form.foto_pfad)" target="_blank" rel="noopener" title="Original öffnen">
+                                                <img :src="fotoVorschauUrl()" alt="Lokales Foto"
+                                                     style="width:100%; max-height:260px; object-fit:contain; display:block; background:var(--pico-card-background-color);">
+                                            </a>
                                             <template x-if="form.foto_lizenz_autor && !form.foto_eigenes">
                                                 <p style="font-size:0.7rem; color:var(--pico-muted-color); margin:0.3rem 0 0;">
                                                     © <span x-text="form.foto_lizenz_autor"></span>
@@ -2185,7 +2189,7 @@
                                             <template x-for="foto in fotos" :key="foto.id">
                                                 <div class="vfoto-karte" :class="{ 'vfoto-haupt': foto.hauptbild == 1 }" :aria-busy="!!fotoBusy[foto.id]">
                                                     <a :href="fotoBildUrl(foto)" target="_blank" rel="noopener" class="vfoto-bild">
-                                                        <img :src="fotoBildUrl(foto)" :alt="foto.beschreibung || 'Foto am Verlegeort'" loading="lazy">
+                                                        <img :src="fotoBildUrl(foto, 800)" :alt="foto.beschreibung || 'Foto am Verlegeort'" loading="lazy">
                                                     </a>
                                                     <div class="vfoto-badges">
                                                         <span class="badge" :class="foto.hauptbild == 1 ? 'badge-status-ok' : 'badge-status-archiviert'"
@@ -2535,7 +2539,7 @@
                                         <template x-for="f in fotos" :key="f.id">
                                             <figure>
                                                 <a :href="f.wikimedia_commons ? commonsSeite(f.wikimedia_commons) : fotoBildUrl(f)" target="_blank" rel="noopener">
-                                                    <img :src="fotoBildUrl(f)" loading="lazy" alt="">
+                                                    <img :src="fotoBildUrl(f, 320)" loading="lazy" alt="">
                                                 </a>
                                                 <figcaption x-text="(fotoTypen.find(t => t.wert === f.typ)?.label || f.typ) + (f.beschreibung ? ' – ' + f.beschreibung : '')"></figcaption>
                                             </figure>
@@ -6012,7 +6016,9 @@
                     <!-- Eigenes Foto -->
                     <div class="ca-eigen">
                         <template x-if="$store.commonsAbgleich.lokalUrl">
-                            <img :src="$store.commonsAbgleich.lokalUrl" alt="Lokales Foto">
+                            <a :href="$store.commonsAbgleich.lokalUrl" target="_blank" rel="noopener" title="Original öffnen">
+                                <img :src="$store.commonsAbgleich.lokalVorschau" alt="Lokales Foto">
+                            </a>
                         </template>
                         <template x-if="!$store.commonsAbgleich.lokalUrl">
                             <div class="ca-leer">kein lokales Foto</div>

@@ -304,7 +304,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         steinFotoUrl(stein, breite = 240) {
-            if (stein.foto_pfad) return CONFIG.apiBase.replace(/\/api$/, '') + '/uploads/' + stein.foto_pfad;
+            if (stein.foto_pfad) return bildVorschau('stein', stein.id, stein.foto_pfad, 320);
             if (stein.wikimedia_commons) {
                 return 'https://commons.wikimedia.org/wiki/Special:FilePath/'
                     + encodeURIComponent(this._commonsDekodiert(stein.wikimedia_commons)) + '?width=' + breite;
@@ -972,9 +972,10 @@ document.addEventListener('alpine:init', () => {
             this.fotoVergleich = { ...this.fotoVergleich, [foto.id]: eintrag };
         },
 
-        fotoBildUrl(foto) {
+        // Ohne groesse: Original (Link, Zuschnitt); mit groesse: Vorschaubild (320/800)
+        fotoBildUrl(foto, groesse = null) {
             if (foto.foto_pfad) {
-                return CONFIG.apiBase.replace(/\/api$/, '') + '/uploads/' + foto.foto_pfad;
+                return bildVorschau('ortfoto', foto.id, foto.foto_pfad, groesse || 'original');
             }
             if (foto.wikimedia_commons) {
                 return 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(this._commonsDekodiert(foto.wikimedia_commons)) + '?width=400';

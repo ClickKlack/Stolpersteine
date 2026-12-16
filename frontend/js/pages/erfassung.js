@@ -153,7 +153,7 @@ document.addEventListener('alpine:init', () => {
 
         // Fotoleiste: Vorschaubild (lokal oder Commons)
         fotoVorschau(f) {
-            if (this.hatDatei(f)) return this.dateiUrl(f.foto_pfad);
+            if (this.hatDatei(f)) return bildVorschau('ortfoto', f.id, f.foto_pfad, 320);
             if (f.wikimedia_commons) return 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(this.commonsName(f.wikimedia_commons)) + '?width=200';
             return null;
         },
@@ -215,7 +215,7 @@ document.addEventListener('alpine:init', () => {
                     const g = this._eckenGeometrie(z.ecken);
                     return {
                         key: this.naechsterKey++, id: z.id, r: g.r, winkel: g.winkel, typ: z.typ || 'stein', geaendert: false,
-                        vorschau: this.dateiUrl(z.dateipfad),
+                        vorschau: bildVorschau('zuschnitt', z.id, z.dateipfad, 320),
                         stein: z.stein_typ === 'schwelle' ? 'Schwelle ' + (z.bezeichnung || '')
                              : z.nachname ? [z.vorname, z.nachname].filter(Boolean).join(' ') : null,
                     };
@@ -276,10 +276,6 @@ document.addEventListener('alpine:init', () => {
 
         nummer(key) {
             return this.versatz + this.sortiert.findIndex(r => r.key === key) + 1;
-        },
-
-        dateiUrl(pfad) {
-            return pfad ? CONFIG.apiBase.replace(/\/api$/, '') + '/uploads/' + pfad : null;
         },
 
         _massstab() {
@@ -897,7 +893,8 @@ document.addEventListener('alpine:init', () => {
                 const e = {
                     id: z.id,
                     foto_id: Number(z.verlegeort_foto_id),
-                    bild: this.dateiUrl(z.dateipfad),
+                    // Schwellen werden breit angezeigt
+                    bild: bildVorschau('zuschnitt', z.id, z.dateipfad, (z.typ === 'schwelle' || erk?.typ === 'schwelle') ? 800 : 320),
                     erk,
                     art: v.art,
                     konflikt: !!v.konflikt,
@@ -1066,7 +1063,7 @@ document.addEventListener('alpine:init', () => {
         // Vorhandenes Foto eines Bestandssteins (lokal oder Commons) für die Anzeige
         bestandFotoUrl(b) {
             if (!b) return null;
-            if (b.foto_pfad) return this.dateiUrl(b.foto_pfad);
+            if (b.foto_pfad) return bildVorschau('stein', b.stein_id, b.foto_pfad, 320);
             if (b.wikimedia_commons) return 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(this.commonsName(b.wikimedia_commons)) + '?width=300';
             return null;
         },

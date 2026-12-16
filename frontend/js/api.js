@@ -44,3 +44,14 @@ const api = (() => {
         upload: (path, form) => request('POST',   path, form),
     };
 })();
+
+/**
+ * Adresse eines Vorschaubilds (verkleinerte Variante statt Original).
+ * typ: 'stein' | 'ortfoto' | 'zuschnitt'; groesse: 320 | 800 | 1600.
+ * pfad (Dateipfad des Originals) kommt als Version in die Adresse: ein ersetztes Foto
+ * hat einen neuen Pfad und wird so nicht aus dem Browser-Cache gezeigt.
+ */
+window.bildVorschau = function (typ, id, pfad, groesse = 320) {   // groesse 'original': unveränderte Datei
+    if (!id) return null;
+    return CONFIG.apiBase + '/bilder/' + typ + '/' + id + '/' + groesse + (pfad ? '?v=' + encodeURIComponent(pfad) : '');
+};

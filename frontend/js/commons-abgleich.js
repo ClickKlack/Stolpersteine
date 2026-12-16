@@ -259,9 +259,16 @@ document.addEventListener('alpine:init', () => {
         },
 
         // ----- Anzeige -------------------------------------------------
+        // Vorschau des lokalen Fotos für den Vergleich (Original: lokalUrl, z. B. zum Herunterladen)
+        get lokalVorschau() {
+            const p = this.daten?.ziel?.foto_pfad;
+            if (!p) return null;
+            return bildVorschau(this.ziel.typ === 'stein' ? 'stein' : 'ortfoto', this.ziel.id, p, 320);
+        },
+
         get lokalUrl() {
             const p = this.daten?.ziel?.foto_pfad;
-            return p ? CONFIG.apiBase.replace(/\/api$/, '') + '/uploads/' + p : null;
+            return p ? bildVorschau(this.ziel.typ === 'stein' ? 'stein' : 'ortfoto', this.ziel.id, p, 'original') : null;
         },
 
         get status() {

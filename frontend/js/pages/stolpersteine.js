@@ -910,10 +910,14 @@ document.addEventListener('alpine:init', () => {
             return [stein.strasse_aktuell, stein.hausnummer_aktuell].filter(Boolean).join(' ') || '–';
         },
 
+        // Original des lokalen Steinfotos (angemeldet über die API, /uploads/ ist nicht öffentlich)
         fotoUrl(pfad) {
-            if (!pfad) return null;
-            const base = CONFIG.apiBase.replace(/\/api$/, '');
-            return base + '/uploads/' + pfad;
+            return pfad && this.editId ? bildVorschau('stein', this.editId, pfad, 'original') : null;
+        },
+
+        // Vorschau des lokalen Steinfotos (Original über fotoUrl, z. B. per Klick)
+        fotoVorschauUrl() {
+            return this.form.foto_pfad && this.editId ? bildVorschau('stein', this.editId, this.form.foto_pfad, 800) : null;
         },
 
         statusLabel(s) {
