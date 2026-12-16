@@ -66,6 +66,24 @@ Anmerkungen  =
 }}
 |}
 
+== Stolperschwellen ==
+Neben den Stolpersteinen erinnert im Stadtteil eine [[Stolperschwelle]] an eine Gruppe von Menschen.
+
+{{Stolpersteinliste Tabellenkopf}}
+{{Stolpersteinliste Tabellenzeile |
+Bild         =  |
+Inschrift    = AUS DIESEM ALTENHEIM<br />WURDEN 1942 30 MENSCHEN<br />DEPORTIERT UND ERMORDET |
+NS           = 52.135 |
+EW           = 11.64 |
+Region       = DE-ST |
+Name         = Israelitisches Altenheim |
+Beschriftung = Stolperschwelle Israelitisches Altenheim |
+Ort          = Krökentorstraße 3a |
+Verlegedatum =  |
+Anmerkungen  = Erinnert an 30 Menschen.<br />Das Altenheim der [[Synagogengemeinde zu Magdeburg|Synagogengemeinde]] bestand bis 1942.<br />Genannt: Rosa Cohn, Hans Schwelle.<br />Siehe auch: [[Israelitisches Altenheim (Magdeburg)|Israelitisches Altenheim]].
+}}
+|}
+
 == Weblinks ==
 {{Commonscat|Stolpersteine in Magdeburg-Altstadt}}
 
@@ -78,3 +96,4 @@ Anmerkungen  =
 
 [[Kategorie:Liste (Stolpersteine in Magdeburg)|Altstadt]]
 [[Kategorie:Wikipedia:Liste|Stolpersteine Magdeburg Altstadt]]
+[[Kategorie:Stolperschwellen in Deutschland|Magdeburg-Altstadt]]

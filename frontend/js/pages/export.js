@@ -80,6 +80,34 @@ document.addEventListener('alpine:init', () => {
                     { key: '[[WENN_MEHRERE]]…[[/WENN_MEHRERE]]', info: 'Text dazwischen erscheint nur bei mehr als einem Stolperstein' },
                     { key: '[[SEITE.COMMONS_KATEGORIE]]',   info: 'Commons-Kategorie „Stolpersteine in Stadt-Stadtteil“; leer, wenn sie auf Commons nicht existiert' },
                     { key: '[[SEITE.WEBLINKS]]',            info: 'Abschnitt „== Weblinks ==“ mit {{Commonscat|…}} samt Leerzeile; leer, wenn die Commons-Kategorie nicht existiert' },
+                    { key: '[[SEITE.SCHWELLEN]]',           info: 'Abschnitt „== Stolperschwellen ==“ (Template „Stolperschwellen: Abschnitt“) samt Leerzeile; leer, wenn der Stadtteil keine freigegebene Schwelle hat' },
+                    { key: '[[SEITE.SCHWELLEN_KATEGORIE]]', info: 'Zeilenumbruch + [[Kategorie:Stolperschwellen in Deutschland|Stadt-Stadtteil]]; leer ohne Schwelle. Gehört direkt hinter die letzte Kategorie' },
+                ]},
+            ],
+            schwellen_abschnitt: [
+                { gruppe: 'Stolperschwellen', items: [
+                    { key: '[[SCHWELLEN.EINLEITUNG]]', info: 'Einleitungssatz: „Neben den Stolpersteinen erinnert im Stadtteil eine [[Stolperschwelle]] …“ (Einzahl/Mehrzahl)' },
+                    { key: '[[SCHWELLEN.ZEILEN]]',     info: 'Alle Tabellenzeilen (Template „Stolperschwellen: Tabellenzeile“), nach Bezeichnung sortiert' },
+                    { key: '[[SCHWELLEN.ANZAHL]]',     info: 'Anzahl der Schwellen im Stadtteil' },
+                ]},
+            ],
+            zeile_schwelle: [
+                { gruppe: 'Stolperschwelle', items: [
+                    { key: '[[SCHWELLE.BEZEICHNUNG]]',      info: 'Bezeichnung, z. B. „Landgericht Magdeburg“ (für Name = … der Zeilenvorlage)' },
+                    { key: '[[SCHWELLE.BEZEICHNUNG_LINK]]', info: 'Bezeichnung als Wikipedia-Link [[Artikel|Bezeichnung]], ohne Artikel nur der Text' },
+                    { key: '[[SCHWELLE.WIKIPEDIA_NAME]]',   info: 'Wikipedia-Artikel zur Institution' },
+                    { key: '[[SCHWELLE.BESCHREIBUNG]]',     info: 'Beschreibung (Wikitext, Straßen mit Lemma verlinkt)' },
+                    { key: '[[SCHWELLE.ANZAHL]]',           info: 'Anzahl der Menschen, an die die Schwelle erinnert; leer, wenn unbekannt' },
+                    { key: '[[SCHWELLE.PERSONEN]]',         info: 'Genannte Personen „Vorname Nachname (Bemerkung)“, mit Personenartikel verlinkt, durch Komma getrennt' },
+                    { key: '[[SCHWELLE.ANMERKUNGEN]]',      info: 'Für die Spalte Anmerkungen, mit <br /> getrennt: „Erinnert an N Menschen.“, Beschreibung, „Genannt: …“, „Siehe auch: [[Artikel|Bezeichnung]].“ – jeweils nur, wenn vorhanden' },
+                ]},
+                { gruppe: 'Ort und Stein (wie im Zeilen-Template)', items: [
+                    { key: '[[ORT.ADRESSE_WIKIPEDIA]]', info: 'Straße als Wikipedia-Link + Hausnummer + Beschreibung; Hinweis zum Eintrag folgt nach <br /><br />' },
+                    { key: '[[STEIN.INSCHRIFT_BR]]',    info: 'Inschrift in Großbuchstaben, Zeilenumbrüche als <br />' },
+                    { key: '[[STEIN.VERLEGEDATUM]]',    info: 'Verlegedatum (DD.MM.YYYY)' },
+                    { key: '[[STEIN.LAT]]',             info: 'Breitengrad' },
+                    { key: '[[STEIN.LON]]',             info: 'Längengrad' },
+                    { key: '[[STEIN.WIKIMEDIA_COMMONS]]', info: 'Commons-Dateiname (leer → Bilderwunsch der Vorlage)' },
                 ]},
             ],
             uebersicht: [
@@ -92,6 +120,7 @@ document.addEventListener('alpine:init', () => {
                     { key: '[[UEBERSICHT.REGISTER]]',            info: 'Alle Register-Abschnitte (aus dem Template „Register: Abschnitt“)' },
                     { key: '[[UEBERSICHT.SEITE]]',               info: 'Titel der Übersichtsseite (Konfiguration „wikipedia_seite“)' },
                     { key: '[[UEBERSICHT.DATUM]]',               info: 'Heutiges Datum, z. B. 13. Dezember 2026' },
+                    { key: '[[UEBERSICHT.ANZAHL_SCHWELLEN]]',    info: 'Summe der freigegebenen Stolperschwellen; leer bei 0' },
                 ]},
             ],
             uebersicht_zeile: [
@@ -101,6 +130,7 @@ document.addEventListener('alpine:init', () => {
                     { key: '[[STADTTEIL.LISTE]]',             info: 'Titel der Stadtteilliste auf Wikipedia' },
                     { key: '[[STADTTEIL.ANZAHL_STEINE]]',     info: 'Freigegebene Steine (ohne Zustand „kein Stein“); leer bei 0' },
                     { key: '[[STADTTEIL.ANZAHL_OHNE_STEIN]]', info: 'Erinnerungen ohne Stein (Zustand „kein Stein“); leer bei 0' },
+                    { key: '[[STADTTEIL.ANZAHL_SCHWELLEN]]',  info: 'Freigegebene Stolperschwellen als Link auf den Abschnitt der Stadtteilliste: [[Liste…#Stolperschwellen|1]]; leer bei 0' },
                 ]},
             ],
             register_abschnitt: [
@@ -668,6 +698,8 @@ document.addEventListener('alpine:init', () => {
                 uebersicht_zeile:   'Übersicht: Tabellenzeile',
                 register_abschnitt: 'Register: Abschnitt',
                 register_eintrag:   'Register: Eintrag',
+                schwellen_abschnitt: 'Stolperschwellen: Abschnitt',
+                zeile_schwelle:     'Stolperschwellen: Tabellenzeile',
             }[name] || name;
         },
 

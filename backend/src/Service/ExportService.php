@@ -75,6 +75,10 @@ class ExportService
         }
         $zeilenWikitext = implode("\n", $zeilen);
 
+        // Stolperschwellen: eigener Abschnitt (leer ohne Schwelle → Export byte-gleich)
+        $schwellen        = $this->loadSchwellenForStadtteil($stadtteilId);
+        $schwellenWikitext = $this->renderSchwellenAbschnitt($schwellen);
+
         // Commons-Kategorie nur verwenden, wenn sie auf Commons existiert
         $commonsKategorie = $this->ermittleCommonsKategorie($stadtteil);
 
@@ -100,6 +104,10 @@ class ExportService
             '[[SEITE.WEBLINKS]]'                    => $commonsKategorie !== null
                 ? "== Weblinks ==\n{{Commonscat|" . $commonsKategorie . "}}\n\n"
                 : '',
+            '[[SEITE.SCHWELLEN]]'                   => $schwellenWikitext,
+            '[[SEITE.SCHWELLEN_KATEGORIE]]'         => $schwellen !== []
+                ? "\n[[Kategorie:Stolperschwellen in Deutschland|" . ($stadtteil['stadt'] ?? 'Magdeburg') . '-' . $stadtteil['name'] . ']]'
+                : '',
         ];
         $inhalt   = $this->wendeBedingungAn($seitenTemplate['inhalt'], 'WENN_MEHRERE', count($steine) > 1);
         $wikitext = strtr($inhalt, $seitenVars);
@@ -108,6 +116,7 @@ class ExportService
             'stadtteil_id' => $stadtteilId,
             'stadtteil'    => $stadtteil['name'],
             'anzahl'       => count($steine),
+            'schwellen'    => count($schwellen),
             'verzeichnis'  => $inhaltsverzeichnis !== '',
         ]);
 
@@ -207,6 +216,73 @@ class ExportService
         return preg_replace($muster, $bedingung ? '$1' : '', $text) ?? $text;
     }
 
+    /**
+     * Abschnitt „Stolperschwellen“ der Stadtteilliste (Templates „schwellen_abschnitt“, „zeile_schwelle“).
+     * Leer, wenn der Stadtteil keine freigegebene Schwelle hat.
+     */
+    private function renderSchwellenAbschnitt(array $schwellen): string
+    {
+        if ($schwellen === []) {
+            return '';
+        }
+        $abschnitt = $this->templateRepo->findAktiv('wikipedia', 'schwellen_abschnitt');
+        $zeile     = $this->templateRepo->findAktiv('wikipedia', 'zeile_schwelle');
+        if ($abschnitt === null || $zeile === null) {
+            Logger::get()->error('Wikipedia-Export: Schwellen-Templates fehlen', ['anzahl' => count($schwellen)]);
+            throw new \RuntimeException('Kein aktives Wikipedia-Template „schwellen_abschnitt“ bzw. „zeile_schwelle“ gefunden.');
+        }
+        $zeilen = array_map(fn($s) => $this->renderZeile($zeile['inhalt'], $s), $schwellen);
+        return strtr($abschnitt['inhalt'], [
+            '[[SCHWELLEN.EINLEITUNG]]' => count($schwellen) === 1
+                ? 'Neben den Stolpersteinen erinnert im Stadtteil eine [[Stolperschwelle]] an eine Gruppe von Menschen.'
+                : 'Neben den Stolpersteinen erinnern im Stadtteil ' . count($schwellen) . ' [[Stolperschwelle|Stolperschwellen]] an Gruppen von Menschen.',
+            '[[SCHWELLEN.ZEILEN]]'     => implode("\n", $zeilen),
+            '[[SCHWELLEN.ANZAHL]]'     => (string) count($schwellen),
+        ]);
+    }
+
+    /** Wikilink auf einen Artikel: [[Lemma]] bzw. [[Lemma|Text]]; ohne Lemma der Text */
+    private static function wikilink(?string $lemma, string $text): string
+    {
+        $lemma = trim((string) $lemma);
+        if ($lemma === '') {
+            return $text;
+        }
+        return $lemma === $text ? '[[' . $text . ']]' : '[[' . $lemma . '|' . $text . ']]';
+    }
+
+    /** Platzhalter SCHWELLE.* einer Stolperschwelle (Wikipedia) */
+    private function schwellenVars(array $s): array
+    {
+        $bezeichnung = trim((string) ($s['bezeichnung'] ?? ''));
+        $personen    = array_map(function (array $p): string {
+            $name = trim(($p['titel'] ? $p['titel'] . ' ' : '') . ($p['vorname'] ?? '') . ' ' . ($p['nachname'] ?? ''));
+            return self::wikilink($p['wikipedia_name'] ?? null, $name) . (trim((string) $p['bemerkung']) !== '' ? ' (' . trim($p['bemerkung']) . ')' : '');
+        }, $this->loadSchwellenPersonen((int) $s['id']));
+        $beschreibung = trim((string) ($s['schwelle_beschreibung'] ?? ''));
+        $beschreibung = $beschreibung !== '' ? $this->strassenVerlinken(Wikitext::wikipedia($beschreibung)) : '';
+        $anzahl = (int) ($s['anzahl_personen'] ?? 0);
+        $artikel = trim((string) ($s['schwelle_wikipedia_name'] ?? ''));
+
+        // Anmerkungen-Spalte: Anzahl, Beschreibung, genannte Personen, Artikel zur Institution
+        $anmerkungen = array_filter([
+            $anzahl > 0 ? 'Erinnert an ' . $anzahl . ' Menschen.' : '',
+            $beschreibung,
+            $personen !== [] ? 'Genannt: ' . implode(', ', $personen) . '.' : '',
+            $artikel !== '' ? 'Siehe auch: ' . self::wikilink($artikel, $bezeichnung) . '.' : '',
+        ], fn($t) => $t !== '');
+
+        return [
+            '[[SCHWELLE.BEZEICHNUNG]]'      => $bezeichnung,
+            '[[SCHWELLE.BEZEICHNUNG_LINK]]' => self::wikilink($artikel, $bezeichnung),
+            '[[SCHWELLE.WIKIPEDIA_NAME]]'   => $artikel,
+            '[[SCHWELLE.BESCHREIBUNG]]'     => $beschreibung,
+            '[[SCHWELLE.ANZAHL]]'           => $anzahl > 0 ? (string) $anzahl : '',
+            '[[SCHWELLE.PERSONEN]]'         => implode(', ', $personen),
+            '[[SCHWELLE.ANMERKUNGEN]]'      => implode('<br />', $anmerkungen),
+        ];
+    }
+
     // =========================================================================
     // Wikipedia-Übersichtsseite (ganze Stadt) mit Stadtteiltabelle und Register
     // =========================================================================
@@ -238,7 +314,12 @@ class ExportService
         // Steine nach Stadtteil zählen; Steine ohne Stadtteil-Liste fallen heraus
         $zaehler = [];
         foreach ($stadtteile as $st) {
-            $zaehler[(int) $st['id']] = ['steine' => 0, 'ohne_stein' => 0];
+            $zaehler[(int) $st['id']] = ['steine' => 0, 'ohne_stein' => 0, 'schwellen' => 0];
+        }
+        foreach ($this->loadAlleSchwellenFreigegeben() as $schwelle) {
+            if (isset($zaehler[(int) $schwelle['stadtteil_id']])) {
+                $zaehler[(int) $schwelle['stadtteil_id']]['schwellen']++;
+            }
         }
         $registerSteine = [];
         $ohneListe      = 0;
@@ -265,11 +346,13 @@ class ExportService
         $zeilen     = [];
         $summeSteine = 0;
         $summeOhne   = 0;
+        $summeSchwellen = 0;
         $listeVon    = [];
         foreach ($stadtteile as $st) {
             $z = $zaehler[(int) $st['id']];
             $summeSteine += $z['steine'];
             $summeOhne   += $z['ohne_stein'];
+            $summeSchwellen += $z['schwellen'];
             $listeVon[(int) $st['id']] = $st['wikipedia_stolpersteine'];
             $zeilen[] = strtr($tpl['uebersicht_zeile'], [
                 '[[STADTTEIL.NAME]]'              => $st['name'],
@@ -277,6 +360,10 @@ class ExportService
                 '[[STADTTEIL.LINK]]'              => '[[' . $st['wikipedia_stolpersteine'] . '|' . $st['name'] . ']]',
                 '[[STADTTEIL.ANZAHL_STEINE]]'     => $this->zahlOderLeer($z['steine']),
                 '[[STADTTEIL.ANZAHL_OHNE_STEIN]]' => $this->zahlOderLeer($z['ohne_stein']),
+                // Link auf den Abschnitt „Stolperschwellen“ der Stadtteilliste
+                '[[STADTTEIL.ANZAHL_SCHWELLEN]]'  => $z['schwellen'] > 0
+                    ? '[[' . $st['wikipedia_stolpersteine'] . '#Stolperschwellen|' . $z['schwellen'] . ']]'
+                    : '',
             ]);
         }
 
@@ -289,6 +376,7 @@ class ExportService
             '[[UEBERSICHT.STADTTEIL_ZEILEN]]'     => implode("\n", $zeilen),
             '[[UEBERSICHT.ANZAHL_STEINE]]'        => (string) $summeSteine,
             '[[UEBERSICHT.ANZAHL_OHNE_STEIN]]'    => $this->zahlOderLeer($summeOhne),
+            '[[UEBERSICHT.ANZAHL_SCHWELLEN]]'     => $this->zahlOderLeer($summeSchwellen),
             '[[UEBERSICHT.ANZAHL_PERSONEN]]'      => (string) count($registerSteine),
             '[[UEBERSICHT.REGISTER_NAVIGATION]]'  => $navigation,
             '[[UEBERSICHT.REGISTER]]'             => $register,
@@ -300,6 +388,7 @@ class ExportService
             'stadtteile' => count($stadtteile),
             'steine'     => $summeSteine,
             'ohne_stein' => $summeOhne,
+            'schwellen'  => $summeSchwellen,
             'register'   => count($registerSteine),
         ]);
 
@@ -1640,6 +1729,28 @@ class ExportService
         return $this->loadSteineQuery('WHERE s.status = ?', ['freigegeben']);
     }
 
+    private function loadSchwellenForStadtteil(int $stadtteilId): array
+    {
+        return $this->loadSteineQuery('WHERE st.id = ? AND s.status = ?', [$stadtteilId, 'freigegeben'], typ: 'schwelle');
+    }
+
+    private function loadAlleSchwellenFreigegeben(): array
+    {
+        return $this->loadSteineQuery('WHERE s.status = ?', ['freigegeben'], typ: 'schwelle');
+    }
+
+    /** Personen, an die eine Schwelle erinnert (Reihenfolge wie in der Verwaltung) */
+    private function loadSchwellenPersonen(int $schwelleId): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT p.titel, p.vorname, p.nachname, p.wikipedia_name, sp.bemerkung
+             FROM stolperstein_personen sp JOIN personen p ON p.id = sp.person_id
+             WHERE sp.stolperstein_id = ? ORDER BY sp.reihenfolge, p.nachname, p.vorname'
+        );
+        $stmt->execute([$schwelleId]);
+        return $stmt->fetchAll();
+    }
+
     /**
      * Alle Steine (alle Status) für ein bestimmtes Stadtteil – für OSM-ID-Matching.
      */
@@ -1656,11 +1767,22 @@ class ExportService
         return $this->loadSteineQuery('', [], allStatus: true);
     }
 
-    private function loadSteineQuery(string $where, array $params, bool $allStatus = false): array
+    /**
+     * Steine (typ = stein, Standard) bzw. Stolperschwellen (typ = schwelle) mit allen Exportfeldern.
+     * Schwellen haben keine Person: die Personenfelder sind dann leer, sortiert wird nach der Bezeichnung.
+     */
+    private function loadSteineQuery(string $where, array $params, bool $allStatus = false, string $typ = 'stein'): array
     {
+        $where   = ($where === '' ? 'WHERE ' : $where . ' AND ') . 's.typ = ?';
+        $params[] = $typ;
         $stmt = $this->pdo->prepare(
             'SELECT
                 s.id,
+                s.typ,
+                s.bezeichnung,
+                s.beschreibung                  AS schwelle_beschreibung,
+                s.wikipedia_name                AS schwelle_wikipedia_name,
+                s.anzahl_personen,
                 p.titel,
                 p.vorname,                      p.nachname,             p.geburtsname,
                 p.geburtsdatum,                 p.geburtsdatum_genauigkeit,
@@ -1701,7 +1823,7 @@ class ExportService
                 dok.typ                 AS dok_typ,
                 dok.groesse_bytes       AS dok_groesse_bytes
              FROM stolpersteine s
-             JOIN personen     p   ON p.id  = s.person_id
+             LEFT JOIN personen p  ON p.id  = s.person_id
              JOIN verlegeorte  v   ON v.id  = s.verlegeort_id
              LEFT JOIN adress_lokationen al  ON al.id  = v.adress_lokation_id
              LEFT JOIN strassen          str ON str.id = al.strasse_id
@@ -1716,7 +1838,7 @@ class ExportService
                  ORDER BY f2.hauptbild DESC, f2.reihenfolge, f2.id
                  LIMIT 1)
              ' . $where . '
-             ORDER BY p.nachname, p.vorname'
+             ORDER BY p.nachname, p.vorname, s.bezeichnung'
         );
         $stmt->execute($params);
         return $stmt->fetchAll();
@@ -1734,6 +1856,9 @@ class ExportService
     {
         $vars = $this->buildRenderVars($stein, wikitext: true);
         $vars['[[STEIN.ANKER]]'] = $anker;
+        if (($stein['typ'] ?? 'stein') === 'schwelle') {
+            $vars += $this->schwellenVars($stein);
+        }
 
         // Wikipedia-Typografie: Nummernbereiche im Ort mit Halbgeviertstrich („3–7“).
         // Nur hier, nicht in buildRenderVars(): OSM erwartet addr:housenumber=3-7.

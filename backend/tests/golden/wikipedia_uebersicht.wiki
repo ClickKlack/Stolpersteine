@@ -15,17 +15,21 @@ Für die Gestaltung der Steine zeichnet der Magdeburger Diplom-Designer Ernst Al
 ! Stadtteil
 ! verlegte Steine
 ! Erinnerungen ohne Stein
+! Stolperschwellen
 |-
 | [[Liste der Stolpersteine in Magdeburg-Altstadt|Altstadt]]
 | 3
 | 1
+| [[Liste der Stolpersteine in Magdeburg-Altstadt#Stolperschwellen|1]]
 |-
 | [[Liste der Stolpersteine in Magdeburg-Buckau|Buckau]]
 | 1
 | 
+| 
 |-
 ! Summe
 ! 4
+! 1
 ! 1
 |}
 
