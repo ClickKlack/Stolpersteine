@@ -172,6 +172,34 @@ document.addEventListener('alpine:init', () => {
                 + '&wpUploadDescription=' + encodeURIComponent(this.browserUploadText);
         },
 
+        /**
+         * Lokales Original unter dem Commons-Dateinamen speichern. Per fetch + Blob, weil die
+         * Bild-API einen eigenen Dateinamen (Content-Disposition) schickt und das download-Attribut
+         * bei anderem Origin (lokal API auf eigenem Port) ignoriert wird.
+         */
+        async fotoHerunterladen() {
+            const u = this.upload;
+            if (!u || u.laedt || !this.lokalUrl) return;
+            u.laedt = true;
+            u.fehler = null;
+            try {
+                const res = await fetch(this.lokalUrl, { credentials: 'include' });
+                if (!res.ok) throw new Error('Foto konnte nicht geladen werden (HTTP ' + res.status + ').');
+                const url = URL.createObjectURL(await res.blob());
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = this.uploadName || 'foto';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 5000);
+            } catch (e) {
+                if (this.upload) this.upload.fehler = e.message;
+            } finally {
+                if (this.upload) this.upload.laedt = false;
+            }
+        },
+
         /** Nach dem Browser-Upload: Datei per Prüfsumme finden, verknüpfen, Verweise anbieten */
         async manuellVerknuepfen() {
             const u = this.upload;

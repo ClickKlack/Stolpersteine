@@ -6689,6 +6689,8 @@
                                                 <ol>
                                                     <li>
                                                         <a :href="$store.commonsAbgleich.lokalUrl" :download="$store.commonsAbgleich.uploadName"
+                                                           @click.prevent="$store.commonsAbgleich.fotoHerunterladen()"
+                                                           :aria-busy="!!$store.commonsAbgleich.upload.laedt"
                                                            role="button" class="outline">Foto herunterladen</a>
                                                     </li>
                                                     <li>
