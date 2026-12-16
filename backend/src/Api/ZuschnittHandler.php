@@ -52,7 +52,7 @@ class ZuschnittHandler extends BaseHandler
         $ort  = $this->ortRepo->findById((int) $foto['verlegeort_id']);
 
         $daten = [
-            'foto'       => $foto,
+            'foto'       => $foto + ['datei_vorhanden' => $this->dateiVorhanden($foto)],
             'verlegeort' => $ort,
             'zuschnitte' => $this->repo->findByFoto((int) $foto['id']),
             'bestand'    => $this->repo->bestandFuerVerlegeort((int) $foto['verlegeort_id']),
@@ -82,6 +82,7 @@ class ZuschnittHandler extends BaseHandler
                 'hauptbild'         => (bool) $f['hauptbild'],
                 'reihenfolge'       => (int) $f['reihenfolge'],
                 'foto_pfad'         => $f['foto_pfad'],
+                'datei_vorhanden'   => $this->dateiVorhanden($f),
                 'wikimedia_commons' => $f['wikimedia_commons'],
                 'zuschnitte'        => $anzahl[(int) $f['id']]['gesamt'] ?? 0,
                 'zugeordnet'        => $anzahl[(int) $f['id']]['zugeordnet'] ?? 0,
@@ -111,23 +112,33 @@ class ZuschnittHandler extends BaseHandler
     }
 
     // POST /verlegeort-fotos/{id}/arbeitskopie
-    // Lädt ein nur auf Commons liegendes Foto als lokale Datei herunter (für die Extraktion)
+    // Lädt ein nur auf Commons liegendes Foto in voller Auflösung als lokale Datei herunter (für den Steineditor;
+    // der Editor ruft das beim Öffnen eines solchen Fotos selbst auf)
     public function arbeitskopie(array $params): void
     {
         $user = Auth::required();
         $id   = $this->intParam($params, 'id');
         $alt  = $this->fotoOder404($id);
 
-        if (!empty($alt['foto_pfad'])) {
-            Response::success($alt);
+        if ($this->dateiVorhanden($alt)) {
+            Response::success($alt + ['datei_vorhanden' => true]);
         }
         if (empty($alt['wikimedia_commons'])) {
             Response::error('Kein Commons-Link vorhanden.', 422);
         }
+        if (!empty($alt['foto_pfad'])) {
+            // Datensatz verweist auf eine Datei, die es nicht (mehr) gibt: Original neu holen
+            Logger::get()->warning('Arbeitskopie: lokale Datei fehlt, wird von Commons neu geladen', ['foto_id' => $id, 'pfad' => $alt['foto_pfad']]);
+        }
+        // Große Originale brauchen länger als das PHP-Standardlimit (sonst bricht der Prozess ab);
+        // Sitzung freigeben, damit die übrige Verwaltung währenddessen weiter antwortet
+        set_time_limit(FotoService::DOWNLOAD_TIMEOUT + 30);
+        session_write_close();
 
         try {
             $import = $this->fotoService->commonsImport($alt['wikimedia_commons']);
         } catch (FotoException $e) {
+            Logger::get()->warning('Arbeitskopie von Commons fehlgeschlagen', ['foto_id' => $id, 'datei' => $alt['wikimedia_commons'], 'fehler' => $e->getMessage()]);
             Response::error($e->getMessage(), $e->getCode() ?: 500);
         }
 
@@ -150,7 +161,13 @@ class ZuschnittHandler extends BaseHandler
         AuditRepository::log($user['benutzername'], 'UPDATE', 'verlegeort_fotos', $id, $alt, $neu);
         Logger::get()->info('Arbeitskopie von Commons geladen', ['foto_id' => $id, 'datei' => $alt['wikimedia_commons'], 'von' => $user['benutzername']]);
 
-        Response::success($neu);
+        Response::success($neu + ['datei_vorhanden' => true]);
+    }
+
+    /** Liegt die lokale Datei des Fotos wirklich vor? (foto_pfad kann auf eine fehlende Datei zeigen) */
+    private function dateiVorhanden(array $foto): bool
+    {
+        return !empty($foto['foto_pfad']) && is_file($this->dateiService->fullPath($foto['foto_pfad']));
     }
 
     // POST /verlegeort-fotos/{id}/zuschnitte  (multipart)

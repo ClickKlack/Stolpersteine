@@ -150,3 +150,29 @@ describe('Stolperschwellen in der Zuordnung', () => {
         expect(seite.bestandName(seite.bestand[1])).toBe('Stolperschwelle: Landgericht');
     });
 });
+
+describe('Foto nur auf Commons (3c)', () => {
+    it('beim Öffnen wird das Vollbild automatisch als Arbeitskopie geholt', async () => {
+        const l = laden(['frontend/js/pages/erfassung.js']);
+        Alpine.store('router', { pfad: ['ort', '232', '155'] });
+        const aufrufe = [];
+        globalThis.CONFIG = { apiBase: '' };
+        globalThis.fetch = async () => ({ ok: false, status: 404 });   // Bild selbst wird hier nicht gebraucht
+        globalThis.api = {
+            get: async (u) => {
+                aufrufe.push('GET ' + u);
+                if (u === '/verlegeorte/232/erfassung') return { verlegeort: {}, fotos: [{ id: 153, foto_pfad: 'a.jpg' }, { id: 155, foto_pfad: null, wikimedia_commons: 'K.jpg' }] };
+                if (u === '/verlegeort-fotos/155/erfassung') return { foto: { id: 155, foto_pfad: null, wikimedia_commons: 'K.jpg' }, verlegeort: {}, zuschnitte: [], bestand: [] };
+                return { zuschnitte: [], bestand: [], vorschlaege: {} };
+            },
+            post: async (u) => { aufrufe.push('POST ' + u); return { id: 155, foto_pfad: 'neu.jpg', wikimedia_commons: 'K.jpg' }; },
+        };
+        const s = l.komponente('erfassungPage');
+        s.$nextTick = async () => {};
+        s.$refs = {};
+        await s.init();
+        s.destroy();
+        expect(aufrufe.filter(a => a.startsWith('POST'))).toEqual(['POST /verlegeort-fotos/155/arbeitskopie']);
+        expect(s.foto.foto_pfad).toBe('neu.jpg');
+    });
+});

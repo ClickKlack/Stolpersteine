@@ -2975,7 +2975,7 @@
 
                 <!-- Suche (Platzhalter) -->
                 <template x-if="router.is('erfassung')">
-                    <div x-data="erfassungPage" x-init="init()">
+                    <div x-data="erfassungPage"><!-- init() ruft Alpine selbst auf -->
 
                         <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
                             <div>
@@ -2994,13 +2994,13 @@
                                             :class="{ 'erf-fotokachel-aktiv': f.id === fotoId, 'erf-fotokachel-laedt': fotoWechselLaeuft && f.id === fotoId }"
                                             :disabled="fotoWechselLaeuft || speichern_laeuft"
                                             @click="fotoWaehlen(f.id)"
-                                            :title="(f.beschreibung || fotoTypText(f.typ)) + (f.foto_pfad ? '' : ' – nur auf Commons')">
+                                            :title="(f.beschreibung || fotoTypText(f.typ)) + (hatDatei(f) ? '' : ' – nur auf Commons')">
                                         <template x-if="fotoVorschau(f)">
                                             <img :src="fotoVorschau(f)" alt="" loading="lazy">
                                         </template>
                                         <span class="erf-fotokachel-text">
                                             <strong x-text="'Foto ' + (fi + 1)"></strong>
-                                            <span x-text="fotoTypText(f.typ) + (f.foto_pfad ? '' : ' · Commons')"></span>
+                                            <span x-text="fotoTypText(f.typ) + (hatDatei(f) ? '' : ' · Commons')"></span>
                                             <span x-text="fotoBereich(f)"></span>
                                             <span x-show="f.id === fotoId && ungespeichert" style="color:#c0392b;">nicht gespeichert</span>
                                         </span>
@@ -3015,14 +3015,19 @@
                         </template>
 
                         <!-- Nur Commons: erst Arbeitskopie holen -->
-                        <template x-if="!laden && foto && !foto.foto_pfad">
+                        <template x-if="!laden && foto && !hatDatei(foto)">
                             <article>
-                                <p style="margin-top:0;">Dieses Foto liegt nur auf Wikimedia Commons. Für die Extraktion wird eine lokale Arbeitskopie benötigt.</p>
-                                <button type="button" @click="arbeitskopieLaden()" :aria-busy="bildLaden" :disabled="bildLaden">Arbeitskopie von Commons laden</button>
+                                <p x-show="bildLaden" aria-busy="true" style="margin:0;">Das Foto liegt nur auf Wikimedia Commons – das Original wird in voller Auflösung geladen …</p>
+                                <template x-if="!bildLaden">
+                                    <div>
+                                        <p style="margin-top:0;">Dieses Foto liegt nur auf Wikimedia Commons. Für die Extraktion wird eine lokale Arbeitskopie benötigt.</p>
+                                        <button type="button" @click="arbeitskopieLaden()">Erneut versuchen: Arbeitskopie von Commons laden</button>
+                                    </div>
+                                </template>
                             </article>
                         </template>
 
-                        <template x-if="!laden && foto && foto.foto_pfad">
+                        <template x-if="!laden && foto && hatDatei(foto)">
                             <div class="erf-layout">
                                 <!-- Editor -->
                                 <div class="erf-editor">

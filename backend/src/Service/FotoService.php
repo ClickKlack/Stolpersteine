@@ -15,6 +15,9 @@ use Stolpersteine\Config\Logger;
  */
 class FotoService
 {
+    /** Zeitlimit (Sekunden) für den Download eines Bildes von Commons */
+    public const DOWNLOAD_TIMEOUT = 90;
+
     private const COMMONS_API = 'https://commons.wikimedia.org/w/api.php';
 
     private const BILD_TYPEN = [
@@ -164,7 +167,8 @@ class FotoService
      */
     public function downloadBild(string $sourceUrl, string $dateiname): array
     {
-        $bildDaten = HttpClient::get($sourceUrl, 30);
+        // Originale auf Commons sind oft 5–20 MB groß
+        $bildDaten = HttpClient::get($sourceUrl, self::DOWNLOAD_TIMEOUT);
         if ($bildDaten === false) {
             Logger::get()->error('Bild-Download von Commons fehlgeschlagen', ['url' => $sourceUrl]);
             throw new FotoException('Bild konnte nicht von Commons heruntergeladen werden.', 502);

@@ -96,7 +96,7 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
             if (!this.fotos.some(f => f.id === this.fotoId)) {
-                const start = this.fotos.find(f => f.foto_pfad && f.typ === 'steine') || this.fotos.find(f => f.foto_pfad) || this.fotos[0];
+                const start = this.fotos.find(f => this.hatDatei(f) && f.typ === 'steine') || this.fotos.find(f => this.hatDatei(f)) || this.fotos[0];
                 this.fotoId = start ? start.id : null;
             }
             if (!this.fotoId) {
@@ -146,9 +146,14 @@ document.addEventListener('alpine:init', () => {
             }
         },
 
+        // Lokale Datei vorhanden? (foto_pfad allein reicht nicht: die Datei kann fehlen, dann gilt das Foto als „nur Commons“)
+        hatDatei(f) {
+            return !!f?.foto_pfad && f.datei_vorhanden !== false;
+        },
+
         // Fotoleiste: Vorschaubild (lokal oder Commons)
         fotoVorschau(f) {
-            if (f.foto_pfad) return this.dateiUrl(f.foto_pfad);
+            if (this.hatDatei(f)) return this.dateiUrl(f.foto_pfad);
             if (f.wikimedia_commons) return 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(this.commonsName(f.wikimedia_commons)) + '?width=200';
             return null;
         },
@@ -222,8 +227,10 @@ document.addEventListener('alpine:init', () => {
                 this.laden = false;
             }
             if (!this.fehler) await this.ladeZuordnung();
-            // Erst nach "laden = false" existiert die Leinwand im DOM
-            if (erstesMal && this.foto?.foto_pfad) await this.ladeBild();
+            // Erst nach "laden = false" existiert die Leinwand im DOM.
+            // Foto nur auf Commons: Vollbild automatisch als Arbeitskopie holen (gleiche Pixel wie das Original)
+            if (erstesMal && this.hatDatei(this.foto)) await this.ladeBild();
+            else if (erstesMal && this.foto?.wikimedia_commons && !this.fehler) await this.arbeitskopieLaden();
         },
 
         async ladeBild() {
@@ -245,6 +252,7 @@ document.addEventListener('alpine:init', () => {
 
         async arbeitskopieLaden() {
             this.bildLaden = true;
+            this.fehler = null;
             try {
                 this.foto = await api.post('/verlegeort-fotos/' + this.fotoId + '/arbeitskopie', {});
                 await this.ladeOrt().catch(() => {});

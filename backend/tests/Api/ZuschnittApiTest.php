@@ -185,6 +185,36 @@ final class ZuschnittApiTest extends ApiTestCase
         $this->assertSame(404, $c->get('/verlegeorte/999999/erfassung')['status']);
     }
 
+    public function testArbeitskopieFuerFotoNurAufCommons(): void
+    {
+        $c = $this->editor();
+        $commons = Fabrik::ortFoto(['verlegeort_id' => $this->ort, 'wikimedia_commons' => 'Stolperstein Test.jpg', 'reihenfolge' => 5]);
+        $ohne    = Fabrik::ortFoto(['verlegeort_id' => $this->ort, 'reihenfolge' => 6]);
+
+        // Editor kennt das Commons-Foto (ohne Datei), das Foto ganz ohne Bild nicht
+        $fotos = $this->daten($c->get("/verlegeorte/{$this->ort}/erfassung"))['fotos'];
+        $this->assertContains($commons, array_column($fotos, 'id'));
+        $this->assertNotContains($ohne, array_column($fotos, 'id'));
+
+        // Lokale Datei vorhanden: nichts zu tun
+        $this->assertSame('test/ort_' . $this->ort . '.jpg', $this->daten($c->post("/verlegeort-fotos/{$this->foto}/arbeitskopie", []))['foto_pfad']);
+        $this->assertSame(422, $c->post("/verlegeort-fotos/{$ohne}/arbeitskopie", [])['status'], 'ohne Commons-Link');
+
+        // Datei im Datensatz, aber nicht auf der Platte: gilt als „nur Commons“, Arbeitskopie lädt neu
+        $weg = Fabrik::ortFoto(['verlegeort_id' => $this->ort, 'foto_pfad' => 'test/fehlt.jpg', 'wikimedia_commons' => 'Fehlt.jpg', 'reihenfolge' => 7]);
+        $fotos = array_column($this->daten($c->get("/verlegeorte/{$this->ort}/erfassung"))['fotos'], 'datei_vorhanden', 'id');
+        $this->assertTrue($fotos[$this->foto]);
+        $this->assertFalse($fotos[$weg]);
+        $this->assertFalse($this->daten($c->get("/verlegeort-fotos/{$weg}/erfassung"))['foto']['datei_vorhanden']);
+        $this->assertGreaterThanOrEqual(500, $c->post("/verlegeort-fotos/{$weg}/arbeitskopie", [])['status'], 'versucht den Download statt „schon lokal“');
+
+        // Commons nicht erreichbar (Netz im Test gesperrt): Fehler, Datensatz unverändert, Server läuft weiter
+        $r = $c->post("/verlegeort-fotos/{$commons}/arbeitskopie", []);
+        $this->assertGreaterThanOrEqual(500, $r['status']);
+        $this->assertNull($this->wert('SELECT foto_pfad FROM verlegeort_fotos WHERE id = ?', [$commons]));
+        $this->assertSame(200, $c->get("/verlegeorte/{$this->ort}/erfassung")['status']);
+    }
+
     public function testDateiErsetzenPasstRahmenAn(): void
     {
         $c = $this->editor();
