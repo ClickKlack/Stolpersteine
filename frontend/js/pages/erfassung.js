@@ -14,6 +14,10 @@
  *
  * Koordinaten beziehen sich auf das Bild in angezeigter Ausrichtung (EXIF angewendet).
  * Gespeichert werden die 4 Ecken des Rechtecks (oben links, oben rechts, unten rechts, unten links).
+ *
+ * Rahmentyp Stein oder Stolperschwelle. Ein Rahmen kann um ±15° gedreht sein (Schwellen liegen selten
+ * exakt waagerecht): r ist dann das Rechteck im mitgedrehten Koordinatensystem um seine Mitte, die
+ * gespeicherten Ecken sind entsprechend gedreht. Schwellen werden größer ausgeschnitten.
  */
 
 // Große Bilddaten außerhalb von Alpine halten (nicht reaktiv)
@@ -23,6 +27,8 @@ let _erfDrag      = null;   // { art: 'griff'|'rahmen'|'neu', key, kanten, start
 let _opencvLaden  = null;   // Promise, damit opencv.js nur einmal geladen wird
 
 const ERF_MAX_SEITE = 1600;  // Längste Seite der gespeicherten Einzelbilder (kleiner bleibt Original)
+const ERF_MAX_SEITE_SCHWELLE = 3200;  // Schwellen: langer Text, deshalb breiter
+const ERF_MAX_WINKEL = 15;   // Drehung eines Rahmens höchstens ± so viel Grad
 const ERF_VORSCHAU  = 160;   // Längste Seite der Vorschaubilder
 const ERF_GRIFF     = 9;     // Trefferradius der Griffe (CSS-Pixel)
 const ERF_RAND      = 0.04;  // Rand um automatisch erkannte Steine (Anteil der Steingröße je Seite)
@@ -200,11 +206,15 @@ document.addEventListener('alpine:init', () => {
                 this.foto       = d.foto;
                 this.verlegeort = d.verlegeort;
                 this.bestand    = d.bestand || [];
-                this.rahmen     = (d.zuschnitte || []).map(z => ({
-                    key: this.naechsterKey++, id: z.id, r: this._ausEcken(z.ecken), geaendert: false,
-                    vorschau: this.dateiUrl(z.dateipfad),
-                    stein: z.nachname ? [z.vorname, z.nachname].filter(Boolean).join(' ') : null,
-                }));
+                this.rahmen     = (d.zuschnitte || []).map(z => {
+                    const g = this._eckenGeometrie(z.ecken);
+                    return {
+                        key: this.naechsterKey++, id: z.id, r: g.r, winkel: g.winkel, typ: z.typ || 'stein', geaendert: false,
+                        vorschau: this.dateiUrl(z.dateipfad),
+                        stein: z.stein_typ === 'schwelle' ? 'Schwelle ' + (z.bezeichnung || '')
+                             : z.nachname ? [z.vorname, z.nachname].filter(Boolean).join(' ') : null,
+                    };
+                });
                 this.ungespeichert = false;
             } catch (e) {
                 this.fehler = e.message || 'Foto konnte nicht geladen werden.';
@@ -288,23 +298,30 @@ document.addEventListener('alpine:init', () => {
             const versatz  = this.versatz;
             for (const rah of this.rahmen) {
                 const gewaehlt = rah.key === this.auswahl;
+                const schwelle = rah.typ === 'schwelle';
                 const { x0, y0, x1, y1 } = rah.r;
-                const [a, b, c, d] = [x0 * s, y0 * s, (x1 - x0) * s, (y1 - y0) * s];
-                ctx.fillStyle = gewaehlt ? 'rgba(0, 120, 255, 0.15)' : 'rgba(255, 200, 0, 0.08)';
-                ctx.fillRect(a, b, c, d);
+                const [mx, my] = this._mitte(rah.r);
+                const w = (x1 - x0) * s, h = (y1 - y0) * s;
+                // Rechteck um seine Mitte gedreht zeichnen
+                ctx.save();
+                ctx.translate(mx * s, my * s);
+                ctx.rotate((rah.winkel || 0) * Math.PI / 180);
+                ctx.fillStyle = gewaehlt ? 'rgba(0, 120, 255, 0.15)' : schwelle ? 'rgba(142, 68, 173, 0.12)' : 'rgba(255, 200, 0, 0.08)';
+                ctx.fillRect(-w / 2, -h / 2, w, h);
                 ctx.lineWidth   = (gewaehlt ? 3 : 2) * dpr;
-                ctx.strokeStyle = gewaehlt ? '#0a74ff' : '#ffcc00';
-                ctx.strokeRect(a, b, c, d);
-                // Nummer
-                const nr = String(versatz + sortiert.findIndex(x => x.key === rah.key) + 1);
+                ctx.strokeStyle = gewaehlt ? '#0a74ff' : schwelle ? '#b06ad8' : '#ffcc00';
+                ctx.strokeRect(-w / 2, -h / 2, w, h);
+                ctx.restore();
+                // Nummer (bei Schwellen mit „S“)
+                const nr = String(versatz + sortiert.findIndex(x => x.key === rah.key) + 1) + (schwelle ? ' S' : '');
                 ctx.font = `bold ${14 * dpr}px sans-serif`;
                 ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                ctx.fillStyle = 'rgba(0,0,0,0.6)';
-                ctx.beginPath(); ctx.arc(a + c / 2, b + d / 2, 12 * dpr, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = schwelle ? 'rgba(90,30,120,0.75)' : 'rgba(0,0,0,0.6)';
+                ctx.beginPath(); ctx.arc(mx * s, my * s, (schwelle ? 16 : 12) * dpr, 0, Math.PI * 2); ctx.fill();
                 ctx.fillStyle = '#fff';
-                ctx.fillText(nr, a + c / 2, b + d / 2);
+                ctx.fillText(nr, mx * s, my * s);
                 // Griffe: Ecken und Kantenmitten
-                for (const [gx, gy] of this._griffe(rah.r)) {
+                for (const [gx, gy] of this._griffe(rah)) {
                     ctx.beginPath();
                     ctx.arc(gx * s, gy * s, (gewaehlt ? 6 : 4) * dpr, 0, Math.PI * 2);
                     ctx.fillStyle = '#fff'; ctx.fill();
@@ -332,13 +349,16 @@ document.addEventListener('alpine:init', () => {
             }
         },
 
-        // Griffpositionen: 4 Ecken + 4 Kantenmitten, jeweils mit den Kanten, die sie bewegen
-        _griffe({ x0, y0, x1, y1 }) {
+        // Griffpositionen (im Bild, gedreht): 4 Ecken + 4 Kantenmitten, jeweils mit den Kanten, die sie bewegen
+        _griffe(rah) {
+            const { x0, y0, x1, y1 } = rah.r;
             const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
-            return [
+            const lokal = [
                 [x0, y0, 'x0', 'y0'], [x1, y0, 'x1', 'y0'], [x1, y1, 'x1', 'y1'], [x0, y1, 'x0', 'y1'],
                 [mx, y0, null, 'y0'], [x1, my, 'x1', null], [mx, y1, null, 'y1'], [x0, my, 'x0', null],
             ];
+            if (!rah.winkel) return lokal;
+            return lokal.map(([gx, gy, kx, ky]) => [...this._drehen([gx, gy], [mx, my], rah.winkel), kx, ky]);
         },
 
         // ----- Maus/Touch --------------------------------------------------
@@ -361,16 +381,16 @@ document.addEventListener('alpine:init', () => {
             // 1. Griff (gewählter Rahmen zuerst)
             const kandidaten = [...this.rahmen].sort((a, b) => (b.key === this.auswahl) - (a.key === this.auswahl));
             for (const rah of kandidaten) {
-                const griff = this._griffe(rah.r).find(([gx, gy]) => Math.hypot(gx - p[0], gy - p[1]) <= toleranz);
+                const griff = this._griffe(rah).find(([gx, gy]) => Math.hypot(gx - p[0], gy - p[1]) <= toleranz);
                 if (griff) {
                     this.auswahl = rah.key;
-                    _erfDrag = { art: 'griff', key: rah.key, kanten: [griff[2], griff[3]], ursprung: { ...rah.r } };
+                    _erfDrag = { art: 'griff', key: rah.key, kanten: [griff[2], griff[3]], ursprung: { ...rah.r }, winkel: rah.winkel || 0 };
                     this.zeichnen(p);
                     return;
                 }
             }
             // 2. Innerhalb eines Rahmens: verschieben
-            const innen = [...this.rahmen].reverse().find(rah => this._innerhalb(p, rah.r));
+            const innen = [...this.rahmen].reverse().find(rah => this._innerhalb(this._lokal(p, rah), rah.r));
             if (innen) {
                 this.auswahl = innen.key;
                 _erfDrag = { art: 'rahmen', key: innen.key, start: p, ursprung: { ...innen.r } };
@@ -391,7 +411,7 @@ document.addEventListener('alpine:init', () => {
             if (d.art === 'neu') {
                 if (!d.key && Math.max(Math.abs(p[0] - d.start[0]), Math.abs(p[1] - d.start[1])) * this._massstab() < 8) return;  // nur Klick
                 if (!d.key) {
-                    const rah = { key: this.naechsterKey++, id: null, r: null, geaendert: true, vorschau: null, stein: null };
+                    const rah = { key: this.naechsterKey++, id: null, r: null, winkel: 0, typ: 'stein', geaendert: true, vorschau: null, stein: null };
                     this.rahmen.push(rah);
                     d.key = rah.key;
                     this.auswahl = rah.key;
@@ -406,9 +426,21 @@ document.addEventListener('alpine:init', () => {
             if (d.art === 'griff') {
                 const neu = { ...d.ursprung };
                 const [kx, ky] = d.kanten;
-                if (kx) neu[kx] = p[0];
-                if (ky) neu[ky] = p[1];
-                rah.r = this._normal(neu);
+                if (!d.winkel) {
+                    if (kx) neu[kx] = p[0];
+                    if (ky) neu[ky] = p[1];
+                    rah.r = this._normal(neu);
+                } else {
+                    // Im mitgedrehten System um die ursprüngliche Mitte ziehen, dann die neue Mitte zurückdrehen
+                    const m0 = this._mitte(d.ursprung);
+                    const pl = this._drehen(p, m0, -d.winkel);
+                    if (kx) neu[kx] = pl[0];
+                    if (ky) neu[ky] = pl[1];
+                    const n = { x0: Math.min(neu.x0, neu.x1), y0: Math.min(neu.y0, neu.y1), x1: Math.max(neu.x0, neu.x1), y1: Math.max(neu.y0, neu.y1) };
+                    const [cx, cy] = this._drehen(this._mitte(n), m0, d.winkel);
+                    const w = n.x1 - n.x0, h = n.y1 - n.y0;
+                    rah.r = { x0: cx - w / 2, y0: cy - h / 2, x1: cx + w / 2, y1: cy + h / 2 };
+                }
                 this.zeichnen(p);
             } else if (d.art === 'rahmen') {
                 const u = d.ursprung, w = u.x1 - u.x0, h = u.y1 - u.y0;
@@ -448,6 +480,10 @@ document.addEventListener('alpine:init', () => {
             } else if (e.key === 'Escape') {
                 this.auswahl = null;
                 this.zeichnen();
+            } else if (e.key === '[' || e.key === ']') {
+                e.preventDefault();
+                const rah = this._rahmen(this.auswahl);
+                if (rah) this.winkelAendern(rah.key, (rah.winkel || 0) + (e.key === ']' ? 0.5 : -0.5));
             }
         },
 
@@ -483,6 +519,35 @@ document.addEventListener('alpine:init', () => {
             this.zeichnen();
         },
 
+        // Drehung eines Rahmens (Grad, im Uhrzeigersinn positiv), auf ±ERF_MAX_WINKEL begrenzt
+        winkelAendern(key, wert) {
+            const rah = this._rahmen(key);
+            if (!rah) return;
+            const w = Math.round(Math.min(ERF_MAX_WINKEL, Math.max(-ERF_MAX_WINKEL, Number(wert) || 0)) * 10) / 10;
+            if (w === (rah.winkel || 0)) return;
+            rah.winkel = w;
+            rah.geaendert = true;
+            this.ungespeichert = true;
+            this._vorschauSpaeter(rah);
+            this.zeichnen();
+        },
+
+        // Vorschau beim Ziehen des Schiebereglers nicht bei jedem Schritt neu ausschneiden
+        _vorschauSpaeter(rah) {
+            clearTimeout(rah._vorschauTimer);
+            rah._vorschauTimer = setTimeout(() => this.vorschauAktualisieren(rah), 150);
+        },
+
+        // Stein ↔ Stolperschwelle; Schwellen werden größer ausgeschnitten, also neu speichern
+        typUmschalten(key) {
+            const rah = this._rahmen(key);
+            if (!rah) return;
+            rah.typ = rah.typ === 'schwelle' ? 'stein' : 'schwelle';
+            rah.geaendert = true;
+            this.ungespeichert = true;
+            this.zeichnen();
+        },
+
         alleLoeschen() {
             this.rahmen = [];
             this.auswahl = null;
@@ -500,15 +565,52 @@ document.addEventListener('alpine:init', () => {
             return { x0: Math.max(0, x0), y0: Math.max(0, y0), x1: Math.min(W, x1), y1: Math.min(H, y1) };
         },
 
-        // Gespeicherte Ecken (auch nach Drehen des Fotos in beliebiger Reihenfolge) → Rechteck
-        _ausEcken(ecken) {
-            const xs = ecken.map(p => p[0]), ys = ecken.map(p => p[1]);
-            return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+        _mitte({ x0, y0, x1, y1 }) {
+            return [(x0 + x1) / 2, (y0 + y1) / 2];
         },
 
-        _zuEcken({ x0, y0, x1, y1 }) {
+        // Punkt p um Mitte m drehen (Grad, im Uhrzeigersinn positiv – Bildkoordinaten, y nach unten)
+        _drehen([px, py], [mx, my], grad) {
+            if (!grad) return [px, py];
+            const w = grad * Math.PI / 180, c = Math.cos(w), sn = Math.sin(w);
+            const dx = px - mx, dy = py - my;
+            return [mx + dx * c - dy * sn, my + dx * sn + dy * c];
+        },
+
+        // Bildpunkt ins mitgedrehte System des Rahmens (für Treffertests)
+        _lokal(p, rah) {
+            return rah.winkel ? this._drehen(p, this._mitte(rah.r), -rah.winkel) : p;
+        },
+
+        // Gespeicherte Ecken → Rechteck im mitgedrehten System + Winkel. Die Ecken können nach dem Drehen
+        // des Fotos in anderer Reihenfolge liegen; der Winkel wird auf (−45°, 45°] gebracht (Seiten ggf. getauscht).
+        _eckenGeometrie(ecken) {
+            const [a, b, , d] = ecken;
+            let w = Math.hypot(b[0] - a[0], b[1] - a[1]), h = Math.hypot(d[0] - a[0], d[1] - a[1]);
+            // Winkel aus der längeren Kante (die Ecken sind auf 0,1 px gerundet; kurze Kanten wären ungenau)
+            let winkel = w >= h
+                ? Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI
+                : Math.atan2(d[1] - a[1], d[0] - a[0]) * 180 / Math.PI - 90;
+            while (winkel > 45)   { winkel -= 90; [w, h] = [h, w]; }
+            while (winkel <= -45) { winkel += 90; [w, h] = [h, w]; }
+            if (Math.abs(winkel) < 0.05) {
+                const xs = ecken.map(p => p[0]), ys = ecken.map(p => p[1]);
+                return { r: { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }, winkel: 0 };
+            }
+            const cx = ecken.reduce((s, p) => s + p[0], 0) / 4, cy = ecken.reduce((s, p) => s + p[1], 0) / 4;
+            return { r: { x0: cx - w / 2, y0: cy - h / 2, x1: cx + w / 2, y1: cy + h / 2 }, winkel: Math.round(winkel * 10) / 10 };
+        },
+
+        // Rechteck (im mitgedrehten System) aus gespeicherten Ecken
+        _ausEcken(ecken) {
+            return this._eckenGeometrie(ecken).r;
+        },
+
+        // Rechteck + Winkel → 4 Ecken im Bild (oben links, oben rechts, unten rechts, unten links), auf 0,1 px gerundet
+        _zuEcken({ x0, y0, x1, y1 }, winkel = 0) {
             const r = (v) => Math.round(v * 10) / 10;
-            return [[r(x0), r(y0)], [r(x1), r(y0)], [r(x1), r(y1)], [r(x0), r(y1)]];
+            const m = this._mitte({ x0, y0, x1, y1 });
+            return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(p => this._drehen(p, m, winkel)).map(([x, y]) => [r(x), r(y)]);
         },
 
         _innerhalb([px, py], { x0, y0, x1, y1 }) {
@@ -538,20 +640,34 @@ document.addEventListener('alpine:init', () => {
         },
 
         // ----- Ausschnitt --------------------------------------------------
-        // Rechteck aus dem Original ausschneiden; längste Seite höchstens maxSeite (nie vergrößern)
-        _ausschneiden({ x0, y0, x1, y1 }, maxSeite) {
+        // Rahmen aus dem Original ausschneiden (gedrehte Rahmen werden gerade gestellt);
+        // längste Seite höchstens maxSeite (nie vergrößern)
+        _ausschneiden(rah, maxSeite) {
+            const { x0, y0, x1, y1 } = rah.r;
             const w = x1 - x0, h = y1 - y0;
             const f = Math.min(1, maxSeite / Math.max(w, h));
             const oc = new OffscreenCanvas(Math.max(1, Math.round(w * f)), Math.max(1, Math.round(h * f)));
             const ctx = oc.getContext('2d');
             ctx.imageSmoothingQuality = 'high';
-            ctx.drawImage(_erfBild, x0, y0, w, h, 0, 0, oc.width, oc.height);
+            if (!rah.winkel) {
+                ctx.drawImage(_erfBild, x0, y0, w, h, 0, 0, oc.width, oc.height);
+            } else {
+                const [cx, cy] = this._mitte(rah.r);
+                ctx.translate(oc.width / 2, oc.height / 2);
+                ctx.scale(f, f);
+                ctx.rotate(-rah.winkel * Math.PI / 180);
+                ctx.drawImage(_erfBild, -cx, -cy);
+            }
             return oc;
+        },
+
+        _maxSeite(rah) {
+            return rah.typ === 'schwelle' ? ERF_MAX_SEITE_SCHWELLE : ERF_MAX_SEITE;
         },
 
         async vorschauAktualisieren(rah) {
             if (!_erfBild || !rah.r) return;
-            const blob = await this._ausschneiden(rah.r, ERF_VORSCHAU).convertToBlob({ type: 'image/jpeg', quality: 0.85 });
+            const blob = await this._ausschneiden(rah, ERF_VORSCHAU).convertToBlob({ type: 'image/jpeg', quality: 0.85 });
             if (rah.vorschau?.startsWith('blob:')) URL.revokeObjectURL(rah.vorschau);
             rah.vorschau = URL.createObjectURL(blob);
         },
@@ -590,17 +706,21 @@ document.addEventListener('alpine:init', () => {
                 const { cv } = await this._opencv();
                 const gefunden = this._steineFinden(cv);
                 let neu = 0;
-                for (const r of gefunden) {
-                    const mitte = [(r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2];
-                    if (this.rahmen.some(rah => this._innerhalb(mitte, rah.r))) continue;   // schon vorhanden
-                    this.rahmen.push({ key: this.naechsterKey++, id: null, r, geaendert: true, vorschau: null, stein: null });
+                let schwellen = 0;
+                for (const { r, winkel, typ } of gefunden) {
+                    const mitte = this._mitte(r);
+                    if (this.rahmen.some(rah => this._innerhalb(this._lokal(mitte, rah), rah.r))) continue;   // schon vorhanden
+                    this.rahmen.push({ key: this.naechsterKey++, id: null, r, winkel, typ, geaendert: true, vorschau: null, stein: null });
+                    if (typ === 'schwelle') schwellen++;
                     // Die reaktive Kopie aus dem Array verwenden – sonst bemerkt Alpine die Vorschau nicht
                     this.vorschauAktualisieren(this.rahmen[this.rahmen.length - 1]);
                     neu++;
                 }
                 if (neu) this.ungespeichert = true;
+                const steine = neu - schwellen;
                 this.erkennungInfo = neu
-                    ? neu + ' Stein' + (neu === 1 ? '' : 'e') + ' erkannt – bitte Rahmen prüfen.'
+                    ? [steine ? steine + ' Stein' + (steine === 1 ? '' : 'e') : '', schwellen ? schwellen + ' Stolperschwelle' + (schwellen === 1 ? '' : 'n') : '']
+                          .filter(Boolean).join(' und ') + ' erkannt – bitte Rahmen prüfen.'
                     : 'Keine (weiteren) Steine erkannt. Rahmen bitte von Hand aufziehen.';
                 this.zeichnen();
             } catch (e) {
@@ -610,7 +730,9 @@ document.addEventListener('alpine:init', () => {
             }
         },
 
-        // Messingfarbene, annähernd quadratische Flächen finden → gerade Rechtecke mit Rand.
+        // Messingfarbene, annähernd quadratische Flächen finden → gerade Rechtecke mit Rand;
+        // lange Flächen (Seitenverhältnis etwa 5,5:1 bis 14:1) → Stolperschwelle, an ihrer Kante ausgerichtet.
+        // Liefert [{ r, winkel, typ }].
         // Messing ist gelblich, Pflaster grau/bläulich – auch bei mattem, blassem Messing
         // trennt der b*-Kanal (Gelb–Blau) im Lab-Farbraum beides zuverlässig (Schwelle per Otsu).
         _steineFinden(cv) {
@@ -649,10 +771,15 @@ document.addEventListener('alpine:init', () => {
                 if (a >= flaeche * 0.002 && a <= flaeche * 0.5) {
                     const br = cv.boundingRect(c);
                     const lang = Math.max(br.width, br.height), kurz = Math.max(1, Math.min(br.width, br.height));
-                    kandidaten.push({
+                    const k = {
                         r: { x0: br.x, y0: br.y, x1: br.x + br.width, y1: br.y + br.height },
                         a, verh: lang / kurz, fuellung: a / Math.max(1, br.width * br.height),
-                    });
+                    };
+                    // Gedrehtes Rechteck kleinster Fläche: Schwellen liegen oft schräg im Bild
+                    const rr = cv.minAreaRect(c);
+                    const rrLang = Math.max(rr.size.width, rr.size.height), rrKurz = Math.max(1, Math.min(rr.size.width, rr.size.height));
+                    k.schwelle = this._schwellenRahmen(rr, rrLang / rrKurz, a / Math.max(1, rr.size.width * rr.size.height));
+                    kandidaten.push(k);
                 }
                 c.delete();
             }
@@ -661,10 +788,17 @@ document.addEventListener('alpine:init', () => {
             // Typische Steingröße = Median der annähernd quadratischen Flächen
             const quadratisch = kandidaten.filter(k => k.verh <= 1.4 && k.fuellung >= 0.7).map(k => k.a).sort((x, y) => x - y);
             const median = quadratisch[Math.floor(quadratisch.length / 2)];
-            if (!median) return [];
+
+            // Schwellen: lang und gut gefüllt; mindestens drei Steinflächen groß (ohne Steine: 1 % des Bildes)
+            const zuOriginal = ({ x0, y0, x1, y1 }) => ({ x0: x0 / f, y0: y0 / f, x1: x1 / f, y1: y1 / f });
+            const schwellen = kandidaten
+                .filter(k => k.schwelle && k.a >= (median ? median * 3 : flaeche * 0.01))
+                .map(k => ({ r: zuOriginal(k.schwelle.r), winkel: k.schwelle.winkel, typ: 'schwelle' }));
+            if (!median) return schwellen;
 
             const steine = [];
             for (const k of kandidaten) {
+                if (k.schwelle && k.a >= median * 3) continue;   // schon als Schwelle erfasst
                 if (k.fuellung < 0.6) continue;
                 const anzahl = Math.round(k.a / median);
                 if (k.verh <= 1.4 && k.a >= median * 0.5 && k.a <= median * 1.6) {
@@ -675,10 +809,25 @@ document.addEventListener('alpine:init', () => {
             }
 
             // Zurück in Originalkoordinaten, mit Rand um den Stein
-            return steine.map(({ x0, y0, x1, y1 }) => {
+            return [...schwellen, ...steine.map(({ x0, y0, x1, y1 }) => {
                 const rand = Math.max(x1 - x0, y1 - y0) * ERF_RAND;
-                return this._begrenzen({ x0: x0 / f - rand / f, y0: y0 / f - rand / f, x1: x1 / f + rand / f, y1: y1 / f + rand / f });
-            });
+                return { r: this._begrenzen({ x0: x0 / f - rand / f, y0: y0 / f - rand / f, x1: x1 / f + rand / f, y1: y1 / f + rand / f }), winkel: 0, typ: 'stein' };
+            })];
+        },
+
+        // Gedrehtes Rechteck (opencv RotatedRect) → Schwellen-Rahmen { r, winkel } mit Rand, oder null,
+        // wenn es keine Schwelle ist (zu kurz/lang, schlecht gefüllt) oder steiler als ±ERF_MAX_WINKEL liegt
+        _schwellenRahmen(rr, verh, fuellung) {
+            if (verh < 5.5 || verh > 14 || fuellung < 0.7) return null;
+            let lang = rr.size.width, kurz = rr.size.height, winkel = rr.angle;
+            if (lang < kurz) { [lang, kurz] = [kurz, lang]; winkel -= 90; }
+            while (winkel > 90)   winkel -= 180;
+            while (winkel <= -90) winkel += 180;
+            if (Math.abs(winkel) > ERF_MAX_WINKEL) return null;
+            const rand = kurz * 0.12;
+            const { x: cx, y: cy } = rr.center;
+            const hl = lang / 2 + rand, hk = kurz / 2 + rand;
+            return { r: { x0: cx - hl, y0: cy - hk, x1: cx + hl, y1: cy + hk }, winkel: Math.round(winkel * 10) / 10 };
         },
 
         // Teilt ein Rechteck entlang seiner längeren Seite in n gleich große Rechtecke
@@ -730,7 +879,7 @@ document.addEventListener('alpine:init', () => {
             this.positionsFotoId = this._positionsFoto(this._zuordnungZuschnitte, this.positionsFotoId);
             const positionen = this._rasterPositionen(this._zuordnungZuschnitte.filter(z => Number(z.verlegeort_foto_id) === this.positionsFotoId));
             const belegt = new Set(this.bestand.filter(b => b.pos_x != null && b.pos_y != null).map(b => b.pos_x + '/' + b.pos_y));
-            const startAktion = { bestand_sicher: 'bestand', bestand_unsicher: '', person: 'person', neu: 'neu', ohne_erkennung: 'ueberspringen' };
+            const startAktion = { bestand_sicher: 'bestand', bestand_unsicher: '', person: 'person', neu: 'neu', schwelle: 'schwelle', ohne_erkennung: 'ueberspringen' };
 
             this.zuordnung = (d.zuschnitte || []).map(z => {
                 const v   = d.vorschlaege?.[z.id] || { art: 'ohne_erkennung' };
@@ -746,7 +895,14 @@ document.addEventListener('alpine:init', () => {
                     konflikt: !!v.konflikt,
                     kandidaten: v.kandidaten || [],
                     personen: v.personen || [],
-                    zugeordnet: z.stolperstein_id ? { stein_id: z.stolperstein_id, name: [z.vorname, z.nachname].filter(Boolean).join(' '),
+                    typ: z.typ || 'stein',
+                    bezeichnung: erk?.bezeichnung || '',
+                    // Auf der Schwelle gelesene Namen: verknüpfen erst nach Bestätigung (wahl: '' = nein, 'neu', Personen-ID)
+                    personenVorschlag: (v.personen_vorschlag || []).map(p => ({
+                        vorschlag: p.vorschlag, treffer: p.treffer || [], verknuepft_id: p.verknuepft_id ?? null, wahl: '',
+                    })),
+                    zugeordnet: z.stolperstein_id ? { stein_id: z.stolperstein_id,
+                                                 name: z.stein_typ === 'schwelle' ? 'Stolperschwelle ' + (z.bezeichnung || '') : [z.vorname, z.nachname].filter(Boolean).join(' '),
                                                  hat_foto: !!z.stein_foto_pfad, foto_ist_zuschnitt: !!z.foto_ist_zuschnitt } : null,
                     aktion: z.stolperstein_id ? null : (startAktion[v.art] ?? 'ueberspringen'),
                     stein_id: v.stein_id ?? null,
@@ -828,11 +984,32 @@ document.addEventListener('alpine:init', () => {
             if (aktion === 'bestand') {
                 if (!e.stein_id) e.stein_id = e.kandidaten[0]?.stein_id ?? null;
                 this._bestandVorgaben(e);
-            } else if (aktion === 'person' || aktion === 'neu') {
+            } else if (aktion === 'person' || aktion === 'neu' || aktion === 'schwelle') {
                 e.foto = true;
                 e.inschrift = !!e.inschrift_text;
                 if (aktion === 'person' && !e.person_id) e.person_id = e.personen[0]?.id ?? null;
             }
+        },
+
+        // Anzeige eines Bestandseintrags: Person bzw. Schwelle
+        bestandName(b) {
+            if (!b) return '';
+            return b.typ === 'schwelle' ? 'Stolperschwelle: ' + (b.bezeichnung || '?') : this.personName(b);
+        },
+
+        // Gehört der Eintrag zu einer Schwelle (neu oder Bestand)? Dann die genannten Personen anbieten
+        istSchwellenEintrag(e) {
+            return e.aktion === 'schwelle' || (e.aktion === 'bestand' && this.bestandStein(e.stein_id)?.typ === 'schwelle');
+        },
+
+        // Bestätigte Personen für die Schwelle (wahl gesetzt, nicht schon verknüpft)
+        _schwellenPersonen(e) {
+            if (!this.istSchwellenEintrag(e)) return [];
+            return e.personenVorschlag
+                .filter(p => !p.verknuepft_id && p.wahl)
+                .map(p => p.wahl === 'neu'
+                    ? { neu: { ...p.vorschlag, jahrgang: p.vorschlag.jahrgang ?? null } }
+                    : { person_id: parseInt(p.wahl, 10) });
         },
 
         bestandStein(id) {
@@ -853,7 +1030,7 @@ document.addEventListener('alpine:init', () => {
         artText(art) {
             return {
                 bestand_sicher: 'Bestand', bestand_unsicher: 'Bestand?', person: 'Person bekannt',
-                neu: 'Neu', zugeordnet: 'Zugeordnet', ohne_erkennung: 'Ohne Erkennung',
+                neu: 'Neu', schwelle: 'Neue Schwelle', zugeordnet: 'Zugeordnet', ohne_erkennung: 'Ohne Erkennung',
             }[art] || art;
         },
 
@@ -901,6 +1078,7 @@ document.addEventListener('alpine:init', () => {
                 if (e.foto && andere.some(x => x.foto)) return 'Foto für diesen Stein mehrfach gewählt – nur bei einem Zuschnitt.';
                 if (e.inschrift && e.inschrift_text && andere.some(x => x.inschrift && x.inschrift_text)) return 'Inschrift für diesen Stein mehrfach gewählt – nur bei einem Zuschnitt.';
             }
+            if (e.aktion === 'schwelle' && !e.bezeichnung.trim()) return 'Bezeichnung der Schwelle fehlt.';
             if (e.aktion === 'person' && !e.person_id) return 'Bitte eine Person wählen.';
             if (e.aktion === 'neu' && !e.person.nachname.trim()) return 'Nachname fehlt.';
             if (e.aktion === 'neu' && e.person.jahrgang !== '' && !/^\d{4}$/.test(String(e.person.jahrgang))) return 'Jahrgang bitte vierstellig.';
@@ -926,6 +1104,9 @@ document.addEventListener('alpine:init', () => {
             }
             if (z('person').length) teile.push(z('person').length + ' neuer Stein für vorhandene Person');
             if (z('neu').length) teile.push(z('neu').length + ' neu');
+            if (z('schwelle').length) teile.push(z('schwelle').length + ' neue Schwelle' + (z('schwelle').length === 1 ? '' : 'n'));
+            const genannt = offen.reduce((n, e) => n + this._schwellenPersonen(e).length, 0);
+            if (genannt) teile.push(genannt + ' Person' + (genannt === 1 ? '' : 'en') + ' mit Schwelle verknüpfen');
             if (z('ueberspringen').length) teile.push(z('ueberspringen').length + ' übersprungen');
             const fehler = offen.filter(e => this.eintragFehler(e)).length;
             if (fehler) teile.push(fehler + ' noch zu klären');
@@ -952,6 +1133,8 @@ document.addEventListener('alpine:init', () => {
                     inschrift: !!e.inschrift,
                     inschrift_text: e.inschrift_text,
                     person: e.aktion === 'neu' ? { ...e.person, jahrgang: e.person.jahrgang === '' ? null : parseInt(e.person.jahrgang, 10) } : null,
+                    bezeichnung: e.aktion === 'schwelle' ? e.bezeichnung.trim() : null,
+                    personen: this._schwellenPersonen(e),
                     pos_x: e.aktion !== 'bestand' ? e.pos?.x ?? null : null,
                     pos_y: e.aktion !== 'bestand' ? e.pos?.y ?? null : null,
                 }));
@@ -1002,9 +1185,9 @@ document.addEventListener('alpine:init', () => {
                 const sortiert = this.sortiert;
                 for (let i = 0; i < sortiert.length; i++) {
                     const rah = sortiert[i];
-                    const eintrag = { id: rah.id, ecken: this._zuEcken(rah.r), reihenfolge: i + 1, datei: null };
+                    const eintrag = { id: rah.id, ecken: this._zuEcken(rah.r, rah.winkel || 0), reihenfolge: i + 1, typ: rah.typ || 'stein', datei: null };
                     if (rah.geaendert || !rah.id) {
-                        const blob = await this._ausschneiden(rah.r, ERF_MAX_SEITE).convertToBlob({ type: 'image/jpeg', quality: 0.92 });
+                        const blob = await this._ausschneiden(rah, this._maxSeite(rah)).convertToBlob({ type: 'image/jpeg', quality: 0.92 });
                         const feld = 'datei_' + i;
                         fd.append(feld, blob, 'zuschnitt_' + this.fotoId + '_' + (i + 1) + '.jpg');
                         eintrag.datei = feld;

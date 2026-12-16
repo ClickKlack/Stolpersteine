@@ -32,6 +32,13 @@ abstract class DbTestCase extends TestCase
         return $z === false ? null : $z;
     }
 
+    protected function zeilen(string $sql, array $params = []): array
+    {
+        $st = $this->pdo->prepare($sql);
+        $st->execute($params);
+        return $st->fetchAll(\PDO::FETCH_ASSOC);
+    }
+
     protected function wert(string $sql, array $params = []): mixed
     {
         $st = $this->pdo->prepare($sql);

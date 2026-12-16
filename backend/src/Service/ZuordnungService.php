@@ -18,6 +18,7 @@ class ZuordnungService
     public const UNSICHER      = 'bestand_unsicher';
     public const PERSON        = 'person';
     public const NEU           = 'neu';
+    public const SCHWELLE      = 'schwelle';   // neue Stolperschwelle anlegen
     public const ZUGEORDNET    = 'zugeordnet';
     public const OHNE_ERKENNUNG = 'ohne_erkennung';
 
@@ -81,6 +82,37 @@ class ZuordnungService
     }
 
     /**
+     * Erkannte Schwelle mit einer vorhandenen vergleichen: Bezeichnung (gleich oder enthalten) bzw.
+     * Ähnlichkeit der Inschrift. Liefert ['stufe' => 'sicher'|'unsicher'|null, 'abstand' => int]
+     */
+    public static function schwelleVergleichen(array $erkennung, array $schwelle): array
+    {
+        $bezE = self::normalisieren($erkennung['bezeichnung'] ?? '');
+        $bezS = self::normalisieren($schwelle['bezeichnung'] ?? '');
+        $insE = self::normalisieren($erkennung['inschrift'] ?? '');
+        $insS = self::normalisieren($schwelle['inschrift'] ?? '');
+        $prozent = 0.0;
+        if ($insE !== '' && $insS !== '') {
+            similar_text($insE, $insS, $prozent);
+        }
+        $abstand = (int) round(100 - $prozent);
+        $bezGleich = $bezE !== '' && $bezS !== '' && ($bezE === $bezS || str_contains($bezE, $bezS) || str_contains($bezS, $bezE));
+        if ($prozent >= 85 || ($bezGleich && ($prozent >= 50 || $insE === '' || $insS === ''))) {
+            return ['stufe' => 'sicher', 'abstand' => $abstand];
+        }
+        if ($bezGleich || $prozent >= 60) {
+            return ['stufe' => 'unsicher', 'abstand' => $abstand];
+        }
+        return ['stufe' => null, 'abstand' => $abstand];
+    }
+
+    /** Ist der Zuschnitt eine Schwelle? Erkennung des Skills vor dem Rahmentyp im Editor */
+    private static function istSchwelle(array $z, array $erk): bool
+    {
+        return ($erk['typ'] ?? null) !== null ? $erk['typ'] === 'schwelle' : ($z['typ'] ?? 'stein') === 'schwelle';
+    }
+
+    /**
      * Vorschläge für alle Zuschnitte eines Fotos.
      *
      * @param array $zuschnitte aus ZuschnittRepository::findByFoto (mit 'erkennung')
@@ -104,9 +136,14 @@ class ZuordnungService
             }
 
             $felder     = $erk['felder'];
+            $schwelle   = self::istSchwelle($z, $erk);
             $kandidaten = [];
             foreach ($bestand as $b) {
-                $v = self::vergleichen($felder, $b);
+                // Schwellen nur mit Schwellen vergleichen, Steine nur mit Steinen
+                if ((($b['typ'] ?? 'stein') === 'schwelle') !== $schwelle) {
+                    continue;
+                }
+                $v = $schwelle ? self::schwelleVergleichen($erk, $b) : self::vergleichen($felder, $b);
                 // Vorschlag des Skills zählt mindestens als "unsicher"
                 if ($v['stufe'] === null && (int) ($erk['bestand_stein_id'] ?? 0) === (int) $b['stein_id']) {
                     $v['stufe'] = 'unsicher';
@@ -125,6 +162,18 @@ class ZuordnungService
                     'person_id'  => null,
                     'kandidaten' => $kandidaten,
                     'konflikt'   => false,
+                ] + ($schwelle ? ['personen_vorschlag' => $this->schwellenPersonen($erk, $best['stein_id'])] : []);
+                continue;
+            }
+
+            if ($schwelle) {
+                $ergebnis[$zid] = [
+                    'art'                => self::SCHWELLE,
+                    'stein_id'           => null,
+                    'person_id'          => null,
+                    'kandidaten'         => [],
+                    'konflikt'           => false,
+                    'personen_vorschlag' => $this->schwellenPersonen($erk, null),
                 ];
                 continue;
             }
@@ -168,9 +217,43 @@ class ZuordnungService
     }
 
     /**
-     * Personen mit gleichem (oder sehr ähnlichem) Namen, die am Verlegeort noch keinen Stein haben.
+     * Vom Skill auf der Schwelle gelesene Namen mit Treffern in der Datenbank. Personen, die schon mit
+     * der Schwelle verknüpft sind, sind markiert (verknuepft_id) und werden nicht noch einmal vorgeschlagen.
+     * @return list<array{vorschlag: array, treffer: list<array>, verknuepft_id: int|null}>
      */
-    public function personenSuchen(array $felder, int $verlegeortId): array
+    private function schwellenPersonen(array $erk, ?int $schwelleId): array
+    {
+        $verknuepft = [];
+        if ($schwelleId !== null) {
+            $stmt = $this->pdo->prepare('SELECT p.id, p.vorname, p.nachname, YEAR(p.geburtsdatum) AS jahrgang
+                                         FROM stolperstein_personen sp JOIN personen p ON p.id = sp.person_id
+                                         WHERE sp.stolperstein_id = ?');
+            $stmt->execute([$schwelleId]);
+            $verknuepft = $stmt->fetchAll();
+        }
+        $liste = [];
+        foreach ($erk['personen_vorschlag'] ?? [] as $vorschlag) {
+            $schon = null;
+            foreach ($verknuepft as $p) {
+                if (self::vergleichen($vorschlag, $p + ['jahrgang' => null])['stufe'] !== null) {
+                    $schon = (int) $p['id'];
+                    break;
+                }
+            }
+            $liste[] = [
+                'vorschlag'     => $vorschlag,
+                'treffer'       => $schon === null ? $this->personenSuchen($vorschlag, null) : [],
+                'verknuepft_id' => $schon,
+            ];
+        }
+        return $liste;
+    }
+
+    /**
+     * Personen mit gleichem (oder sehr ähnlichem) Namen, die am Verlegeort noch keinen Stein haben
+     * (ohne Verlegeort: alle).
+     */
+    public function personenSuchen(array $felder, ?int $verlegeortId): array
     {
         $nachname = trim((string) ($felder['nachname'] ?? ''));
         if (mb_strlen($nachname) < 2) {
@@ -185,12 +268,12 @@ class ZuordnungService
              LEFT JOIN adress_lokationen al  ON al.id = v.adress_lokation_id
              LEFT JOIN strassen str          ON str.id = al.strasse_id
              WHERE (p.nachname LIKE ? OR p.geburtsname LIKE ?)
-               AND NOT EXISTS (SELECT 1 FROM stolpersteine s2 WHERE s2.person_id = p.id AND s2.verlegeort_id = ?)
+               AND (? IS NULL OR NOT EXISTS (SELECT 1 FROM stolpersteine s2 WHERE s2.person_id = p.id AND s2.verlegeort_id = ?))
              GROUP BY p.id
              LIMIT 50"
         );
         $praefix = mb_substr($nachname, 0, 3) . '%';
-        $stmt->execute([$praefix, $praefix, $verlegeortId]);
+        $stmt->execute([$praefix, $praefix, $verlegeortId, $verlegeortId]);
 
         $treffer = [];
         foreach ($stmt->fetchAll() as $p) {

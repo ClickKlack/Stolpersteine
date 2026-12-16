@@ -22,9 +22,9 @@ class ZuschnittRepository
     public function findByFoto(int $fotoId): array
     {
         $stmt = $this->pdo->prepare(
-            'SELECT z.id, z.verlegeort_foto_id, z.dateipfad, z.ecken, z.reihenfolge,
+            'SELECT z.id, z.verlegeort_foto_id, z.dateipfad, z.ecken, z.reihenfolge, z.typ,
                     z.stolperstein_id, z.erkennung, z.erstellt_am, z.geaendert_am,
-                    p.vorname, p.nachname, s.foto_pfad AS stein_foto_pfad
+                    p.vorname, p.nachname, s.bezeichnung, s.typ AS stein_typ, s.foto_pfad AS stein_foto_pfad
              FROM verlegeort_foto_zuschnitte z
              LEFT JOIN stolpersteine s ON s.id = z.stolperstein_id
              LEFT JOIN personen p      ON p.id = s.person_id
@@ -45,9 +45,9 @@ class ZuschnittRepository
     public function findByVerlegeort(int $verlegeortId): array
     {
         $stmt = $this->pdo->prepare(
-            'SELECT z.id, z.verlegeort_foto_id, z.dateipfad, z.ecken, z.reihenfolge,
+            'SELECT z.id, z.verlegeort_foto_id, z.dateipfad, z.ecken, z.reihenfolge, z.typ,
                     z.stolperstein_id, z.erkennung, z.erstellt_am, z.geaendert_am,
-                    p.vorname, p.nachname, s.foto_pfad AS stein_foto_pfad
+                    p.vorname, p.nachname, s.bezeichnung, s.typ AS stein_typ, s.foto_pfad AS stein_foto_pfad
              FROM verlegeort_foto_zuschnitte z
              JOIN verlegeort_fotos f        ON f.id = z.verlegeort_foto_id
              LEFT JOIN stolpersteine s      ON s.id = z.stolperstein_id
@@ -85,21 +85,21 @@ class ZuschnittRepository
         return $row === false ? null : $this->dekodieren($row);
     }
 
-    public function create(int $fotoId, string $dateipfad, array $ecken, int $reihenfolge, string $benutzer): int
+    public function create(int $fotoId, string $dateipfad, array $ecken, int $reihenfolge, string $benutzer, string $typ = 'stein'): int
     {
         $this->pdo->prepare(
             'INSERT INTO verlegeort_foto_zuschnitte
-                (verlegeort_foto_id, dateipfad, ecken, reihenfolge, erstellt_von, geaendert_von)
-             VALUES (?, ?, ?, ?, ?, ?)'
-        )->execute([$fotoId, $dateipfad, json_encode($ecken), $reihenfolge, $benutzer, $benutzer]);
+                (verlegeort_foto_id, dateipfad, ecken, reihenfolge, typ, erstellt_von, geaendert_von)
+             VALUES (?, ?, ?, ?, ?, ?, ?)'
+        )->execute([$fotoId, $dateipfad, json_encode($ecken), $reihenfolge, $typ, $benutzer, $benutzer]);
         return (int) $this->pdo->lastInsertId();
     }
 
-    /** Ecken/Reihenfolge und optional die Datei aktualisieren */
-    public function update(int $id, array $ecken, int $reihenfolge, ?string $dateipfad, string $benutzer): void
+    /** Ecken/Reihenfolge/Typ und optional die Datei aktualisieren */
+    public function update(int $id, array $ecken, int $reihenfolge, ?string $dateipfad, string $benutzer, string $typ = 'stein'): void
     {
-        $sets   = ['ecken = ?', 'reihenfolge = ?', 'geaendert_von = ?'];
-        $params = [json_encode($ecken), $reihenfolge, $benutzer];
+        $sets   = ['ecken = ?', 'reihenfolge = ?', 'typ = ?', 'geaendert_von = ?'];
+        $params = [json_encode($ecken), $reihenfolge, $typ, $benutzer];
         if ($dateipfad !== null) {
             $sets[]   = 'dateipfad = ?';
             $params[] = $dateipfad;
@@ -132,15 +132,18 @@ class ZuschnittRepository
     public function bestandFuerVerlegeort(int $verlegeortId): array
     {
         $stmt = $this->pdo->prepare(
-            'SELECT s.id AS stein_id, s.person_id, s.inschrift, s.pos_x, s.pos_y,
+            "SELECT s.id AS stein_id, s.typ, s.bezeichnung, s.person_id, s.inschrift, s.pos_x, s.pos_y,
                     (s.foto_pfad IS NOT NULL OR s.wikimedia_commons IS NOT NULL) AS hat_foto,
                     s.foto_pfad, s.wikimedia_commons, s.status,
                     p.titel, p.vorname, p.nachname, p.geburtsname,
-                    YEAR(p.geburtsdatum) AS jahrgang
+                    YEAR(p.geburtsdatum) AS jahrgang,
+                    (SELECT GROUP_CONCAT(CONCAT_WS(' ', p2.vorname, p2.nachname) ORDER BY sp.reihenfolge SEPARATOR ', ')
+                       FROM stolperstein_personen sp JOIN personen p2 ON p2.id = sp.person_id
+                      WHERE sp.stolperstein_id = s.id) AS personen
              FROM stolpersteine s
-             JOIN personen p ON p.id = s.person_id
+             LEFT JOIN personen p ON p.id = s.person_id
              WHERE s.verlegeort_id = ?
-             ORDER BY s.pos_y, s.pos_x, p.nachname, p.vorname'
+             ORDER BY s.pos_y, s.pos_x, COALESCE(p.nachname, s.bezeichnung), p.vorname"
         );
         $stmt->execute([$verlegeortId]);
         return array_map(static function (array $r): array {

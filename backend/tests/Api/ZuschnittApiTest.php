@@ -217,6 +217,28 @@ final class ZuschnittApiTest extends ApiTestCase
         $this->assertSame(404, $c->anfrage('POST', '/verlegeort-fotos/99999/zuschnitte', null, ['zuschnitte' => '[]'])['status']);
     }
 
+    public function testSpeichernMitTypUndGedrehtenEcken(): void
+    {
+        $c = $this->editor();
+        $tmp = sys_get_temp_dir() . '/stst-schwelle-' . getmypid() . '.jpg';
+        $ecken = [[20.5, 40], [300.2, 30.1], [301, 60.3], [21.3, 70.2]];
+        $liste = $this->daten($this->speichern($c, [
+            ['id' => null, 'ecken' => $ecken, 'reihenfolge' => 1, 'typ' => 'schwelle', 'datei' => 'datei_0'],
+            ['id' => null, 'ecken' => [[5, 100], [55, 100], [55, 150], [5, 150]], 'reihenfolge' => 2, 'datei' => 'datei_1'],
+        ], ['datei_0' => self::jpeg($tmp, 280, 30), 'datei_1' => self::jpeg($tmp . '2', 50, 50)]));
+        $this->assertSame(['schwelle', 'stein'], array_column($liste, 'typ'), 'ohne Angabe: stein');
+        $this->assertEquals($ecken, json_decode($this->wert('SELECT ecken FROM verlegeort_foto_zuschnitte WHERE id = ?', [$liste[0]['id']]), true));
+
+        // Typ ändern beim Aktualisieren
+        $liste = $this->daten($this->speichern($c, [
+            ['id' => $liste[0]['id'], 'ecken' => $ecken, 'reihenfolge' => 1, 'typ' => 'stein'],
+        ]));
+        $this->assertSame('stein', $liste[0]['typ']);
+
+        $this->assertSame(422, $this->speichern($c, [['id' => null, 'ecken' => $ecken, 'typ' => 'platte', 'datei' => 'datei_0']],
+            ['datei_0' => $tmp])['status'], 'unbekannter Typ');
+    }
+
     public function testSpeichernAktualisierenLoeschen(): void
     {
         $c = $this->editor();
@@ -321,5 +343,70 @@ final class ZuschnittApiTest extends ApiTestCase
 
         $r = $c->post($url, ['eintraege' => [['zuschnitt_id' => $a, 'aktion' => 'bestand', 'stein_id' => $this->bestandStein]]]);
         $this->assertSame(422, $r['status'], 'Zuschnitt schon zugeordnet');
+    }
+
+    public function testSchwelleErkennenUndAnlegen(): void
+    {
+        $c = $this->editor();
+        $tmp = sys_get_temp_dir() . '/stst-schw-' . getmypid() . '.jpg';
+        [$a, $b] = array_column($this->daten($this->speichern($c, [
+            ['id' => null, 'ecken' => [[5, 5], [305, 5], [305, 35], [5, 35]], 'reihenfolge' => 1, 'typ' => 'schwelle', 'datei' => 'datei_0'],
+            ['id' => null, 'ecken' => [[5, 100], [65, 100], [65, 160], [5, 160]], 'reihenfolge' => 2, 'datei' => 'datei_1'],
+        ], ['datei_0' => self::jpeg($tmp, 300, 30), 'datei_1' => self::jpeg($tmp . '2', 60, 60)])), 'id');
+        $bekannt = Fabrik::person(['vorname' => 'Ida', 'nachname' => 'Rosenthal']);
+
+        // Manifest: typ je Zuschnitt
+        $manifest = self::zipManifest($c->get("/verlegeorte/{$this->ort}/zuschnitte.zip"))[0];
+        $this->assertSame(['schwelle', 'stein'], array_column($manifest['zuschnitte'], 'typ'));
+
+        // Erkennung mit Schwelle und genannten Personen importieren → Vorschlag „neue Schwelle“ mit Personentreffern
+        $d = $this->daten($c->post("/verlegeorte/{$this->ort}/inschriften", [
+            'format' => 'stolpersteine-inschriften/2', 'instanz' => ['id' => 'test-instanz', 'name' => 'Test'], 'verlegeort_id' => $this->ort,
+            'zuschnitte' => [
+                ['zuschnitt_id' => $a, 'typ' => 'schwelle', 'bezeichnung' => 'Israelitisches Altenheim', 'inschrift' => "Aus diesem Altenheim\nwurden 1942 deportiert",
+                 'felder' => ['einleitung' => 'Aus diesem Altenheim'], 'personen_vorschlag' => [
+                     ['vorname' => 'Ida', 'nachname' => 'Rosenthal'], ['vorname' => 'Kurt', 'nachname' => 'Unbekannt'], ['vorname' => 'ohne'],
+                 ]],
+                ['zuschnitt_id' => $b, 'typ' => 'stein', 'inschrift' => "Hier wohnte\nMax Cohn", 'felder' => ['vorname' => 'Max', 'nachname' => 'Cohn'], 'bestand_stein_id' => $this->bestandStein],
+            ],
+        ]));
+        $v = $d['vorschlaege'][$a];
+        $this->assertSame('schwelle', $v['art']);
+        $this->assertCount(2, $v['personen_vorschlag'], 'Vorschlag ohne Nachnamen verworfen');
+        $this->assertSame([$bekannt], array_map('intval', array_column($v['personen_vorschlag'][0]['treffer'], 'id')));
+        $this->assertSame([], $v['personen_vorschlag'][1]['treffer']);
+        $this->assertSame($this->bestandStein, $d['vorschlaege'][$b]['stein_id'], 'Stein wird nicht mit Schwellen verglichen');
+
+        $url = "/verlegeorte/{$this->ort}/zuordnen";
+        $this->assertSame(422, $c->post($url, ['eintraege' => [['zuschnitt_id' => $a, 'aktion' => 'schwelle', 'bezeichnung' => ' ']]])['status'], 'Bezeichnung fehlt');
+        $this->assertSame(422, $c->post($url, ['eintraege' => [['zuschnitt_id' => $b, 'aktion' => 'bestand', 'stein_id' => $this->bestandStein,
+            'personen' => [['person_id' => $bekannt]]]]])['status'], 'Personen nur an Schwellen');
+
+        $this->daten($c->post($url, ['eintraege' => [
+            ['zuschnitt_id' => $a, 'aktion' => 'schwelle', 'bezeichnung' => 'Israelitisches Altenheim', 'foto' => true, 'inschrift' => true,
+             'inschrift_text' => "Aus diesem Altenheim\nwurden 1942 deportiert",
+             'personen' => [['person_id' => $bekannt], ['neu' => ['vorname' => 'Kurt', 'nachname' => 'Unbekannt', 'jahrgang' => 1890]]]],
+        ]]));
+        $s = $this->zeile("SELECT * FROM stolpersteine WHERE typ = 'schwelle' AND verlegeort_id = ?", [$this->ort]);
+        $this->assertSame('Israelitisches Altenheim', $s['bezeichnung']);
+        $this->assertNull($s['person_id']);
+        $this->assertSame('neu', $s['status']);
+        $this->assertStringContainsString('Stolperschwelle', (string) $s['foto_pfad']);
+        $this->assertSame(['Rosenthal', 'Unbekannt'], array_column(
+            $this->zeilen('SELECT p.nachname FROM stolperstein_personen sp JOIN personen p ON p.id = sp.person_id WHERE sp.stolperstein_id = ? ORDER BY sp.reihenfolge', [$s['id']]), 'nachname'));
+
+        // Zweites Foto derselben Schwelle: wird über die Bezeichnung als Bestand erkannt, verknüpfte Person ist markiert
+        [$foto2, $z2] = $this->zweitesFoto($c);
+        $d = $this->daten($c->post("/verlegeorte/{$this->ort}/inschriften", [
+            'format' => 'stolpersteine-inschriften/2', 'instanz' => ['id' => 'test-instanz', 'name' => 'Test'], 'verlegeort_id' => $this->ort,
+            'zuschnitte' => [['zuschnitt_id' => $z2, 'typ' => 'schwelle', 'bezeichnung' => 'Altenheim', 'inschrift' => null,
+                              'felder' => [], 'personen_vorschlag' => [['vorname' => 'Ida', 'nachname' => 'Rosenthal']]]],
+        ]));
+        $v = $d['vorschlaege'][$z2];
+        $this->assertSame('bestand_sicher', $v['art']);
+        $this->assertSame((int) $s['id'], $v['stein_id']);
+        $this->assertSame($bekannt, $v['personen_vorschlag'][0]['verknuepft_id']);
+        $bestand = array_values(array_filter($d['bestand'], fn($x) => $x['typ'] === 'schwelle'));
+        $this->assertSame('Ida Rosenthal, Kurt Unbekannt', $bestand[0]['personen']);
     }
 }

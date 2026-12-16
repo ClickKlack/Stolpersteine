@@ -61,6 +61,41 @@ describe('Rahmen-Geometrie', () => {
         expect(e).toEqual([[1.2, 2], [10.1, 2], [10.1, 20], [1.2, 20]]);
         expect(seite._ausEcken(e)).toEqual({ x0: 1.2, y0: 2, x1: 10.1, y1: 20 });
     });
+    it('_zuEcken dreht um die Mitte, _eckenGeometrie liefert Rechteck und Winkel zurück', () => {
+        const r = { x0: 0, y0: 40, x1: 200, y1: 60 };
+        const e = seite._zuEcken(r, 10);
+        // Mitte bleibt, oben rechts liegt tiefer als oben links (im Uhrzeigersinn, y nach unten)
+        expect((e[0][0] + e[2][0]) / 2).toBeCloseTo(100, 1);
+        expect((e[0][1] + e[2][1]) / 2).toBeCloseTo(50, 1);
+        expect(e[1][1]).toBeGreaterThan(e[0][1]);
+        const g = seite._eckenGeometrie(e);
+        expect(g.winkel).toBeCloseTo(10, 1);
+        expect(g.r.x1 - g.r.x0).toBeCloseTo(200, 0);
+        expect(g.r.y1 - g.r.y0).toBeCloseTo(20, 0);
+    });
+    it('_eckenGeometrie: achsparallele Altdaten bleiben unverändert, auch in anderer Eckenreihenfolge', () => {
+        expect(seite._eckenGeometrie([[10, 20], [50, 20], [50, 30], [10, 30]])).toEqual({ r: { x0: 10, y0: 20, x1: 50, y1: 30 }, winkel: 0 });
+        // nach Drehen des Fotos um 90°: Ecken beginnen an anderer Stelle
+        expect(seite._eckenGeometrie([[50, 20], [50, 30], [10, 30], [10, 20]])).toEqual({ r: { x0: 10, y0: 20, x1: 50, y1: 30 }, winkel: 0 });
+    });
+    it('_eckenGeometrie bringt den Winkel auf ±45° und tauscht dann Breite/Höhe', () => {
+        // Rechteck 200×20, um 5° gedreht, Ecken um eine Position verschoben (Start oben rechts)
+        const e = seite._zuEcken({ x0: 0, y0: 40, x1: 200, y1: 60 }, 5);
+        const g = seite._eckenGeometrie([e[1], e[2], e[3], e[0]]);
+        expect(g.winkel).toBeCloseTo(5, 1);
+        expect(g.r.x1 - g.r.x0).toBeCloseTo(200, 0);
+    });
+    it('_schwellenRahmen: lange, flache Fläche → Schwelle mit Winkel; zu steil oder kurz → null', () => {
+        const rr = (w, h, angle) => ({ center: { x: 500, y: 300 }, size: { width: w, height: h }, angle });
+        const s = seite._schwellenRahmen(rr(800, 80, 3), 10, 0.9);
+        expect(s.winkel).toBe(3);
+        expect(s.r.x1 - s.r.x0).toBeGreaterThan(800);
+        // opencv meldet Hochkant-Breite mit 90° Winkel: wird zu −2°
+        expect(seite._schwellenRahmen(rr(80, 800, 88), 10, 0.9).winkel).toBe(-2);
+        expect(seite._schwellenRahmen(rr(800, 80, 30), 10, 0.9)).toBeNull();
+        expect(seite._schwellenRahmen(rr(300, 100, 0), 3, 0.9)).toBeNull();
+        expect(seite._schwellenRahmen(rr(800, 80, 0), 10, 0.4)).toBeNull();
+    });
     it('_innerhalb schließt den Rand ein', () => {
         const q = { x0: 0, y0: 0, x1: 10, y1: 10 };
         expect(seite._innerhalb([10, 10], q)).toBe(true);
@@ -91,5 +126,27 @@ describe('_positionsFoto (Übersichtsfoto für Rasterpositionen)', () => {
     it('behält die bisherige Wahl, solange das Foto Zuschnitte hat', () => {
         expect(seite._positionsFoto([z(3), z(5), z(5)], 3)).toBe(3);
         expect(seite._positionsFoto([z(5), z(5)], 3)).toBe(5);
+    });
+});
+
+describe('Stolperschwellen in der Zuordnung', () => {
+    const vorschlag = [
+        { vorschlag: { vorname: 'Ida', nachname: 'Rosenthal', jahrgang: null }, treffer: [{ id: 7 }], verknuepft_id: null, wahl: '7' },
+        { vorschlag: { vorname: 'Kurt', nachname: 'Neu', jahrgang: 1890 }, treffer: [], verknuepft_id: null, wahl: 'neu' },
+        { vorschlag: { vorname: 'Ohne', nachname: 'Wahl' }, treffer: [], verknuepft_id: null, wahl: '' },
+        { vorschlag: { vorname: 'Schon', nachname: 'Da' }, treffer: [], verknuepft_id: 3, wahl: '3' },
+    ];
+    it('_schwellenPersonen schickt nur bestätigte, noch nicht verknüpfte Personen', () => {
+        seite.bestand = [];
+        expect(seite._schwellenPersonen({ aktion: 'schwelle', personenVorschlag: vorschlag })).toEqual([
+            { person_id: 7 },
+            { neu: { vorname: 'Kurt', nachname: 'Neu', jahrgang: 1890 } },
+        ]);
+    });
+    it('Personen nur bei Schwellen (neu oder Bestandsschwelle)', () => {
+        seite.bestand = [{ stein_id: 1, typ: 'stein' }, { stein_id: 2, typ: 'schwelle', bezeichnung: 'Landgericht' }];
+        expect(seite._schwellenPersonen({ aktion: 'bestand', stein_id: 1, personenVorschlag: vorschlag })).toEqual([]);
+        expect(seite._schwellenPersonen({ aktion: 'bestand', stein_id: 2, personenVorschlag: vorschlag })).toHaveLength(2);
+        expect(seite.bestandName(seite.bestand[1])).toBe('Stolperschwelle: Landgericht');
     });
 });

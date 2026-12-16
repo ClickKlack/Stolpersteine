@@ -154,7 +154,8 @@ class ZuschnittHandler extends BaseHandler
     }
 
     // POST /verlegeort-fotos/{id}/zuschnitte  (multipart)
-    //   zuschnitte = JSON [{ id: int|null, ecken: [[x,y]×4], reihenfolge: int, datei: "<Feldname>"|null }]
+    //   zuschnitte = JSON [{ id: int|null, ecken: [[x,y]×4], reihenfolge: int, typ: stein|schwelle, datei: "<Feldname>"|null }]
+    //   ecken: oben links, oben rechts, unten rechts, unten links – bei gedrehten Rahmen (Schwelle) entsprechend gedreht
     //   <Feldname> = JPEG des entzerrten Zuschnitts (Pflicht bei neuen, optional bei geänderten)
     // Gleicht die Zuschnitte des Fotos mit der Liste ab: neue anlegen, vorhandene aktualisieren,
     // nicht mehr enthaltene löschen.
@@ -191,10 +192,15 @@ class ZuschnittHandler extends BaseHandler
             if ($zid === null && $datei === null) {
                 Response::error('Für neue Zuschnitte fehlt die Bilddatei (Eintrag ' . ($i + 1) . ').', 422);
             }
+            $typ = (string) ($eintrag['typ'] ?? 'stein');
+            if (!in_array($typ, ['stein', 'schwelle'], true)) {
+                Response::error('Unbekannter Typ „' . $typ . '“ (Eintrag ' . ($i + 1) . ').', 422);
+            }
             $eintraege[] = [
                 'id'          => $zid,
                 'ecken'       => $ecken,
                 'reihenfolge' => (int) ($eintrag['reihenfolge'] ?? $i + 1),
+                'typ'         => $typ,
                 'datei'       => $datei,
             ];
         }
@@ -210,13 +216,13 @@ class ZuschnittHandler extends BaseHandler
             }
 
             if ($e['id'] === null) {
-                $behalten[] = $this->repo->create($fotoId, $pfad, $e['ecken'], $e['reihenfolge'], $user['benutzername']);
+                $behalten[] = $this->repo->create($fotoId, $pfad, $e['ecken'], $e['reihenfolge'], $user['benutzername'], $e['typ']);
                 $neuAngelegt++;
                 continue;
             }
 
             $alt = $vorhanden[$e['id']];
-            $this->repo->update($e['id'], $e['ecken'], $e['reihenfolge'], $pfad, $user['benutzername']);
+            $this->repo->update($e['id'], $e['ecken'], $e['reihenfolge'], $pfad, $user['benutzername'], $e['typ']);
             if ($pfad !== null && $alt['dateipfad'] !== $pfad) {
                 $this->dateiService->delete($alt['dateipfad']);
                 $geaendert++;
@@ -295,8 +301,10 @@ class ZuschnittHandler extends BaseHandler
     }
 
     // POST /verlegeort-fotos/{id}/zuordnen
-    // { eintraege: [{ zuschnitt_id, aktion: bestand|person|neu|ueberspringen, stein_id, person_id,
+    // { eintraege: [{ zuschnitt_id, aktion: bestand|person|neu|schwelle|ueberspringen, stein_id, person_id,
     //                 foto: bool, inschrift: bool, inschrift_text, person: {titel, vorname, nachname, geburtsname, jahrgang},
+    //                 bezeichnung (nur schwelle),
+    //                 personen: [{person_id} | {neu: {titel, vorname, nachname, geburtsname, jahrgang}}] (schwelle bzw. Bestandsschwelle),
     //                 pos_x, pos_y }] }
     public function zuordnen(array $params): void
     {
@@ -408,6 +416,7 @@ class ZuschnittHandler extends BaseHandler
                 'zuschnitt_id'    => (int) $z['id'],
                 'datei'           => $datei,
                 'reihenfolge'     => (int) $z['reihenfolge'],
+                'typ'             => $z['typ'] ?? 'stein',
                 'stolperstein_id' => $z['stolperstein_id'] !== null ? (int) $z['stolperstein_id'] : null,
             ];
             if ($proOrt) {
@@ -604,6 +613,16 @@ class ZuschnittHandler extends BaseHandler
                     if (!empty($e['inschrift']) && trim((string) ($e['inschrift_text'] ?? '')) !== '') {
                         $steinInschrift[$steinId] = true;
                     }
+                    if (!empty($e['personen']) && ($bestand[$steinId]['typ'] ?? 'stein') !== 'schwelle') {
+                        Response::error("$nr: Personen lassen sich nur einer Stolperschwelle zuordnen.", 422);
+                    }
+                    $this->schwellenPersonenPruefen($e['personen'] ?? [], $nr, $personRepo);
+                    break;
+                case 'schwelle':
+                    if (trim((string) ($e['bezeichnung'] ?? '')) === '') {
+                        Response::error("$nr: Für eine Stolperschwelle ist die Bezeichnung nötig.", 422);
+                    }
+                    $this->schwellenPersonenPruefen($e['personen'] ?? [], $nr, $personRepo);
                     break;
                 case 'person':
                     $personId = (int) ($e['person_id'] ?? 0);
@@ -629,7 +648,7 @@ class ZuschnittHandler extends BaseHandler
         $kopien       = [];   // bei Fehler wieder löschen
         $altDateien   = [];   // nach Erfolg löschen (ersetzte Stein-Fotos)
         $indexUpdate  = [];
-        $zaehler      = ['bestand' => 0, 'foto' => 0, 'inschrift' => 0, 'person' => 0, 'neu' => 0];
+        $zaehler      = ['bestand' => 0, 'foto' => 0, 'inschrift' => 0, 'person' => 0, 'neu' => 0, 'schwelle' => 0, 'verknuepft' => 0];
         $protokoll    = [];
 
         $pdo->beginTransaction();
@@ -646,9 +665,11 @@ class ZuschnittHandler extends BaseHandler
                 if ($aktion === 'bestand') {
                     $steinId = (int) $e['stein_id'];
                     $alt     = $steinRepo->findById($steinId);
-                    $name    = trim(($alt['vorname'] ?? '') . '_' . ($alt['nachname'] ?? '')) ?: 'stein';
+                    $name    = ($alt['typ'] ?? 'stein') === 'schwelle'
+                        ? 'Stolperschwelle_' . ($alt['bezeichnung'] ?? 'schwelle')
+                        : 'Stolperstein_' . (trim(($alt['vorname'] ?? '') . '_' . ($alt['nachname'] ?? '')) ?: 'stein');
                     if (!empty($e['foto'])) {
-                        $fotoNeu  = $this->fotoService->dateiKopieren($z['dateipfad'], 'Stolperstein_' . $name);
+                        $fotoNeu  = $this->fotoService->dateiKopieren($z['dateipfad'], $name);
                         $kopien[] = $fotoNeu;
                         // Ein Stein hat genau ein Foto: ersetzt der Zuschnitt ein Commons-Foto (z. B. ein Gruppenbild),
                         // wird die Commons-Verknüpfung gelöst (der alte Dateiname steht im Audit-Log)
@@ -668,8 +689,38 @@ class ZuschnittHandler extends BaseHandler
                     }
                     $this->repo->setStein((int) $z['id'], $steinId, $user['benutzername']);
                     AuditRepository::log($user['benutzername'], 'UPDATE', 'stolpersteine', $steinId, $alt, $steinRepo->findById($steinId));
+                    if (!empty($e['personen'])) {
+                        $zaehler['verknuepft'] += $this->schwellenPersonenVerknuepfen($steinId, $e['personen'], $user, $zaehler);
+                        $indexUpdate[$steinId] = true;
+                    }
                     $zaehler['bestand']++;
                     $protokoll[] = ['zuschnitt' => $z['id'], 'bestand' => $steinId];
+                    continue;
+                }
+
+                // Neue Stolperschwelle (ohne Person; genannte Personen nach Bestätigung verknüpfen)
+                if ($aktion === 'schwelle') {
+                    $bezeichnung = trim((string) $e['bezeichnung']);
+                    if (!empty($e['foto'])) {
+                        $fotoNeu  = $this->fotoService->dateiKopieren($z['dateipfad'], 'Stolperschwelle_' . $bezeichnung);
+                        $kopien[] = $fotoNeu;
+                    }
+                    $steinId = $steinRepo->create([
+                        'typ'           => 'schwelle',
+                        'bezeichnung'   => $bezeichnung,
+                        'verlegeort_id' => $ortId,
+                        'inschrift'     => !empty($e['inschrift']) ? $text : null,
+                        'pos_x'         => isset($e['pos_x']) ? (int) $e['pos_x'] : null,
+                        'pos_y'         => isset($e['pos_y']) ? (int) $e['pos_y'] : null,
+                        'foto_pfad'     => $fotoNeu,
+                        'status'        => 'neu',
+                    ] + ($fotoNeu !== null ? $lizenz : []), $user['benutzername']);
+                    $this->repo->setStein((int) $z['id'], $steinId, $user['benutzername']);
+                    AuditRepository::log($user['benutzername'], 'INSERT', 'stolpersteine', $steinId, null, $steinRepo->findById($steinId));
+                    $zaehler['verknuepft'] += $this->schwellenPersonenVerknuepfen($steinId, $e['personen'] ?? [], $user, $zaehler);
+                    $indexUpdate[$steinId] = true;
+                    $zaehler['schwelle']++;
+                    $protokoll[] = ['zuschnitt' => $z['id'], 'schwelle_neu' => $steinId];
                     continue;
                 }
 
@@ -679,19 +730,8 @@ class ZuschnittHandler extends BaseHandler
                     $person   = $personRepo->findById($personId);
                     $zaehler['person']++;
                 } else {
-                    $p   = $e['person'] ?? [];
-                    $jg  = isset($p['jahrgang']) && preg_match('/^\d{4}$/', (string) $p['jahrgang']) ? (int) $p['jahrgang'] : null;
-                    $personId = $personRepo->create([
-                        'titel'                    => $this->leerAlsNull($p['titel'] ?? null),
-                        'vorname'                  => $this->leerAlsNull($p['vorname'] ?? null),
-                        'nachname'                 => trim((string) $p['nachname']),
-                        'geburtsname'              => $this->leerAlsNull($p['geburtsname'] ?? null),
-                        'geburtsdatum'             => $jg !== null ? sprintf('%04d-01-01', $jg) : null,
-                        'geburtsdatum_genauigkeit' => $jg !== null ? 'jahr' : null,
-                        'status'                   => 'validierung',
-                    ], $user['benutzername']);
-                    $person = $personRepo->findById($personId);
-                    AuditRepository::log($user['benutzername'], 'INSERT', 'personen', $personId, null, $person);
+                    $personId = $this->personAnlegen($e['person'] ?? [], $personRepo, $user);
+                    $person   = $personRepo->findById($personId);
                     $zaehler['neu']++;
                 }
                 $name = trim(($person['vorname'] ?? '') . '_' . ($person['nachname'] ?? '')) ?: 'stein';
@@ -794,6 +834,65 @@ class ZuschnittHandler extends BaseHandler
 
     // --- Hilfsmethoden ---
 
+    /** Personen für eine Schwelle prüfen: vorhandene (person_id) oder neu (Nachname nötig) */
+    private function schwellenPersonenPruefen(mixed $personen, string $nr, PersonRepository $personRepo): void
+    {
+        if (!is_array($personen)) {
+            Response::error("$nr: personen muss eine Liste sein.", 422);
+        }
+        foreach ($personen as $j => $p) {
+            if (isset($p['person_id'])) {
+                if ($personRepo->findById((int) $p['person_id']) === null) {
+                    Response::error("$nr: Person " . (int) $p['person_id'] . ' nicht gefunden.', 422);
+                }
+            } elseif (!is_array($p['neu'] ?? null) || trim((string) ($p['neu']['nachname'] ?? '')) === '') {
+                Response::error("$nr: Genannte Person " . ($j + 1) . ' braucht eine Person oder einen Nachnamen.', 422);
+            }
+        }
+    }
+
+    /** Neue Person aus Feldern der Maske anlegen (Status validierung) */
+    private function personAnlegen(array $p, PersonRepository $personRepo, array $user): int
+    {
+        $jg = isset($p['jahrgang']) && preg_match('/^\d{4}$/', (string) $p['jahrgang']) ? (int) $p['jahrgang'] : null;
+        $personId = $personRepo->create([
+            'titel'                    => $this->leerAlsNull($p['titel'] ?? null),
+            'vorname'                  => $this->leerAlsNull($p['vorname'] ?? null),
+            'nachname'                 => trim((string) $p['nachname']),
+            'geburtsname'              => $this->leerAlsNull($p['geburtsname'] ?? null),
+            'geburtsdatum'             => $jg !== null ? sprintf('%04d-01-01', $jg) : null,
+            'geburtsdatum_genauigkeit' => $jg !== null ? 'jahr' : null,
+            'status'                   => 'validierung',
+        ], $user['benutzername']);
+        AuditRepository::log($user['benutzername'], 'INSERT', 'personen', $personId, null, $personRepo->findById($personId));
+        return $personId;
+    }
+
+    /** Bestätigte Personen mit einer Schwelle verknüpfen (neue vorher anlegen); liefert die Anzahl */
+    private function schwellenPersonenVerknuepfen(int $steinId, array $personen, array $user, array &$zaehler): int
+    {
+        if ($personen === []) {
+            return 0;
+        }
+        $personRepo = new PersonRepository();
+        $steinRepo  = new StolpersteinRepository();
+        $alt        = $steinRepo->personenFuer($steinId);
+        $anzahl     = 0;
+        foreach ($personen as $p) {
+            if (isset($p['person_id'])) {
+                $personId = (int) $p['person_id'];
+            } else {
+                $personId = $this->personAnlegen($p['neu'], $personRepo, $user);
+                $zaehler['neu']++;
+            }
+            $steinRepo->personVerknuepfen($steinId, $personId, null, $user['benutzername']);
+            $anzahl++;
+        }
+        AuditRepository::log($user['benutzername'], 'UPDATE', 'stolperstein_personen', $steinId, ['personen' => $alt], ['personen' => $steinRepo->personenFuer($steinId)]);
+        Logger::get()->info('Personen mit Stolperschwelle verknüpft', ['stein_id' => $steinId, 'anzahl' => $anzahl, 'von' => $user['benutzername']]);
+        return $anzahl;
+    }
+
     /** Lizenz und Aufnahmedatum eines Zuschnitts = die des Ausgangsfotos */
     private function lizenzVomFoto(array $foto): array
     {
@@ -843,6 +942,22 @@ class ZuschnittHandler extends BaseHandler
                 'schicksal'   => array_values(array_filter(array_map($text, is_array($f['schicksal'] ?? null) ? $f['schicksal'] : []))),
             ],
             'unsicher'         => array_values(array_filter(array_map($text, is_array($e['unsicher'] ?? null) ? $e['unsicher'] : []))),
+            // Stolperschwellen: Typ, Vorschlag für die Bezeichnung und genannte Personen
+            'typ'                => in_array($e['typ'] ?? null, ['stein', 'schwelle'], true) ? $e['typ'] : null,
+            'bezeichnung'        => $text($e['bezeichnung'] ?? null),
+            'personen_vorschlag' => array_values(array_filter(array_map(function ($p) use ($text) {
+                if (!is_array($p) || $text($p['nachname'] ?? null) === null) {
+                    return null;
+                }
+                $jg = $p['jahrgang'] ?? null;
+                return [
+                    'titel'       => $text($p['titel'] ?? null),
+                    'vorname'     => $text($p['vorname'] ?? null),
+                    'nachname'    => $text($p['nachname']),
+                    'geburtsname' => $text($p['geburtsname'] ?? null),
+                    'jahrgang'    => is_numeric($jg) ? (int) $jg : null,
+                ];
+            }, is_array($e['personen_vorschlag'] ?? null) ? $e['personen_vorschlag'] : []))),
             'bestand_stein_id' => isset($e['bestand_stein_id']) && is_numeric($e['bestand_stein_id']) ? (int) $e['bestand_stein_id'] : null,
             'importiert_am'    => date('c'),
         ];

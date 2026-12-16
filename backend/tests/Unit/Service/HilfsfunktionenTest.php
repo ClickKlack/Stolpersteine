@@ -38,6 +38,19 @@ final class HilfsfunktionenTest extends TestCase
         $this->assertSame('sicher', ZuordnungService::vergleichen(['vorname' => 'AENNCHEN', 'nachname' => 'OELZE', 'jahrgang' => '1892'], $person)['stufe']);
     }
 
+    public function testSchwelleVergleichen(): void
+    {
+        $schwelle = ['bezeichnung' => 'Landgericht Magdeburg', 'inschrift' => "In diesem Gebäude\nwurden Menschen\nverurteilt und entrechtet"];
+        $this->assertSame('sicher', ZuordnungService::schwelleVergleichen(['bezeichnung' => 'Landgericht', 'inschrift' => null], $schwelle)['stufe'],
+            'Bezeichnung enthalten, keine Inschrift erkannt');
+        $this->assertSame('sicher', ZuordnungService::schwelleVergleichen(['bezeichnung' => 'Justizgebäude',
+            'inschrift' => "IN DIESEM GEBÄUDE\nWURDEN MENSCHEN\nVERURTEILT UND ENTRECHTET"], $schwelle)['stufe'], 'Inschrift fast gleich');
+        $this->assertSame('unsicher', ZuordnungService::schwelleVergleichen(['bezeichnung' => 'Landgericht Magdeburg',
+            'inschrift' => 'Hier lebten Kinder des Waisenhauses'], $schwelle)['stufe'], 'gleiche Bezeichnung, andere Inschrift');
+        $this->assertNull(ZuordnungService::schwelleVergleichen(['bezeichnung' => 'Waisenhaus',
+            'inschrift' => 'Hier lebten Kinder des Waisenhauses'], $schwelle)['stufe']);
+    }
+
     public function testPunktDrehen(): void
     {
         // Bild 400×300, Punkt (10, 20)

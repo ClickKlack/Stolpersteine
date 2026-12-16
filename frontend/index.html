@@ -3077,6 +3077,17 @@
                                                 <div class="erf-eintrag-info">
                                                     <span x-show="r.stein" x-text="'→ ' + r.stein" style="font-size:0.75rem;"></span>
                                                     <span x-show="r.geaendert" style="font-size:0.7rem; color:#c0392b;">geändert</span>
+                                                    <button type="button" class="outline erf-typ" :class="{ 'erf-typ-schwelle': r.typ === 'schwelle' }"
+                                                            @click.stop="typUmschalten(r.key)"
+                                                            :title="r.typ === 'schwelle' ? 'Als Stolperstein markieren' : 'Als Stolperschwelle markieren'"
+                                                            x-text="r.typ === 'schwelle' ? 'Schwelle' : 'Stein'"></button>
+                                                    <div x-show="r.key === auswahl || r.typ === 'schwelle' || !!r.winkel" class="erf-winkel" @click.stop>
+                                                        <button type="button" class="outline" @click="winkelAendern(r.key, (r.winkel || 0) - 0.5)" title="Gegen den Uhrzeigersinn drehen (Taste [)">↺</button>
+                                                        <input type="range" min="-15" max="15" step="0.5" :value="r.winkel || 0"
+                                                               @input="winkelAendern(r.key, $event.target.value)" aria-label="Drehung in Grad">
+                                                        <button type="button" class="outline" @click="winkelAendern(r.key, (r.winkel || 0) + 0.5)" title="Im Uhrzeigersinn drehen (Taste ])">↻</button>
+                                                        <span x-text="(r.winkel || 0).toFixed(1).replace('.', ',') + '°'"></span>
+                                                    </div>
                                                     <div style="display:flex; gap:0.25rem; margin-top:auto;">
                                                         <button type="button" class="outline" @click.stop="randAendern(r.key, -0.03)" title="Rand verkleinern">Rand −</button>
                                                         <button type="button" class="outline" @click.stop="randAendern(r.key, 0.03)" title="Rand vergrößern">Rand +</button>
@@ -3143,7 +3154,7 @@
 
                                 <div class="erf-karten">
                                     <template x-for="(e, i) in zuordnung" :key="e.id">
-                                        <article class="erf-karte" :class="'erf-art-' + e.art">
+                                        <article class="erf-karte" :class="['erf-art-' + e.art, (e.typ === 'schwelle' || (e.erk && e.erk.typ === 'schwelle')) ? 'erf-typ-schwelle' : '']">
                                             <div class="erf-karte-kopf">
                                                 <span class="erf-nr" x-text="i + 1"></span>
                                                 <span x-show="fotos.length > 1" class="erf-badge" x-text="'Foto ' + fotoNummer(e.foto_id)"></span>
@@ -3178,6 +3189,7 @@
                                                                 <option value="bestand" :disabled="bestand.length === 0">Vorhandener Stein an diesem Ort</option>
                                                                 <option value="person" :disabled="e.personen.length === 0">Neuer Stein für vorhandene Person</option>
                                                                 <option value="neu">Person und Stein neu anlegen</option>
+                                                                <option value="schwelle">Als Stolperschwelle anlegen</option>
                                                                 <option value="ueberspringen">Überspringen</option>
                                                             </select>
 
@@ -3188,7 +3200,7 @@
                                                                         <option value="">— Stein wählen —</option>
                                                                         <template x-for="b in bestand" :key="b.stein_id">
                                                                             <option :value="b.stein_id" :selected="Number(b.stein_id) === Number(e.stein_id)"
-                                                                                    x-text="personName(b) + (kandidatStufe(e, b.stein_id) === 'sicher' ? '  ✓' : kandidatStufe(e, b.stein_id) ? '  ?' : '')"></option>
+                                                                                    x-text="bestandName(b) + (kandidatStufe(e, b.stein_id) === 'sicher' ? '  ✓' : kandidatStufe(e, b.stein_id) ? '  ?' : '')"></option>
                                                                         </template>
                                                                     </select>
                                                                     <template x-if="bestandStein(e.stein_id)">
@@ -3242,12 +3254,43 @@
                                                                 </div>
                                                             </template>
 
+                                                            <!-- Neue Stolperschwelle -->
+                                                            <template x-if="e.aktion === 'schwelle'">
+                                                                <div class="erf-person">
+                                                                    <input type="text" x-model="e.bezeichnung" placeholder="Bezeichnung der Schwelle *" class="erf-klein" style="flex:1 1 100%;">
+                                                                </div>
+                                                            </template>
+
                                                             <!-- Neuer Stein: Foto/Inschrift/Position -->
-                                                            <template x-if="e.aktion === 'person' || e.aktion === 'neu'">
+                                                            <template x-if="e.aktion === 'person' || e.aktion === 'neu' || e.aktion === 'schwelle'">
                                                                 <div class="erf-optionen">
                                                                     <label><input type="checkbox" x-model="e.foto"> Foto übernehmen</label>
                                                                     <label x-show="!!e.inschrift_text"><input type="checkbox" x-model="e.inschrift"> Inschrift übernehmen</label>
                                                                     <span x-show="e.pos" x-text="e.pos ? 'Position Sp. ' + e.pos.x + ' / Z. ' + e.pos.y : ''" style="color:var(--pico-muted-color);"></span>
+                                                                </div>
+                                                            </template>
+
+                                                            <!-- Auf der Schwelle genannte Personen: erst nach Bestätigung verknüpfen -->
+                                                            <template x-if="istSchwellenEintrag(e) && e.personenVorschlag.length">
+                                                                <div class="erf-schwellen-personen">
+                                                                    <strong>Genannte Personen</strong>
+                                                                    <template x-for="(p, pi) in e.personenVorschlag" :key="pi">
+                                                                        <div class="erf-schwellen-person">
+                                                                            <span x-text="personName(p.vorschlag)"></span>
+                                                                            <template x-if="p.verknuepft_id">
+                                                                                <span style="color:var(--pico-muted-color);">schon verknüpft</span>
+                                                                            </template>
+                                                                            <template x-if="!p.verknuepft_id">
+                                                                                <select x-model="p.wahl" class="erf-klein">
+                                                                                    <option value="">nicht verknüpfen</option>
+                                                                                    <template x-for="t in p.treffer" :key="t.id">
+                                                                                        <option :value="String(t.id)" x-text="'→ ' + personName(t) + (t.orte ? ' – ' + t.orte : '') + (t.stufe === 'sicher' ? '  ✓' : '  ?')"></option>
+                                                                                    </template>
+                                                                                    <option value="neu">Person neu anlegen</option>
+                                                                                </select>
+                                                                            </template>
+                                                                        </div>
+                                                                    </template>
                                                                 </div>
                                                             </template>
 

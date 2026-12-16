@@ -1526,6 +1526,61 @@ tr.tr-clickable:hover td {
     padding: 0.1rem 0.45rem;
 }
 
+/* Zuordnung: auf der Schwelle genannte Personen */
+.erf-schwellen-personen {
+    margin: 0.4rem 0;
+    font-size: 0.8rem;
+}
+
+.erf-schwellen-person {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.25rem;
+}
+
+.erf-schwellen-person > span:first-child {
+    min-width: 10rem;
+}
+
+.erf-schwellen-person select {
+    margin: 0;
+    flex: 1;
+}
+
+/* Rahmentyp und Drehung */
+.erf-eintrag-info .erf-typ {
+    align-self: flex-start;
+    margin: 0.15rem 0;
+    font-size: 0.7rem;
+    padding: 0 0.4rem;
+}
+
+.erf-eintrag-info .erf-typ.erf-typ-schwelle {
+    background: #8e44ad;
+    border-color: #8e44ad;
+    --pico-color: #fff;
+    color: #fff;
+}
+
+.erf-winkel {
+    display: flex;
+    align-items: center;
+    gap: 0.2rem;
+    font-size: 0.7rem;
+    margin-bottom: 0.2rem;
+}
+
+.erf-winkel input[type="range"] {
+    margin: 0;
+    flex: 1;
+    min-width: 3rem;
+}
+
+.erf-eintrag-info .erf-winkel button {
+    padding: 0 0.3rem;
+}
+
 .erf-skill {
     margin-top: 1rem;
     padding-top: 0.75rem;
@@ -1558,6 +1613,12 @@ tr.tr-clickable:hover td {
 .erf-badge-bestand_unsicher { background: #fdebd0; color: #a04000; }
 .erf-badge-person           { background: #d6eaf8; color: #1f618d; }
 .erf-badge-neu              { background: #e8daef; color: #6c3483; }
+.erf-badge-schwelle         { background: #e8daef; color: #6c3483; }
+.erf-karte.erf-art-schwelle         { border-left-color: #8e44ad; }
+/* Schwellen sind lang: Bild über die ganze Kartenbreite */
+.erf-karte.erf-typ-schwelle .erf-karte-inhalt { flex-direction: column; }
+.erf-karte.erf-typ-schwelle .erf-karte-bild   { width: 100%; height: auto; max-height: 180px; }
+.erf-karte.erf-typ-schwelle .erf-karte-felder { width: 100%; }
 .erf-badge-konflikt         { background: #fadbd8; color: #922b21; }
 .erf-karte-inhalt { display: flex; gap: 0.6rem; align-items: flex-start; }
 .erf-karte-bild { width: 130px; height: 130px; object-fit: contain; background: #222; border-radius: 4px; flex-shrink: 0; }
