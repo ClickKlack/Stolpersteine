@@ -13,7 +13,7 @@ class VerlegeortFotoRepository
 
     private const FELDER = [
         'typ', 'beschreibung', 'reihenfolge', 'hauptbild',
-        'foto_pfad', 'hash', 'wikimedia_commons',
+        'foto_pfad', 'hash', 'wikimedia_commons', 'commons_sha1',
         'foto_lizenz_autor', 'foto_lizenz_name', 'foto_lizenz_url', 'foto_eigenes',
         'aufnahme_datum', 'lat', 'lon',
     ];
@@ -80,6 +80,10 @@ class VerlegeortFotoRepository
         if (!empty($data['foto_pfad'])) {
             $this->benutzt([$id]);   // Frist für das Löschen des Vollbilds (Seite „Speicher“) beginnt
         }
+        if (!empty($data['commons_sha1'])) {
+            $this->pdo->prepare('UPDATE verlegeort_fotos SET commons_geprueft_am = NOW(), geaendert_am = geaendert_am WHERE id = ?')
+                ->execute([$id]);
+        }
         return $id;
     }
 
@@ -96,6 +100,13 @@ class VerlegeortFotoRepository
             }
         }
 
+        if (array_key_exists('commons_sha1', $data)) {
+            $sets[] = 'commons_geprueft_am = ' . ($data['commons_sha1'] !== null ? 'NOW()' : 'NULL');
+        } elseif (array_key_exists('wikimedia_commons', $data)) {
+            // Anderer Commons-Name: gemerkter SHA-1 gehört zur alten Datei (vor der Zuweisung auswerten)
+            array_unshift($sets, 'commons_sha1 = IF(wikimedia_commons <=> ?, commons_sha1, NULL)');
+            array_unshift($params, $data['wikimedia_commons']);
+        }
         if (!empty($data['foto_pfad'])) {
             // Neue oder zurückgeholte Datei: Frist beginnt neu, das Vollbild ist wieder da
             $sets[] = 'zuletzt_benutzt_am = NOW()';

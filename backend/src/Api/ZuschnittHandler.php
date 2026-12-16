@@ -144,7 +144,20 @@ class ZuschnittHandler extends BaseHandler
             Response::error($e->getMessage(), $e->getCode() ?: 500);
         }
 
-        $daten = ['foto_pfad' => $import['foto_pfad'], 'hash' => $import['hash']];
+        $daten = ['foto_pfad' => $import['foto_pfad'], 'hash' => $import['hash'], 'commons_sha1' => $import['commons_sha1']];
+
+        // Vollbild war gelöscht (Seite „Speicher“): Ist es noch dieselbe Datei wie damals? Sonst passen
+        // die gespeicherten Rahmen womöglich nicht mehr (Datei auf Commons überschrieben).
+        $hinweis = null;
+        if (!empty($alt['commons_sha1']) && $import['commons_sha1'] !== null && $alt['commons_sha1'] !== $import['commons_sha1']) {
+            $anzahl  = count($this->repo->findByFoto($id));
+            $hinweis = 'Die Datei auf Commons wurde seit dem letzten Abgleich geändert (anderer SHA-1).'
+                . ($anzahl > 0 ? " Bitte die $anzahl Rahmen der Zuschnitte prüfen." : '');
+            Logger::get()->warning('Arbeitskopie: Commons-Datei weicht vom gemerkten SHA-1 ab', [
+                'foto_id' => $id, 'datei' => $alt['wikimedia_commons'], 'alt' => $alt['commons_sha1'],
+                'neu' => $import['commons_sha1'], 'zuschnitte' => $anzahl,
+            ]);
+        }
         // Lizenzdaten nur ergänzen, nicht überschreiben
         foreach (['foto_lizenz_autor', 'foto_lizenz_name', 'foto_lizenz_url'] as $feld) {
             if (empty($alt[$feld])) {
@@ -163,7 +176,7 @@ class ZuschnittHandler extends BaseHandler
         AuditRepository::log($user['benutzername'], 'UPDATE', 'verlegeort_fotos', $id, $alt, $neu);
         Logger::get()->info('Arbeitskopie von Commons geladen', ['foto_id' => $id, 'datei' => $alt['wikimedia_commons'], 'von' => $user['benutzername']]);
 
-        Response::success($neu + ['datei_vorhanden' => true]);
+        Response::success($neu + ['datei_vorhanden' => true, 'hinweis' => $hinweis]);
     }
 
     /** Liegt die lokale Datei des Fotos wirklich vor? (foto_pfad kann auf eine fehlende Datei zeigen) */

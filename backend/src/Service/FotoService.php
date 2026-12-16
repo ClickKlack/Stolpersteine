@@ -211,7 +211,9 @@ class FotoService
     /**
      * Holt Lizenzdaten und Bild von Commons und speichert das Bild lokal.
      *
-     * @return array{foto_pfad: string, hash: string, wikimedia_commons: string,
+     * Prüft den SHA-1 der heruntergeladenen Datei gegen Commons (sonst FotoException 502).
+     *
+     * @return array{foto_pfad: string, hash: string, wikimedia_commons: string, commons_sha1: ?string,
      *               foto_lizenz_autor: string, foto_lizenz_name: ?string, foto_lizenz_url: ?string}
      */
     public function commonsImport(string $dateiname): array
@@ -222,12 +224,21 @@ class FotoService
         }
         $datei = $this->downloadBild($info['url'], $dateiname);
 
+        // Vollständig und unverändert angekommen? SHA-1 muss dem von Commons gemeldeten entsprechen
+        $sha1 = $this->sha1Lokal($datei['dateipfad']);
+        if (!empty($info['sha1']) && $sha1 !== strtolower((string) $info['sha1'])) {
+            @unlink($this->uploadDir . '/' . $datei['dateipfad']);
+            Logger::get()->error('Commons-Download: SHA-1 stimmt nicht', ['datei' => $dateiname, 'lokal' => $sha1, 'commons' => $info['sha1']]);
+            throw new FotoException('Das heruntergeladene Bild stimmt nicht mit Commons überein (unvollständig?) – bitte noch einmal versuchen.', 502);
+        }
+
         Logger::get()->info('Bild von Commons importiert', ['datei' => $dateiname, 'pfad' => $datei['dateipfad']]);
 
         return [
             'foto_pfad'         => $datei['dateipfad'],
             'hash'              => $datei['hash'],
             'wikimedia_commons' => $dateiname,
+            'commons_sha1'      => $sha1,
         ] + $this->lizenzFelder($info);
     }
 

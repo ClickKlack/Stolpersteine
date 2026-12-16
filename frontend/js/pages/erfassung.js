@@ -255,6 +255,7 @@ document.addEventListener('alpine:init', () => {
             this.fehler = null;
             try {
                 this.foto = await api.post('/verlegeort-fotos/' + this.fotoId + '/arbeitskopie', {});
+                if (this.foto.hinweis) Alpine.store('notify').error(this.foto.hinweis);
                 await this.ladeOrt().catch(() => {});
                 await this.ladeBild();
             } catch (e) {

@@ -951,6 +951,13 @@ document.addEventListener('alpine:init', () => {
             if (neu) this.fotoVergleichen(neu);
         },
 
+        // Vollbild von Commons zurückholen (nur Commons → lokal, Lizenz und Rahmen bleiben; Frist beginnt neu)
+        async fotoVollbildHolen(foto) {
+            const neu = await this._fotoAktion(foto, () => api.post('/verlegeort-fotos/' + foto.id + '/arbeitskopie', {}),
+                'Vollbild von Commons geholt.');
+            if (neu && this.fotoVergleich[neu.id]) this.fotoVergleichen(neu);
+        },
+
         fotoDateiLoeschen(foto) {
             return this._fotoAktion(foto, () => api.delete('/verlegeort-fotos/' + foto.id + '/datei'), 'Lokale Datei entfernt.');
         },

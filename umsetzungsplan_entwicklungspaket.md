@@ -247,6 +247,11 @@ Jeder Schritt (Teilschritte wie 2a, 2b … siehe Smoke-Tests) läuft so ab:
   - Der Mehrfoto-Editor (Phase 3) lädt für Fotos, die nur auf Commons liegen, automatisch eine Arbeitskopie in voller Auflösung über die vorhandene Arbeitskopie-Logik in `ZuschnittHandler`. `zuletzt_benutzt_am` wird dabei neu gesetzt, damit die Frist neu beginnt.
   - In der Galerie gibt es zusätzlich den Knopf „Vollbild von Commons holen“.
   - Nach dem Herunterladen wird der SHA-1 gegen `commons_sha1` geprüft.
+  - *Umsetzung 4c:* Jeder Download von Commons wird gegen den von Commons gemeldeten SHA-1 geprüft (sonst verworfen, 502)
+    und als `commons_sha1` gemerkt; ein anderer Commons-Name verwirft den gemerkten Wert. Weicht die zurückgeholte Datei vom
+    gemerkten SHA-1 ab (Datei auf Commons überschrieben), meldet die Arbeitskopie einen Hinweis, die Rahmen zu prüfen.
+    Galerie: „↓ Vollbild“ bei Fotos ohne lokale Datei (alle Rollen, Lizenz und Rahmen bleiben), Plakette „Vollbild entfernt“;
+    „↓ Commons“ (Admin, ersetzt Datei und Lizenz) nur noch bei Fotos mit lokaler Datei.
 - Die Zuschnitt-Dateien (≤ 1600 px) bleiben immer lokal. Steinfotos (`stolpersteine.foto_pfad`) folgen derselben Regel.
 - `storage/spiegel`: Ältere Spiegelkopien mit identischem Inhalt werden entfernt; pro Dokument bleibt die jeweils jüngste mit gleichem Hash. Teil von „Speicher aufräumen“, mit Probelauf.
 

@@ -2206,6 +2206,8 @@
                                                            :href="foto.wikimedia_commons ? commonsSeite(foto.wikimedia_commons) : null" target="_blank" rel="noopener"
                                                            style="text-decoration:none;">
                                                             <span x-html="ICONS.commons"></span> Commons</a>
+                                                        <span class="badge badge-status-archiviert" x-show="!foto.foto_pfad && foto.vollbild_entfernt_am"
+                                                              :title="'Lokales Vollbild am ' + (foto.vollbild_entfernt_am ? new Date(foto.vollbild_entfernt_am.replace(' ', 'T')).toLocaleDateString('de-DE') : '') + ' gelöscht (Speicher) – „↓ Vollbild“ holt es zurück'">Vollbild entfernt</span>
                                                         <span class="badge badge-status-archiviert" x-show="foto.zuschnitte_anzahl > 0"
                                                               x-text="foto.zuschnitte_anzahl + ' Zuschnitte'"></span>
                                                     </div>
@@ -2292,9 +2294,13 @@
                                                             <input type="file" accept="image/jpeg,image/png,image/webp,image/tiff" hidden
                                                                    @change="fotoDateiHochladen(foto, $event)">
                                                         </label>
-                                                        <template x-if="$store.auth.isAdmin && foto.wikimedia_commons">
+                                                        <template x-if="!foto.foto_pfad && foto.wikimedia_commons">
+                                                            <button type="button" class="outline" :disabled="!!fotoBusy[foto.id]" :aria-busy="!!fotoBusy[foto.id]"
+                                                                    @click="fotoVollbildHolen(foto)" title="Vollbild in voller Auflösung von Commons holen (Lizenz und Zuschnitt-Rahmen bleiben)">↓ Vollbild</button>
+                                                        </template>
+                                                        <template x-if="$store.auth.isAdmin && foto.foto_pfad && foto.wikimedia_commons">
                                                             <button type="button" class="outline" :disabled="!!fotoBusy[foto.id]"
-                                                                    @click="fotoCommonsImport(foto)" title="Bild und Lizenz von Commons übernehmen">↓ Commons</button>
+                                                                    @click="fotoCommonsImport(foto)" title="Lokale Datei durch das Bild von Commons ersetzen und die Lizenz übernehmen">↓ Commons</button>
                                                         </template>
                                                         <template x-if="foto.foto_pfad && foto.wikimedia_commons">
                                                             <button type="button" class="outline" :disabled="!!fotoBusy[foto.id]"

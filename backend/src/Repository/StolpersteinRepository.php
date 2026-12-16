@@ -339,6 +339,7 @@ class StolpersteinRepository
                 lon_override      = ?,
                 zuletzt_benutzt_am = IF(foto_pfad <=> ? OR ? IS NULL, zuletzt_benutzt_am, NOW()),
                 foto_pfad         = ?,
+                commons_sha1      = IF(wikimedia_commons <=> ?, commons_sha1, NULL),
                 wikimedia_commons = ?,
                 foto_eigenes      = ?,
                 wikidata_id_stein = ?,
@@ -362,6 +363,7 @@ class StolpersteinRepository
             $data['foto_pfad']               ?? null,
             $data['foto_pfad']               ?? null,
             $data['foto_pfad']               ?? null,
+            $data['wikimedia_commons']       ?? null,
             $data['wikimedia_commons']       ?? null,
             isset($data['foto_eigenes'])     ? (int) $data['foto_eigenes']     : 0,
             $data['wikidata_id_stein']       ?? null,
@@ -437,7 +439,7 @@ class StolpersteinRepository
         $fotoFelder = [
             'foto_pfad', 'wikimedia_commons',
             'foto_lizenz_autor', 'foto_lizenz_name', 'foto_lizenz_url',
-            'foto_eigenes', 'foto_aufnahme_datum',
+            'foto_eigenes', 'foto_aufnahme_datum', 'commons_sha1',
         ];
 
         foreach ($fotoFelder as $feld) {
@@ -449,6 +451,13 @@ class StolpersteinRepository
             }
         }
 
+        if (array_key_exists('commons_sha1', $data)) {
+            $sets[] = 'commons_geprueft_am = ' . ($data['commons_sha1'] !== null ? 'NOW()' : 'NULL');
+        } elseif (array_key_exists('wikimedia_commons', $data)) {
+            // Anderer Commons-Name: gemerkter SHA-1 gehört zur alten Datei (vor der Zuweisung auswerten)
+            array_unshift($sets, 'commons_sha1 = IF(wikimedia_commons <=> ?, commons_sha1, NULL)');
+            array_unshift($params, $data['wikimedia_commons']);
+        }
         if (!empty($data['foto_pfad'])) {
             // Neue Datei: Frist für das Löschen des Vollbilds beginnt neu
             $sets[] = 'zuletzt_benutzt_am = NOW()';

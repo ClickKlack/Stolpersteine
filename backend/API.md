@@ -1502,6 +1502,12 @@ Vorschaubild (WebP, Breite in px) bzw. Original eines Fotos für die Verwaltung;
 (mehr) lokal, kommt die Variante von Commons. `?v=<pfad>` dient nur der Versionierung im Browser-Cache.
 Das Original wird mit neutralem Dateinamen (`typ_id.ext`) ausgeliefert; `/uploads/` ist nicht direkt erreichbar.
 
+### `POST /api/verlegeort-fotos/{id}/arbeitskopie`
+Holt das Vollbild eines Fotos, das nur auf Commons liegt (oder dessen Datei fehlt), in voller Auflösung zurück; angemeldet.
+Lizenzdaten werden nur ergänzt, Zuschnitt-Rahmen bleiben (gleiche Pixel). Der Download wird gegen den SHA-1 von Commons geprüft
+(sonst 502) und als `commons_sha1` gemerkt; die Löschfrist beginnt neu. Antwort: Foto + `datei_vorhanden`, `hinweis` (gesetzt,
+wenn die Commons-Datei vom zuvor gemerkten SHA-1 abweicht – Rahmen prüfen).
+
 ### `GET /api/speicher[?neu=1]` *(nur Admin)*
 Übersicht über den belegten Speicher (Bereiche, Herkunft und Status der Fotos, Mehrfachbezüge, Stadtteile, Dokumente/Spiegel,
 größte Dateien, verwaiste/fehlende Dateien) und `verlauf` (ein Messpunkt je Tag). 10 Minuten zwischengespeichert, `neu=1` rechnet neu.
