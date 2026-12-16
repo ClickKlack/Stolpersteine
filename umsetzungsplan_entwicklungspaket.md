@@ -75,7 +75,7 @@ Jeder Schritt (Teilschritte wie 2a, 2b … siehe Smoke-Tests) läuft so ab:
 - Optional später: Playwright-Rauchtest für die mobile Website (siehe Phase 5).
 
 **CI und Werkzeuge**
-- `.github/workflows/tests.yml` mit PHP 8.2 und 8.4 (`chillerlan/php-qrcode` und PHPUnit 11 verlangen ohnehin PHP ≥ 8.2), MariaDB-Service-Container, `composer install`, `phpunit`, `npm ci`, `npx vitest run`.
+- `.github/workflows/tests.yml` mit PHP 8.3 und 8.4 (die Produktionsabhängigkeiten im Lockfile verlangen PHP ≥ 8.3), MariaDB-Service-Container, `composer install`, `phpunit`, `npm ci`, `npx vitest run`.
 - `./test.sh` startet lokal alles in einem Lauf.
 - In `CLAUDE.local.md` und README einen Abschnitt „Tests“ anlegen. Arbeitsregel: Jede neue Funktion und jeder Bugfix bringt einen Test mit.
 

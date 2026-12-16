@@ -8,7 +8,7 @@ Entwickelt für Magdeburg, konfigurierbar für andere Städte.
 
 ## Voraussetzungen
 
-- PHP 8.2+
+- PHP 8.3+ (u. a. `phpoffice/phpspreadsheet` → `zipstream-php`)
 - MariaDB / MySQL 8+
 - Composer
 - Node.js (für die JavaScript-Tests und optional Bruno CLI)
@@ -165,7 +165,7 @@ git config core.hooksPath .githooks   # einmal: Tests vor jedem Commit
   Änderungen neu schreiben mit `GOLDEN_UPDATE=1 ./test.sh --php` und den Diff prüfen.
 - **JavaScript** (`frontend/tests/`, Vitest + jsdom): lädt die Skripte der Verwaltung und der Website
   ohne Build (`frontend/tests/laden.js`, Alpine als Stub).
-- **CI**: `.github/workflows/tests.yml` (PHP 8.2/8.4 mit MariaDB, Node).
+- **CI**: `.github/workflows/tests.yml` (PHP 8.3/8.4 mit MariaDB, Node).
 - Regel: Jede neue Funktion und jeder Bugfix bringt einen Test mit.
 
 ---
