@@ -42,6 +42,8 @@ class OeffentlichRepository
         LEFT JOIN plz                 ON plz.id = al.plz_id';
 
     private \PDO $pdo;
+    /** @var array<int, true>|null Zwischenspeicher für personenMitSeite() (je Anfrage) */
+    private ?array $mitSeite = null;
 
     public function __construct()
     {
@@ -501,6 +503,48 @@ class OeffentlichRepository
         return $stmt->fetchAll();
     }
 
+    /**
+     * Personen mit eigener Personenseite: mehr als ein freigegebener Eintrag (Steine und Nennungen
+     * auf Schwellen) oder nur auf Schwellen genannt. Bei genau einem Stein bleibt die Steinseite maßgeblich.
+     * @return array<int, true> Person-ID → true
+     */
+    public function personenMitSeite(): array
+    {
+        $frei = self::FREI;
+        return $this->mitSeite ??= array_fill_keys(array_map('intval', $this->pdo->query(
+            "SELECT person_id FROM (
+                SELECT s.person_id, 1 AS stein FROM stolpersteine s WHERE $frei AND s.person_id IS NOT NULL
+                UNION ALL
+                SELECT sp.person_id, 0 FROM stolperstein_personen sp JOIN stolpersteine s ON s.id = sp.stolperstein_id WHERE $frei
+             ) t GROUP BY person_id HAVING COUNT(*) > 1 OR SUM(stein) = 0"
+        )->fetchAll(\PDO::FETCH_COLUMN)), true);
+    }
+
+    /** Person für die Personenseite (nur Personen mit Seite, siehe personenMitSeite) */
+    public function person(int $personId): ?array
+    {
+        if (!isset($this->personenMitSeite()[$personId])) {
+            return null;
+        }
+        $stmt = $this->pdo->prepare(
+            'SELECT p.id AS person_id, p.titel, p.vorname, p.nachname, p.geburtsname,
+                    p.geburtsdatum, p.geburtsdatum_genauigkeit, p.sterbedatum, p.sterbedatum_genauigkeit,
+                    p.biografie_kurz, p.biografie_quelle, p.biografie_dokument_id,
+                    p.wikipedia_name AS person_wikipedia, p.wikidata_id_person
+             FROM personen p WHERE p.id = ?'
+        );
+        $stmt->execute([$personId]);
+        return $stmt->fetch() ?: null;
+    }
+
+    /** Alle freigegebenen Steine einer Person */
+    public function steineDerPerson(int $personId): array
+    {
+        $stmt = $this->pdo->prepare($this->steinSelect() . ' WHERE s.person_id = ? AND ' . self::FREI . ' ORDER BY s.verlegedatum IS NULL, s.verlegedatum, s.id');
+        $stmt->execute([$personId]);
+        return $stmt->fetchAll();
+    }
+
     /** Weitere freigegebene Steine derselben Person */
     public function weitereSteineDerPerson(int $personId, int $ohneStein): array
     {
@@ -732,6 +776,9 @@ class OeffentlichRepository
                         GREATEST(s.geaendert_am, COALESCE(p.geaendert_am, s.geaendert_am)) AS geaendert
                  FROM stolpersteine s LEFT JOIN personen p ON p.id = s.person_id WHERE $frei"
             )->fetchAll(),
+            'personen' => array_values(array_filter($this->pdo->query(
+                'SELECT p.id AS person_id, p.titel, p.vorname, p.nachname, p.geaendert_am AS geaendert FROM personen p'
+            )->fetchAll(), fn($p) => isset($this->personenMitSeite()[(int) $p['person_id']]))),
             'orte' => $this->pdo->query(
                 "SELECT v.id, str.name AS strasse, v.hausnummer_aktuell AS hausnummer, MAX(GREATEST(v.geaendert_am, s.geaendert_am)) AS geaendert
                  FROM verlegeorte v
@@ -874,10 +921,13 @@ class OeffentlichRepository
         $wort   = '% ' . addcslashes($text, '%_\\') . '%';
 
         $personen = $this->pdo->prepare(
-            "SELECT MIN(s.id) AS id, p.titel, p.vorname, p.nachname, p.geburtsdatum, p.sterbedatum
-             FROM personen p JOIN stolpersteine s ON s.person_id = p.id AND $frei
-             WHERE p.nachname LIKE ? OR p.vorname LIKE ? OR p.geburtsname LIKE ? OR CONCAT_WS(' ', p.vorname, p.nachname) LIKE ?
-             GROUP BY p.id ORDER BY p.nachname, p.vorname LIMIT " . max(1, $limit)
+            "SELECT p.id AS person_id, (SELECT MIN(s.id) FROM stolpersteine s WHERE s.person_id = p.id AND $frei) AS id,
+                    p.titel, p.vorname, p.nachname, p.geburtsdatum, p.sterbedatum
+             FROM personen p
+             WHERE (p.nachname LIKE ? OR p.vorname LIKE ? OR p.geburtsname LIKE ? OR CONCAT_WS(' ', p.vorname, p.nachname) LIKE ?)
+               AND (EXISTS (SELECT 1 FROM stolpersteine s WHERE s.person_id = p.id AND $frei)
+                    OR EXISTS (SELECT 1 FROM stolperstein_personen sp JOIN stolpersteine s ON s.id = sp.stolperstein_id WHERE sp.person_id = p.id AND $frei))
+             ORDER BY p.nachname, p.vorname LIMIT " . max(1, $limit)
         );
         $personen->execute([$anfang, $anfang, $anfang, $anfang]);
 

@@ -57,7 +57,8 @@ final class Daten
         $daten = $this->repo->vorschlaege($q);
         $liste = [];
         foreach ($daten['personen'] as $s) {
-            $liste[] = ['typ' => 'Person', 'text' => Format::name($s), 'zusatz' => Format::lebensdaten($s), 'url' => Links::stein($s)];
+            $url = isset($this->repo->personenMitSeite()[(int) $s['person_id']]) ? Links::person($s) : Links::stein($s);
+            $liste[] = ['typ' => 'Person', 'text' => Format::name($s), 'zusatz' => Format::lebensdaten($s), 'url' => $url];
         }
         foreach ($daten['schwellen'] as $s) {
             $liste[] = ['typ' => 'Stolperschwelle', 'text' => $s['bezeichnung'], 'zusatz' => Format::adresse($s), 'url' => Links::stein($s)];
@@ -110,6 +111,9 @@ final class Daten
         }
         foreach ($daten['steine'] as $s) {
             $urls[] = [Links::stein($s), $s['geaendert']];
+        }
+        foreach ($daten['personen'] as $p) {
+            $urls[] = [Links::person($p), $p['geaendert']];
         }
         $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
         foreach ($urls as [$pfad, $geaendert]) {

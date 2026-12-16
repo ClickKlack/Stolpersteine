@@ -72,7 +72,7 @@ use Stolpersteine\Website\Links;
             <ul class="trefferliste">
                 <?php foreach ($ergebnis['steine'] as $s): ?>
                     <li>
-                        <a href="<?= e(link_stein($s)) ?>" class="treffer-titel"><?= e(Format::name($s)) ?></a>
+                        <a href="<?= e($s['link']) ?>" class="treffer-titel"><?= e(Format::name($s)) ?></a>
                         <span class="treffer-meta"><?= e(implode(' · ', array_filter([Format::lebensdaten($s), Format::adresse($s), $s['stadtteil']]))) ?></span>
                     </li>
                 <?php endforeach; ?>
@@ -100,7 +100,7 @@ use Stolpersteine\Website\Links;
             <ul class="trefferliste">
                 <?php foreach ($ergebnis['dokumente'] as $d): $s = $d['stein']; ?>
                     <li>
-                        <a href="<?= e(link_stein($s)) ?>" class="treffer-titel"><?= e(Format::name($s)) ?></a>
+                        <a href="<?= e($d['link']) ?>" class="treffer-titel"><?= e(Format::name($s)) ?></a>
                         <span class="treffer-meta"><?= e(implode(' · ', array_filter([Format::lebensdaten($s), Format::adresse($s)]))) ?></span>
                         <p class="treffer-ausschnitt"><?= $d['ausschnitt'] /* bereits maskiert, nur <mark> */ ?></p>
                         <span class="treffer-quelle">aus: <?= e($d['titel']) ?><?= $d['quelle'] ? ' · Quelle: ' . e($d['quelle']) : '' ?></span>

@@ -3,7 +3,7 @@
 use Stolpersteine\Website\Format;
 ?>
 <h1><?= e($titel) ?></h1>
-<p class="einleitung"><?= zahl($anzahl) ?> Menschen, an die Stolpersteine und Stolperschwellen erinnern. Ein Klick auf den Namen führt zum Stolperstein bzw. zur Stolperschwelle.</p>
+<p class="einleitung"><?= zahl($anzahl) ?> Menschen, an die Stolpersteine und Stolperschwellen erinnern. Ein Klick auf den Namen führt zum Stolperstein bzw. zur Seite der Person.</p>
 
 <nav class="alphabet" aria-label="Buchstaben">
     <ul>
@@ -17,8 +17,7 @@ use Stolpersteine\Website\Format;
         <ul class="registerliste">
             <?php foreach ($liste as $pers): ?>
                 <li>
-                    <?php $ziel = $pers['schwelle'] !== null ? ['id' => $pers['id'], 'typ' => 'schwelle', 'bezeichnung' => $pers['schwelle']] : $pers; ?>
-                    <a href="<?= e(link_stein($ziel)) ?>"><?= e(Format::nameRegister($pers)) ?></a>
+                    <a href="<?= e($pers['link']) ?>"><?= e(Format::nameRegister($pers)) ?></a>
                     <?php if (!empty($pers['geburtsname'])): ?><span class="gedaempft">geb. <?= e($pers['geburtsname']) ?></span><?php endif; ?>
                     <span class="registerliste-daten"><?= e(Format::lebensdaten($pers)) ?></span>
                     <span class="registerliste-ort"><?= $pers['schwelle'] !== null ? 'Stolperschwelle ' . e($pers['schwelle']) . ', ' : '' ?><?= e(Format::adresse($pers)) ?></span>

@@ -64,8 +64,8 @@ $zustandText = [
             <ul class="registerliste schwelle-personen">
                 <?php foreach ($personen as $pers): ?>
                     <li>
-                        <?php if ($pers['stein_id']): ?>
-                            <a href="<?= e(Links::stein(['id' => $pers['stein_id']] + $pers)) ?>"><?= e(Format::nameRegister($pers)) ?></a>
+                        <?php if ($pers['link']): ?>
+                            <a href="<?= e($pers['link']) ?>"><?= e(Format::nameRegister($pers)) ?></a>
                         <?php else: ?>
                             <span><?= e(Format::nameRegister($pers)) ?></span>
                         <?php endif; ?>

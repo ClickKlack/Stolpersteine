@@ -61,9 +61,9 @@ final class WebsiteSeitenTest extends WebsiteTestCase
         $this->assertStringContainsString('erinnert an 30 Menschen', $html);
         // Beschreibung als Wikitext: Link auf Wikipedia
         $this->assertStringContainsString('Synagogengemeinde</a>', $html);
-        // Genannte Personen: Rosa Cohn mit Link auf ihren Stein, Hans Schwelle ohne eigenen Stein
-        $this->assertStringContainsString('/stein/' . $this->id['s_cohn_rosa'] . '-rosa-cohn', $html);
-        $this->assertStringContainsString('Schwelle, Hans', $html);
+        // Genannte Personen: beide haben mehrere Einträge bzw. nur die Schwelle → Personenseite
+        $this->assertStringContainsString('href="/person/' . $this->id['p_cohn_rosa'] . '-rosa-cohn"', $html);
+        $this->assertStringContainsString('href="/person/' . $this->id['p_schwelle'] . '-hans-schwelle">Schwelle, Hans', $html);
         // Am selben Ort: Stein von Ännchen Ölze
         $this->assertStringContainsString('Am selben Ort', $html);
         $this->assertStringContainsString('Ännchen Ölze', $html);
@@ -99,14 +99,11 @@ final class WebsiteSeitenTest extends WebsiteTestCase
 
     public function testSchwelleInRegisterSucheKarteUndZahlen(): void
     {
-        // Register: Hans Schwelle (nur auf der Schwelle) führt zur Schwelle, Rosa Cohn nur einmal
+        // Register: Hans Schwelle (nur auf der Schwelle) führt zu seiner Personenseite, Rosa Cohn nur einmal
         $register = $this->seite('/personen');
-        $this->assertStringContainsString('href="' . $this->schwellenPfad() . '">Schwelle, Hans', $register);
+        $this->assertStringContainsString('href="/person/' . $this->id['p_schwelle'] . '-hans-schwelle">Schwelle, Hans', $register);
+        $this->assertStringContainsString('Stolperschwelle Israelitisches Altenheim', $register);
         $this->assertSame(1, substr_count($register, 'Cohn, Rosa'));
-
-        $r = $this->web->get('/person/' . $this->id['p_schwelle']);
-        $this->assertContains($r['status'], [301, 302]);
-        $this->assertStringContainsString($this->schwellenPfad(), $r['header']['location'] ?? '');
 
         // Suche über Bezeichnung und über genannte Person
         $this->assertStringContainsString($this->schwellenPfad(), $this->seite('/suche?q=Altenheim'));
@@ -139,6 +136,9 @@ final class WebsiteSeitenTest extends WebsiteTestCase
         $id   = $this->id['s_cohn_max'];
         $html = $this->seite("/stein/{$id}-dr-max-cohn");
         $this->assertStringContainsString('THERESIENSTADT', $html);
+        // Externe Biografie: deutlicher Hinweis, dass der Link die Website verlässt
+        $this->assertStringContainsString('<strong>Externes Angebot:</strong>', $html);
+        $this->assertStringContainsString('zur Webseite von Landeshauptstadt Magdeburg (example.org) – Sie verlassen damit dieses Angebot', $html);
         $this->assertStringContainsString('Breiter Weg', $html);
     }
 
@@ -160,11 +160,49 @@ final class WebsiteSeitenTest extends WebsiteTestCase
         $this->assertStringContainsString('Verborgen', $this->seite('/personen'));
     }
 
-    public function testPersonLeitetAufStein(): void
+    public function testPersonMitEinemSteinLeitetAufStein(): void
     {
-        $r = $this->web->get('/person/' . $this->id['p_cohn_rosa']);
+        $r = $this->web->get('/person/' . $this->id['p_brandt']);
         $this->assertContains($r['status'], [301, 302]);
-        $this->assertStringContainsString('/stein/' . $this->id['s_cohn_rosa'], $r['header']['location'] ?? '');
+        $this->assertStringContainsString('/stein/' . $this->id['s_brandt'], $r['header']['location'] ?? '');
+        $this->assertStringContainsString('href="/stein/' . $this->id['s_brandt'] . '-paul-brandt"', $this->seite('/personen'));
+        $this->seite('/person/' . $this->id['p_verborgen'], 404);
+        $this->seite('/person/999999', 404);
+    }
+
+    public function testPersonenseiteBeiMehrerenEintraegen(): void
+    {
+        // Rosa Cohn: eigener Stein und auf der Schwelle genannt
+        $pfad = '/person/' . $this->id['p_cohn_rosa'] . '-rosa-cohn';
+        $r = $this->web->get('/person/' . $this->id['p_cohn_rosa']);
+        $this->assertSame(301, $r['status']);
+        $this->assertStringEndsWith($pfad, $r['header']['location'] ?? '');
+
+        $html = $this->seite($pfad);
+        $this->assertStringContainsString('<p class="dachzeile">Person</p>', $html);
+        $this->assertStringContainsString('geb. Levi', $html);
+        $this->assertStringContainsString('href="/stein/' . $this->id['s_cohn_rosa'] . '-rosa-cohn"', $html);
+        $this->assertStringContainsString('href="' . $this->schwellenPfad() . '"', $html);
+        $this->assertStringContainsString('1 Stolperstein und Nennung auf 1 Stolperschwelle', $html);
+        $this->assertStringContainsString('"@type":"Person"', $html);
+
+        // Steinseite verweist auf die Personenseite, Biografie bleibt auf der Steinseite
+        $this->assertStringContainsString('href="' . $pfad . '"', $this->seite('/stein/' . $this->id['s_cohn_rosa'] . '-rosa-cohn'));
+        $this->assertStringNotContainsString('class="personenseite-link"', $this->seite('/stein/' . $this->id['s_cohn_max'] . '-dr-max-cohn'));
+
+        // Zweiter Stein für Max Cohn: Personenseite mit Biografie, Suche fasst zusammen
+        \Stolpersteine\Tests\Support\Fabrik::stein([
+            'person_id' => $this->id['p_cohn_max'], 'verlegeort_id' => $this->id['ort_buckau'], 'inschrift' => "HIER LEHRTE\nDR. MAX COHN",
+        ]);
+        $max = $this->seite('/person/' . $this->id['p_cohn_max'] . '-dr-max-cohn');
+        $this->assertStringContainsString('2 Stolpersteine', $max);
+        $this->assertStringContainsString('Arzt in der Altstadt.', $max);
+        $this->assertStringContainsString('Ausführliche Biografie', $max);
+        $this->assertStringContainsString('Arzt in der Altstadt.', $this->seite('/stein/' . $this->id['s_cohn_max'] . '-dr-max-cohn'), 'Biografie auch auf jedem Stein');
+        $suche = $this->seite('/suche?q=Max+Cohn&dok=0');
+        $this->assertSame(1, substr_count($suche, 'href="/person/' . $this->id['p_cohn_max'] . '-dr-max-cohn" class="treffer-titel"'));
+        $this->assertStringContainsString('/person/' . $this->id['p_cohn_max'] . '-dr-max-cohn', $this->web->get('/daten/vorschlaege?q=Max')['body']);
+        $this->assertStringContainsString('/person/' . $this->id['p_cohn_max'] . '-dr-max-cohn', $this->seite('/sitemap.xml'));
     }
 
     public function testOrtseite(): void

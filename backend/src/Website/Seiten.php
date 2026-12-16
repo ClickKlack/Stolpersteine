@@ -147,6 +147,7 @@ final class Seiten
         $personen = $this->repo->personen();
         $gruppen  = [];
         foreach ($personen as $person) {
+            $person['link'] = $this->personLink($person);
             $buchstabe = mb_strtoupper(mb_substr(Format::umschrift(trim((string) $person['nachname'])), 0, 1)) ?: '#';
             if (!preg_match('/[A-Z]/', $buchstabe)) {
                 $buchstabe = '#';
@@ -364,11 +365,7 @@ final class Seiten
         $adresse  = Format::adresse($stein);
         $bild     = Bilder::fuerStein($stein);
 
-        $dokumente = $this->repo->dokumenteDerPerson((int) $stein['person_id'], $stein['biografie_dokument_id'] !== null ? (int) $stein['biografie_dokument_id'] : null);
-        $biografie = null;
-        if ($dokumente !== [] && (int) $dokumente[0]['id'] === (int) $stein['biografie_dokument_id']) {
-            $biografie = array_shift($dokumente);
-        }
+        [$biografie, $dokumente] = $this->biografie($stein);
 
         $lat = $stein['lat_override'] ?? $stein['lat'];
         $lon = $stein['lon_override'] ?? $stein['lon'];
@@ -398,6 +395,7 @@ final class Seiten
             'am_ort'       => array_values(array_filter($amOrt, fn($s) => (int) $s['id'] !== $id)),
             'weitere'      => $this->repo->weitereSteineDerPerson((int) $stein['person_id'], $id),
             'schwellen'    => $this->repo->schwellenDerPerson((int) $stein['person_id']),
+            'personenseite'=> isset($this->repo->personenMitSeite()[(int) $stein['person_id']]) ? Links::person($stein) : null,
             'biografie'    => $biografie,
             'dokumente'    => $dokumente,
             'bio_quelle'   => $stein['biografie_quelle'] ?: Konfig::get('biografie_quelle_standard'),
@@ -422,7 +420,10 @@ final class Seiten
         $name     = Format::name($schwelle);
         $adresse  = Format::adresse($schwelle);
         $bild     = Bilder::fuerStein($schwelle);
-        $personen = $this->repo->personenDerSchwelle($id);
+        $personen = array_map(fn($p) => $p + [
+            'link' => $p['stein_id'] !== null || isset($this->repo->personenMitSeite()[(int) $p['person_id']])
+                ? $this->personLink($p, 'stein_id') : null,
+        ], $this->repo->personenDerSchwelle($id));
         $lat = $schwelle['lat_override'] ?? $schwelle['lat'];
         $lon = $schwelle['lon_override'] ?? $schwelle['lon'];
         $commonsDatei = $schwelle['wikimedia_commons'] ?: null;
@@ -492,14 +493,89 @@ final class Seiten
         ]);
     }
 
+    /** Biografie-Dokument und weitere Dokumente einer Person (Zeile mit person_id, biografie_dokument_id) */
+    private function biografie(array $person): array
+    {
+        $bioId     = $person['biografie_dokument_id'] !== null ? (int) $person['biografie_dokument_id'] : null;
+        $dokumente = $this->repo->dokumenteDerPerson((int) $person['person_id'], $bioId);
+        $biografie = null;
+        if ($dokumente !== [] && (int) $dokumente[0]['id'] === $bioId) {
+            $biografie = array_shift($dokumente);
+        }
+        return [$biografie, $dokumente];
+    }
+
+    /**
+     * /person/{id}: eigene Seite bei mehreren Einträgen (Steine, Schwellen) oder nur auf Schwellen genannt,
+     * sonst Weiterleitung auf den einzigen Stein.
+     */
     public function person(array $p): Antwort
     {
-        $steinId = $this->repo->ersterSteinDerPerson((int) $p['id']);
-        if ($steinId === null) {
-            throw new NichtGefunden('Person ' . $p['id']);
+        $id     = (int) $p['id'];
+        $person = $this->repo->person($id);
+        if ($person === null) {
+            $steinId = $this->repo->ersterSteinDerPerson($id);
+            if ($steinId === null) {
+                throw new NichtGefunden('Person ' . $id);
+            }
+            return Antwort::weiter(Links::stein($this->repo->stein($steinId)));
         }
-        $stein = $this->repo->stein($steinId);
-        return Antwort::weiter(Links::stein($stein));
+        $kanonisch = Links::person($person);
+        if (rawurldecode((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH)) !== $kanonisch) {
+            return Antwort::weiter($kanonisch);
+        }
+
+        $steine    = $this->repo->steineDerPerson($id);
+        $schwellen = $this->repo->schwellenDerPerson($id);
+        [$biografie, $dokumente] = $this->biografie($person);
+        $name        = Format::name($person);
+        $lebensdaten = Format::lebensdaten($person);
+        $orte        = array_values(array_unique(array_map(fn($s) => Format::adresse($s), array_merge($steine, $schwellen))));
+
+        Logger::get()->debug('Personenseite', ['person' => $id, 'steine' => count($steine), 'schwellen' => count($schwellen)]);
+        return $this->seite('seiten/person', [
+            'titel'        => $name . ' – Stolpersteine in ' . Konfig::stadt(),
+            'beschreibung' => 'Erinnerung an ' . $name . ($lebensdaten !== '' ? ' (' . $lebensdaten . ')' : '') . ': '
+                . Format::kuerzen(implode(', ', $orte), 120) . ', ' . Konfig::stadt() . '.',
+            'kanonisch'    => $kanonisch,
+            'brotkrumen'   => [['Personen', '/personen'], [$name, null]],
+            'person'       => $person,
+            'name'         => $name,
+            'steine'       => $steine,
+            'schwellen'    => $schwellen,
+            'biografie'    => $biografie,
+            'dokumente'    => $dokumente,
+            'bio_quelle'   => $person['biografie_quelle'] ?: Konfig::get('biografie_quelle_standard'),
+            'links'        => array_filter([
+                'Wikipedia' => Links::wikipedia($person['person_wikipedia'] ?? null),
+                'Wikidata'  => Links::wikidata($person['wikidata_id_person'] ?? null),
+            ]),
+            'og_bild'      => isset($steine[0]) && ($b = Bilder::fuerStein($steine[0])) ? $b['src'] : null,
+            'jsonld'       => array_filter([
+                '@context'   => 'https://schema.org',
+                '@type'      => 'Person',
+                'name'       => $name,
+                'givenName'  => $person['vorname'] ?: null,
+                'familyName' => $person['nachname'] ?: null,
+                'birthDate'  => Format::isoDatum($person['geburtsdatum'], $person['geburtsdatum_genauigkeit']),
+                'deathDate'  => Format::isoDatum($person['sterbedatum'], $person['sterbedatum_genauigkeit']),
+                'url'        => Links::absolut($kanonisch),
+                'sameAs'     => array_values(array_filter([Links::wikipedia($person['person_wikipedia'] ?? null), Links::wikidata($person['wikidata_id_person'] ?? null)])) ?: null,
+                'subjectOf'  => array_map(fn($s) => [
+                    '@type' => 'Landmark',
+                    'name'  => Format::istSchwelle($s) ? 'Stolperschwelle ' . Format::name($s) : 'Stolperstein für ' . $name,
+                    'url'   => Links::absolut(Links::stein($s)),
+                ], array_merge($steine, $schwellen)),
+            ]),
+        ]);
+    }
+
+    /** Link eines Personeneintrags: Personenseite, sonst der Stein (Zeile mit person_id und Stein-ID in $steinFeld) */
+    private function personLink(array $zeile, string $steinFeld = 'id'): string
+    {
+        return isset($this->repo->personenMitSeite()[(int) ($zeile['person_id'] ?? 0)])
+            ? Links::person($zeile)
+            : Links::stein(['id' => $zeile[$steinFeld]] + $zeile);
     }
 
     // =========================================================================
@@ -542,7 +618,7 @@ final class Seiten
 
     public function ueber(array $p): Antwort
     {
-        return $this->infoSeite('ueber', 'Über diese Website', 'ueber_html');
+        return $this->infoSeite('ueber', 'Über diese Webseite', 'ueber_html');
     }
 
     public function impressum(array $p): Antwort
@@ -587,7 +663,7 @@ final class Seiten
 
         return $this->seite('seiten/quellen', [
             'titel'        => 'Quellen und Bildnachweise',
-            'beschreibung' => 'Herkunft der Biografien, Dokumente und Fotos auf dieser Website.',
+            'beschreibung' => 'Herkunft der Biografien, Dokumente und Fotos auf dieser Webseite.',
             'kanonisch'    => '/quellen',
             'brotkrumen'   => [['Quellen und Bildnachweise', null]],
             'dok_quellen'  => $this->repo->dokumentQuellen(),
