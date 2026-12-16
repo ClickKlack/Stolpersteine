@@ -11,7 +11,21 @@ $brotkrumen    ??= [];
 $datenstand    ??= null;
 
 $seitentitel = $titel === $website_titel ? $titel : $titel . ' · ' . $website_titel;
-$assetVersion = '1';
+
+// Hauptmenü (Desktop-Leiste und aufklappbares Menü am Handy nutzen dieselbe Liste)
+// [Adresse, Text, Präfix der Einzelseiten des Bereichs]
+$menue = [['/stadtteile', 'Stadtteile', '/stadtteil/'], ['/personen', 'Personen', '/person/'], ['/orte', 'Verlegeorte', '/ort/'],
+          ['/steine', 'Steine', '/stein/'], ['/karte', 'Karte', null], ['/suche', 'Suche', null]];
+$pfadJetzt = (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH);
+$menueListe = static function () use ($menue, $pfadJetzt): string {
+    $html = '';
+    foreach ($menue as [$url, $text, $praefix]) {
+        $aktiv = $pfadJetzt === $url || str_starts_with($pfadJetzt, $url . '/') || ($praefix !== null && str_starts_with($pfadJetzt, $praefix));
+        $html .= '<li><a href="' . e($url) . '"' . ($aktiv ? ' aria-current="page"' : '') . '>' . e($text) . '</a></li>';
+    }
+    return $html;
+};
+$assetVersion = '2';
 ?><!DOCTYPE html>
 <html lang="de">
 <head>
@@ -80,14 +94,12 @@ $assetVersion = '1';
         </form>
 
         <nav class="hauptnavigation" aria-label="Hauptnavigation">
-            <ul class="menue">
-                <li><a href="/stadtteile">Stadtteile</a></li>
-                <li><a href="/personen">Personen</a></li>
-                <li><a href="/orte">Verlegeorte</a></li>
-                <li><a href="/steine">Steine</a></li>
-                <li><a href="/karte">Karte</a></li>
-                <li><a href="/suche">Suche</a></li>
-            </ul>
+            <!-- Breite Fenster: Leiste. Schmale Fenster: aufklappbares Menü (details/summary, geht ohne JavaScript) -->
+            <ul class="menue menue-leiste"><?= $menueListe() ?></ul>
+            <details class="menue-aufklapp">
+                <summary class="menue-knopf"><span class="menue-symbol" aria-hidden="true"></span>Menü</summary>
+                <ul class="menue menue-liste"><?= $menueListe() ?></ul>
+            </details>
         </nav>
     </div>
 </header>

@@ -294,6 +294,10 @@ Jeder Schritt (Teilschritte wie 2a, 2b … siehe Smoke-Tests) läuft so ab:
   - Unter ~40rem: Menü-Knopf (Button mit `aria-expanded`, Fallback ohne JS über `<details>`), der die sechs Punkte als Liste bzw. 2×3-Raster aufklappt.
   - Ab ~40rem bleibt das Menü wie heute.
 - Kopfbereich mit Suchfeld und Menü auf 360–430 px Breite ordnen. Brotkrumen kürzen.
+  *Umsetzung 5a:* Zwei Varianten derselben Liste: Leiste (ab 40rem; 40–56rem umbrechend statt Querscroll) und
+  `<details>`-Menü unter 40rem (geht ohne JavaScript, CSP verbietet Inline-Skripte; `site.js` schließt nur per Escape bzw. Klick
+  daneben). Aufgeklappt: Fläche unter dem Kopf, 2×3 Felder à 44 px. Aktiver Bereich mit `aria-current` (auch Einzelseiten
+  `/stadtteil/…`, `/person/…`, `/ort/…`, `/stein/…`). Brotkrumen am Handy: nur „‹ übergeordnete Seite“.
 - Klickflächen mindestens 44 px (Menü, Filter, Paginierung, Kacheln).
 - Karte:
   - Ziehen mit einem Finger lässt die Seite scrollen; die Karte bewegt sich erst nach Antippen oder mit zwei Fingern (`dragging` erst nach Antippen aktivieren).

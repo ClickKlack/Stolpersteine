@@ -19,6 +19,16 @@ final class WebsiteSeitenTest extends WebsiteTestCase
         $this->assertStringNotContainsString('Verborgen', $html);
     }
 
+    public function testHauptmenueLeisteUndAufklappmenue(): void
+    {
+        $html = $this->seite('/stadtteile');
+        $this->assertSame(1, substr_count($html, 'class="menue menue-leiste"'));
+        $this->assertSame(1, substr_count($html, '<details class="menue-aufklapp">'), 'Handy-Menü ohne JavaScript (details/summary)');
+        $this->assertSame(2, substr_count($html, '<a href="/stadtteile" aria-current="page">'), 'aktiver Punkt in beiden Menüs');
+        $this->assertSame(2, substr_count($html, '<a href="/personen">'));
+        $this->assertStringContainsString('<a href="/stadtteile" aria-current="page">', $this->seite('/stadtteil/altstadt'), 'Unterseiten markieren ihren Bereich');
+    }
+
     public function testStadtteile(): void
     {
         $html = $this->seite('/stadtteile');

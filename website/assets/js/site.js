@@ -2,6 +2,18 @@
  * Interaktive Teile der öffentlichen Website (Alpine.js).
  * Die Seiten funktionieren auch ohne JavaScript; hier kommen nur Komfortfunktionen dazu.
  */
+// ----- Aufklappbares Hauptmenü (schmale Fenster) ------------------------------
+// Geht ohne JavaScript (details/summary); hier nur: mit Escape oder Klick daneben schließen.
+document.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Escape') return;
+    const menue = document.querySelector('.menue-aufklapp[open]');
+    if (menue) { menue.open = false; menue.querySelector('summary')?.focus(); }
+});
+document.addEventListener('click', (ev) => {
+    const menue = document.querySelector('.menue-aufklapp[open]');
+    if (menue && !menue.contains(ev.target)) menue.open = false;
+});
+
 document.addEventListener('alpine:init', () => {
 
     // ----- Live-Vorschläge im Suchfeld (Combobox) ------------------------------
