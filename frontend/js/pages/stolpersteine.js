@@ -3,7 +3,21 @@ let _steinMap    = null;
 let _steinMarker = null;
 
 // Standardfilter der Liste (alle Felder, die gemerkt werden)
-const STEIN_FILTER = { name: '', ort: '', stadtteil: '', status: '', zustand: '', foto_status: '', person_id: null, verlegeort_id: null, navHinweis: '' };
+const STEIN_FILTER = { name: '', ort: '', stadtteil: '', status: '', zustand: '', foto_status: '', typ: '', person_id: null, verlegeort_id: null, navHinweis: '' };
+
+// Leeres Formular (Stein und Schwelle teilen sich den Datensatz)
+function steinFormLeer() {
+    return {
+        typ: 'stein', person_id: null, verlegeort_id: null, verlegedatum: '',
+        bezeichnung: '', beschreibung: '', wikipedia_name: '', anzahl_personen: '', raster_breite: '',
+        inschrift: '', hinweis: '', status: 'neu', zustand: 'verfuegbar',
+        wikidata_id_stein: '', osm_id: '', foto_pfad: '',
+        wikimedia_commons: '', wikimedia_commons_eingabe: '',
+        foto_lizenz_autor: '', foto_lizenz_name: '', foto_lizenz_url: '',
+        foto_eigenes: false, pos_x: null, pos_y: null,
+        lat_override: '', lon_override: '',
+    };
+}
 
 document.addEventListener('alpine:init', () => {
     Alpine.data('stolpersteinePage', () => ({
@@ -28,26 +42,14 @@ document.addEventListener('alpine:init', () => {
         formError: null,
         editId: null,
 
-        form: {
-            person_id:              null,
-            verlegeort_id:          null,
-            verlegedatum:           '',
-            inschrift:              '',
-            hinweis:                '',
-            status:                 'neu',
-            zustand:                'verfuegbar',
-            wikidata_id_stein:      '',
-            osm_id:                 '',
-            foto_pfad:              '',
-            wikimedia_commons:      '',
-            wikimedia_commons_eingabe: '',
-            foto_lizenz_autor:      '',
-            foto_lizenz_name:       '',
-            foto_lizenz_url:        '',
-            foto_eigenes:           false,
-            pos_x:                  null,
-            pos_y:                  null,
-        },
+        form: steinFormLeer(),
+
+        // ----- Stolperschwelle: Personen, an die sie erinnert -------------
+        // Im Bearbeiten-Modus sofort auf dem Server gespeichert, beim Anlegen gepuffert
+        schwellePersonen: [],          // [{ person_id, titel, vorname, nachname, geburtsname, status, bemerkung }]
+        schwelleLookup: { query: '', loading: false, ergebnisse: [], offen: false },
+        schwelleNeu: { offen: false, vorname: '', nachname: '', fehler: null },
+        schwelleBusy: false,
 
         // Anzeige-Objekt für die gewählte Person
         personDisplay: null,      // { id, vorname, nachname }
@@ -117,6 +119,7 @@ document.addEventListener('alpine:init', () => {
                 if (this.filter.status)       params.set('status',        this.filter.status);
                 if (this.filter.zustand)      params.set('zustand',       this.filter.zustand);
                 if (this.filter.foto_status)  params.set('foto_status',   this.filter.foto_status);
+                if (this.filter.typ)          params.set('typ',           this.filter.typ);
                 if (this.filter.person_id)    params.set('person_id',     this.filter.person_id);
                 if (this.filter.verlegeort_id) params.set('verlegeort_id', this.filter.verlegeort_id);
                 const qs = params.toString() ? '?' + params.toString() : '';
@@ -216,15 +219,9 @@ document.addEventListener('alpine:init', () => {
             this.fotoPreviewUrl           = null;
             this.modalMode                = 'create';
             this.editId                   = null;
-            this.form             = {
-                person_id: null, verlegeort_id: null, verlegedatum: '',
-                inschrift: '', hinweis: '', status: 'neu', zustand: 'verfuegbar',
-                wikidata_id_stein: '', osm_id: '', foto_pfad: '',
-                wikimedia_commons: '', wikimedia_commons_eingabe: '',
-                foto_lizenz_autor: '', foto_lizenz_name: '', foto_lizenz_url: '',
-                foto_eigenes: false, pos_x: null, pos_y: null,
-                lat_override: '', lon_override: '',
-            };
+            this.form             = steinFormLeer();
+            this.schwellePersonen  = [];
+            this._schwelleLookupReset();
             this.personDisplay     = null;
             this.verlegeortDisplay = null;
             this.verlegeortGrid    = { n: null, m: null };
@@ -252,7 +249,13 @@ document.addEventListener('alpine:init', () => {
             this.modalMode       = 'edit';
             this.editId          = stein.id;
             this.form = {
+                typ:                       stein.typ                   ?? 'stein',
                 person_id:                 stein.person_id,
+                bezeichnung:               stein.bezeichnung           ?? '',
+                beschreibung:              stein.beschreibung          ?? '',
+                wikipedia_name:            stein.wikipedia_name        ?? '',
+                anzahl_personen:           stein.anzahl_personen       ?? '',
+                raster_breite:             stein.raster_breite         ?? '',
                 verlegeort_id:             stein.verlegeort_id,
                 verlegedatum:              stein.verlegedatum          ?? '',
                 inschrift:                 stein.inschrift             ?? '',
@@ -275,12 +278,14 @@ document.addEventListener('alpine:init', () => {
             };
             this._steinVerlegeortLat = stein.verlegeort_lat ?? null;
             this._steinVerlegeortLon = stein.verlegeort_lon ?? null;
-            this.personDisplay = {
+            this.personDisplay = stein.person_id ? {
                 id:       stein.person_id,
                 vorname:  stein.vorname  || '',
                 nachname: stein.nachname || '',
                 status:   stein.person_status || '',
-            };
+            } : null;
+            this.schwellePersonen = [...(stein.personen || [])];
+            this._schwelleLookupReset();
             this.verlegeortDisplay = {
                 id:         stein.verlegeort_id,
                 strasse:    stein.strasse_aktuell    || '',
@@ -421,16 +426,30 @@ document.addEventListener('alpine:init', () => {
                         id:       s.id,
                         pos_x:    parseInt(s.pos_x),
                         pos_y:    parseInt(s.pos_y),
-                        name:     [s.vorname, s.nachname].filter(Boolean).join(' '),
+                        breite:   Lageplan.zellen({ schwelle: istSchwelle(s), breite: s.raster_breite }),
+                        name:     steinName(s),
                     }));
             } catch {
                 this.rasterPositionen = [];
             }
         },
 
+        // Breite des bearbeiteten Eintrags in Rasterzellen (Schwelle: mehrere Zellen ab pos_x)
+        eigeneBreite() {
+            return Lageplan.zellen({ schwelle: this.form.typ === 'schwelle', breite: this.form.raster_breite });
+        },
+
+        zelleBelegt(z) {
+            return this.rasterPositionen.find(p => p.pos_y == z.zeile && z.spalte >= p.pos_x && z.spalte < p.pos_x + (p.breite || 1)) || null;
+        },
+
+        zelleGewaehlt(z) {
+            return this.form.pos_y == z.zeile && z.spalte >= this.form.pos_x && z.spalte < +this.form.pos_x + this.eigeneBreite();
+        },
+
         rasterZelleWaehlen(x, y) {
-            // Zweites Klicken auf dieselbe Zelle hebt Auswahl auf
-            if (this.form.pos_x === x && this.form.pos_y === y) {
+            // Zweites Klicken auf die Auswahl hebt sie auf; eine Schwelle beginnt in der gewählten Spalte
+            if (this.zelleGewaehlt({ spalte: x, zeile: y })) {
                 this.form.pos_x = null;
                 this.form.pos_y = null;
             } else {
@@ -441,8 +460,13 @@ document.addEventListener('alpine:init', () => {
 
         // ----- Speichern ---------------------------------------------------
         async save() {
-            if (!this.form.person_id) {
+            const schwelle = this.form.typ === 'schwelle';
+            if (!schwelle && !this.form.person_id) {
                 this.formError = 'Bitte eine Person auswählen.';
+                return;
+            }
+            if (schwelle && !this.form.bezeichnung.trim()) {
+                this.formError = 'Bitte eine Bezeichnung für die Stolperschwelle eingeben.';
                 return;
             }
             if (!this.form.verlegeort_id) {
@@ -453,7 +477,15 @@ document.addEventListener('alpine:init', () => {
             this.formError = null;
             try {
                 const payload = {
-                    person_id:         this.form.person_id,
+                    typ:               this.form.typ,
+                    person_id:         schwelle ? null : this.form.person_id,
+                    bezeichnung:       schwelle ? this.form.bezeichnung.trim() : null,
+                    beschreibung:      schwelle ? (this.form.beschreibung || null) : null,
+                    wikipedia_name:    schwelle ? (this.form.wikipedia_name.trim() || null) : null,
+                    anzahl_personen:   schwelle && this.form.anzahl_personen !== '' && this.form.anzahl_personen != null
+                                           ? parseInt(this.form.anzahl_personen) : null,
+                    raster_breite:     schwelle && this.form.raster_breite !== '' && this.form.raster_breite != null
+                                           ? parseInt(this.form.raster_breite) : null,
                     verlegeort_id:     this.form.verlegeort_id,
                     verlegedatum:      this.form.verlegedatum      || null,
                     inschrift:         this.form.inschrift          || null,
@@ -473,6 +505,11 @@ document.addEventListener('alpine:init', () => {
                 if (this.modalMode === 'create') {
                     const neu = await api.post('/stolpersteine', payload);
                     this.editId = neu.id;
+                    if (schwelle) {
+                        for (const p of this.schwellePersonen) {
+                            await api.post('/stolpersteine/' + neu.id + '/personen', { person_id: p.person_id, bemerkung: p.bemerkung || null });
+                        }
+                    }
                     if (this.fotoDateiAusstehend) {
                         await this._uploadDatei(this.fotoDateiAusstehend);
                         this.fotoDateiAusstehend = null;
@@ -481,10 +518,10 @@ document.addEventListener('alpine:init', () => {
                         this.commonsImportAusstehend = false;
                         await this.commonsImportieren();
                     }
-                    Alpine.store('notify').success('Stolperstein angelegt.');
+                    Alpine.store('notify').success(schwelle ? 'Stolperschwelle angelegt.' : 'Stolperstein angelegt.');
                 } else {
                     await api.put('/stolpersteine/' + this.editId, payload);
-                    Alpine.store('notify').success('Stolperstein gespeichert.');
+                    Alpine.store('notify').success(schwelle ? 'Stolperschwelle gespeichert.' : 'Stolperstein gespeichert.');
                 }
                 this.modalOpen = false;
                 await this.load();
@@ -493,6 +530,97 @@ document.addEventListener('alpine:init', () => {
             } finally {
                 this.saving = false;
             }
+        },
+
+        // ----- Typ und Personen der Stolperschwelle ------------------------
+        typWaehlen(typ) {
+            if (typ === this.form.typ) return;
+            if (typ === 'stein' && this.schwellePersonen.length > 0) {
+                this.formError = 'Die Schwelle nennt noch Personen. Bitte zuerst die Verknüpfungen lösen.';
+                return;
+            }
+            this.formError = null;
+            this.form.typ  = typ;
+        },
+
+        _schwelleLookupReset() {
+            this.schwelleLookup = { query: '', loading: false, ergebnisse: [], offen: false };
+            this.schwelleNeu    = { offen: false, vorname: '', nachname: '', fehler: null };
+        },
+
+        async schwellePersonSuchen() {
+            const q = this.schwelleLookup.query.trim();
+            if (q.length < 2) { this.schwelleLookup.ergebnisse = []; this.schwelleLookup.offen = false; return; }
+            this.schwelleLookup.loading = true;
+            try {
+                const genannt = new Set(this.schwellePersonen.map(p => Number(p.person_id)));
+                this.schwelleLookup.ergebnisse = (await api.get('/personen?name=' + encodeURIComponent(q)))
+                    .filter(p => !genannt.has(Number(p.id)));
+                this.schwelleLookup.offen = true;
+            } catch {
+                this.schwelleLookup.ergebnisse = [];
+            } finally {
+                this.schwelleLookup.loading = false;
+            }
+        },
+
+        // Server antwortet mit der vollständigen Liste; beim Anlegen wird lokal gepuffert
+        async _schwelleAnfrage(anfrage, lokal) {
+            if (this.editId === null) { lokal(); return; }
+            this.schwelleBusy = true;
+            this.formError    = null;
+            try {
+                this.schwellePersonen = await anfrage();
+            } catch (e) {
+                this.formError = e.message || 'Personen der Schwelle konnten nicht gespeichert werden.';
+            } finally {
+                this.schwelleBusy = false;
+            }
+        },
+
+        async schwellePersonHinzufuegen(p) {
+            const eintrag = { person_id: Number(p.id), titel: p.titel, vorname: p.vorname, nachname: p.nachname,
+                              geburtsname: p.geburtsname, status: p.status, bemerkung: null };
+            this._schwelleLookupReset();
+            await this._schwelleAnfrage(
+                () => api.post('/stolpersteine/' + this.editId + '/personen', { person_id: eintrag.person_id }),
+                () => { this.schwellePersonen.push(eintrag); });
+        },
+
+        async schwellePersonNeu() {
+            const vorname = this.schwelleNeu.vorname.trim(), nachname = this.schwelleNeu.nachname.trim();
+            if (!nachname) { this.schwelleNeu.fehler = 'Nachname ist erforderlich.'; return; }
+            try {
+                const p = await api.post('/personen', { vorname: vorname || null, nachname });
+                Alpine.store('notify').success('Person angelegt (Status „In Validierung“).');
+                await this.schwellePersonHinzufuegen(p);
+            } catch (e) {
+                this.schwelleNeu.fehler = e.message || 'Person konnte nicht angelegt werden.';
+            }
+        },
+
+        async schwellePersonEntfernen(p) {
+            await this._schwelleAnfrage(
+                () => api.delete('/stolpersteine/' + this.editId + '/personen/' + p.person_id),
+                () => { this.schwellePersonen = this.schwellePersonen.filter(x => x.person_id !== p.person_id); });
+        },
+
+        async schwellePersonVerschieben(index, richtung) {
+            const ziel = index + richtung;
+            if (ziel < 0 || ziel >= this.schwellePersonen.length) return;
+            const liste = [...this.schwellePersonen];
+            [liste[index], liste[ziel]] = [liste[ziel], liste[index]];
+            await this._schwelleAnfrage(
+                () => api.put('/stolpersteine/' + this.editId + '/personen/reihenfolge', { person_ids: liste.map(x => x.person_id) }),
+                () => { this.schwellePersonen = liste; });
+        },
+
+        async schwelleBemerkung(p, wert) {
+            wert = (wert || '').trim() || null;
+            if ((p.bemerkung || null) === wert) return;
+            await this._schwelleAnfrage(
+                () => api.post('/stolpersteine/' + this.editId + '/personen', { person_id: p.person_id, bemerkung: wert }),
+                () => { p.bemerkung = wert; });
         },
 
         // ----- Foto-Upload -------------------------------------------------
@@ -749,7 +877,7 @@ document.addEventListener('alpine:init', () => {
         // ----- Löschen -----------------------------------------------------
         openDelete(stein) {
             this.deleteId        = stein.id;
-            this.deleteSteinName = [stein.titel, stein.vorname, stein.nachname].filter(Boolean).join(' ')
+            this.deleteSteinName = steinName(stein)
                                  + ' – '
                                  + ([stein.strasse_aktuell, stein.hausnummer_aktuell].filter(Boolean).join(' ') || '?');
             this.deleteConfirmOpen = true;
@@ -775,7 +903,7 @@ document.addEventListener('alpine:init', () => {
 
         // ----- Hilfsfunktionen ---------------------------------------------
         personAnzeige(stein) {
-            return [stein.titel, stein.vorname, stein.nachname].filter(Boolean).join(' ') || '–';
+            return steinName(stein) || '–';
         },
 
         adresseAnzeige(stein) {

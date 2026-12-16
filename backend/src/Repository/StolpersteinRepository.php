@@ -13,6 +13,10 @@ class StolpersteinRepository
 
     public const TYPEN = ['stein', 'schwelle'];
 
+    /** Breite einer Schwelle in Rasterzellen: Standard und erlaubter Bereich */
+    public const SCHWELLE_BREITE_STANDARD = 8;
+    public const SCHWELLE_BREITE_MAX      = 12;
+
     /** Sortiername für Listen: Nachname bzw. Bezeichnung der Schwelle (Alias p = personen, s = stolpersteine) */
     public const SORTIERNAME = 'COALESCE(p.nachname, s.bezeichnung), p.vorname';
 
@@ -98,7 +102,7 @@ class StolpersteinRepository
         }
 
         $sql = 'SELECT s.id, s.typ, s.person_id, s.verlegeort_id,
-                       s.bezeichnung, s.anzahl_personen,
+                       s.bezeichnung, s.anzahl_personen, s.raster_breite,
                        (SELECT COUNT(*) FROM stolperstein_personen sp WHERE sp.stolperstein_id = s.id) AS personen_anzahl,
                        p.titel, p.vorname, p.nachname, p.geburtsname, p.status AS person_status,
                        str.name AS strasse_aktuell, v.hausnummer_aktuell,
@@ -251,9 +255,10 @@ class StolpersteinRepository
     {
         $typ = ($data['typ'] ?? 'stein') === 'schwelle' ? 'schwelle' : 'stein';
         if ($typ === 'stein') {
-            return [$typ, (int) $data['person_id'], null, null, null, null];
+            return [$typ, (int) $data['person_id'], null, null, null, null, null];
         }
         $anzahl = $data['anzahl_personen'] ?? null;
+        $breite = $data['raster_breite'] ?? null;
         return [
             $typ,
             null,
@@ -261,6 +266,7 @@ class StolpersteinRepository
             self::hinweisNormalisieren($data['beschreibung'] ?? null),
             self::leerZuNull($data['wikipedia_name'] ?? null),
             ($anzahl === null || $anzahl === '') ? null : (int) $anzahl,
+            ($breite === null || $breite === '') ? null : (int) $breite,
         ];
     }
 
@@ -268,14 +274,14 @@ class StolpersteinRepository
     {
         $stmt = $this->pdo->prepare(
             'INSERT INTO stolpersteine
-                (typ, person_id, bezeichnung, beschreibung, wikipedia_name, anzahl_personen,
+                (typ, person_id, bezeichnung, beschreibung, wikipedia_name, anzahl_personen, raster_breite,
                  verlegeort_id, verlegedatum, inschrift, hinweis,
                  pos_x, pos_y, lat_override, lon_override,
                  foto_pfad, wikimedia_commons,
                  foto_lizenz_autor, foto_lizenz_name, foto_lizenz_url, foto_eigenes, foto_aufnahme_datum,
                  wikidata_id_stein, osm_id,
                  status, zustand, erstellt_von, geaendert_von)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
 
         $stmt->execute([
@@ -316,6 +322,7 @@ class StolpersteinRepository
                 beschreibung      = ?,
                 wikipedia_name    = ?,
                 anzahl_personen   = ?,
+                raster_breite     = ?,
                 verlegeort_id     = ?,
                 verlegedatum      = ?,
                 inschrift         = ?,

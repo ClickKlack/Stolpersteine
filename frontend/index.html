@@ -21,6 +21,7 @@
 <script src="js/icons.js"></script>
 <script src="js/api.js"></script>
 <script src="js/wikitext.js"></script>
+<script src="js/stein.js"></script>
 <script src="js/commons-abgleich.js"></script>
 <script src="js/bild-zuschnitt.js"></script>
 <script src="js/ungespeichert.js"></script>
@@ -456,7 +457,10 @@
                                                                     :title="'Stolpersteine von ' + p.nachname + ' anzeigen'"
                                                                     x-text="p.stolpersteine_anzahl">
                                                             </button>
-                                                            <span x-show="!p.stolpersteine_anzahl" style="color:var(--pico-muted-color);">–</span>
+                                                            <span x-show="!p.stolpersteine_anzahl && !(p.schwellen_anzahl > 0)" style="color:var(--pico-muted-color);">–</span>
+                                                            <span x-show="p.schwellen_anzahl > 0" class="badge badge-schwelle"
+                                                                  :title="'Genannt auf ' + p.schwellen_anzahl + ' Stolperschwelle(n)'"
+                                                                  x-text="'+' + p.schwellen_anzahl + ' Schwelle'"></span>
                                                         </td>
                                                         <td>
                                                             <span class="badge" :class="'badge-status-' + p.status"
@@ -722,6 +726,33 @@
                                                 </tbody>
                                             </table>
                                         </template>
+
+                                        <template x-if="linkedSchwellen.length > 0">
+                                            <div style="margin-top:1rem;">
+                                                <h6 style="margin:0 0 0.5rem;">Verknüpfte Stolperschwellen
+                                                    <span x-text="'(' + linkedSchwellen.length + ')'" style="color:var(--pico-muted-color); font-weight:normal;"></span></h6>
+                                                <table style="font-size:0.875rem; margin:0;">
+                                                    <tbody>
+                                                        <template x-for="sw in linkedSchwellen" :key="sw.id">
+                                                            <tr>
+                                                                <td>
+                                                                    <span class="badge badge-schwelle">Schwelle</span>
+                                                                    <span x-text="sw.bezeichnung"></span>
+                                                                    <small x-show="sw.bemerkung" x-text="'– ' + sw.bemerkung" style="color:var(--pico-muted-color);"></small>
+                                                                </td>
+                                                                <td x-text="[sw.strasse_aktuell, sw.hausnummer_aktuell].filter(Boolean).join(' ')"></td>
+                                                                <td><span class="badge" :class="'badge-status-' + sw.status" x-text="statusLabel(sw.status)"></span></td>
+                                                                <td style="text-align:right; white-space:nowrap;">
+                                                                    <button class="btn-icon btn-outlined"
+                                                                            @click="modalVerlassen(() => navigateTo('stolpersteine', { openEditId: sw.id }))"
+                                                                            title="Stolperschwelle bearbeiten">↗</button>
+                                                                </td>
+                                                            </tr>
+                                                        </template>
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </template>
                                     </div>
                                 </template>
                             </article>
@@ -733,7 +764,7 @@
                                 <header><h3>Person löschen</h3></header>
                                 <p>
                                     Soll <strong x-text="deletePersonName"></strong> wirklich gelöscht werden?<br>
-                                    <small style="color:var(--pico-muted-color);">Verknüpfte Stolpersteine müssen vorher entfernt werden.</small>
+                                    <small style="color:var(--pico-muted-color);">Verknüpfte Stolpersteine und Nennungen auf Stolperschwellen müssen vorher entfernt werden.</small>
                                 </p>
                                 <footer style="display:flex; justify-content:flex-end; gap:0.5rem;">
                                     <button class="outline" @click="closeDelete()" :disabled="deleting">Abbrechen</button>
@@ -835,6 +866,14 @@
                                 </select>
                             </label>
                             <label class="filter-field">
+                                <span>Typ</span>
+                                <select x-model="filter.typ" @change="load()">
+                                    <option value="">Alle</option>
+                                    <option value="stein">Stolpersteine</option>
+                                    <option value="schwelle">Stolperschwellen</option>
+                                </select>
+                            </label>
+                            <label class="filter-field">
                                 <span>Foto</span>
                                 <select x-model="filter.foto_status" @change="load()">
                                     <option value="">Alle</option>
@@ -881,7 +920,7 @@
                                         <table>
                                             <thead>
                                                 <tr>
-                                                    <th>Person</th>
+                                                    <th>Person / Schwelle</th>
                                                     <th>Adresse</th>
                                                     <th>Verlegedatum</th>
                                                     <th>Status</th>
@@ -894,7 +933,10 @@
                                                 <template x-for="stein in steine" :key="stein.id">
                                                     <tr class="tr-clickable" @click="openEdit(stein)">
                                                         <td>
-                                                            <span x-text="personAnzeige(stein)"></span>
+                                                            <span x-show="istSchwelle(stein)" class="badge badge-schwelle" title="Stolperschwelle">Schwelle</span>
+                                                            <span x-text="istSchwelle(stein) ? steinName(stein, { kurz: true }) : personAnzeige(stein)"></span>
+                                                            <small x-show="istSchwelle(stein) && stein.personen_anzahl > 0" style="color:var(--pico-muted-color);"
+                                                                   x-text="'(' + stein.personen_anzahl + ' ' + (stein.personen_anzahl == 1 ? 'Person' : 'Personen') + ')'"></small>
                                                             <button class="btn-icon btn-wikidata" x-show="stein.wikidata_id_stein"
                                                                     @click.stop="window.open('https://www.wikidata.org/wiki/' + stein.wikidata_id_stein, '_blank')"
                                                                     title="Wikidata Stolperstein" aria-label="Wikidata öffnen">
@@ -940,13 +982,22 @@
                         <dialog :open="modalOpen" @keydown.escape.window="if(modalOpen) schliessenAnfragen()">
                             <article>
                                 <header>
-                                    <h3 x-text="modalMode === 'create' ? 'Neuer Stolperstein' : 'Stolperstein bearbeiten · ID ' + editId"></h3>
+                                    <h3 x-text="(form.typ === 'schwelle' ? (modalMode === 'create' ? 'Neue Stolperschwelle' : 'Stolperschwelle bearbeiten') : (modalMode === 'create' ? 'Neuer Stolperstein' : 'Stolperstein bearbeiten')) + (modalMode === 'edit' ? ' · ID ' + editId : '')"></h3>
                                 </header>
 
                                 <form @submit.prevent="save()">
 
+                                    <!-- Typ: Stolperstein (eine Person) oder Stolperschwelle (Gruppe) -->
+                                    <div role="group" class="typ-umschalter" style="margin-bottom:var(--pico-spacing);">
+                                        <button type="button" :class="form.typ === 'stein' ? '' : 'outline'" @click="typWaehlen('stein')"
+                                                :disabled="saving" :aria-pressed="form.typ === 'stein'">Stolperstein</button>
+                                        <button type="button" :class="form.typ === 'schwelle' ? '' : 'outline'" @click="typWaehlen('schwelle')"
+                                                :disabled="saving" :aria-pressed="form.typ === 'schwelle'"
+                                                title="ca. 100 × 10 cm, erinnert an eine Gruppe am Ort einer Institution">Stolperschwelle</button>
+                                    </div>
+
                                     <!-- Person -->
-                                    <fieldset style="border:1px solid var(--pico-table-border-color); border-radius:var(--pico-border-radius); padding:0.75rem; margin-bottom:var(--pico-spacing);">
+                                    <fieldset x-show="form.typ === 'stein'" style="border:1px solid var(--pico-table-border-color); border-radius:var(--pico-border-radius); padding:0.75rem; margin-bottom:var(--pico-spacing);">
                                         <legend style="font-size:0.85rem; padding:0 0.4rem; color:var(--pico-muted-color);">Person *</legend>
 
                                         <template x-if="personDisplay">
@@ -992,6 +1043,145 @@
                                             </div>
                                         </template>
                                     </fieldset>
+
+                                    <!-- Stolperschwelle: Angaben zur Gruppe/Institution und genannte Personen -->
+                                    <template x-if="form.typ === 'schwelle'">
+                                    <div>
+                                    <fieldset style="border:1px solid var(--pico-table-border-color); border-radius:var(--pico-border-radius); padding:0.75rem; margin-bottom:var(--pico-spacing);">
+                                        <legend style="font-size:0.85rem; padding:0 0.4rem; color:var(--pico-muted-color);">Stolperschwelle</legend>
+                                        <label>
+                                            Bezeichnung *
+                                            <input type="text" x-model="form.bezeichnung" :disabled="saving"
+                                                   placeholder="z. B. Israelitisches Altenheim">
+                                            <small>Name der Gruppe bzw. Institution, an die die Schwelle erinnert.</small>
+                                        </label>
+                                        <label x-data="wikiPruefer(() => form.beschreibung, v => form.beschreibung = v)" @focusout="pruefen(true)">
+                                            Beschreibung
+                                            <textarea x-model="form.beschreibung" rows="3" :disabled="saving"
+                                                      placeholder="Geschichte der Institution und der Menschen …"></textarea>
+                                            <small>Wikilinks [[…]] erlaubt, Umbrüche mit Enter.</small>
+                                        <div class="wp-pruefung">
+                                            <template x-for="p in syntax" :key="p.code">
+                                                <div class="wp-zeile wp-warn"><span>⚠</span><span x-text="p.meldung"></span>
+                                                    <button type="button" class="wp-knopf" x-show="!!p.fix" @click="fix(p.code)" x-text="p.fix"></button></div>
+                                            </template>
+                                            <template x-for="l in sichtbareLinks" :key="l.ziel">
+                                                <div class="wp-zeile" :class="wikiStatus(l).klasse"><span x-text="wikiStatus(l).symbol"></span>
+                                                    <span><a href="#" @click.prevent="wikiOeffnen(l.lemma || l.ziel)" x-text="l.ziel"></a>: <span x-text="l.meldung"></span></span></div>
+                                            </template>
+                                            <div class="wp-zeile" x-show="pruefbar && !aktuell">
+                                                <button type="button" class="wp-knopf" @click="pruefen()" :disabled="!!laeuft"
+                                                        x-text="laeuft ? 'Prüfe bei Wikipedia …' : (art === 'lemma' ? 'Artikel bei Wikipedia prüfen' : 'Links bei Wikipedia prüfen')"></button></div>
+                                            <div class="wp-zeile wp-fehler" x-show="!!fehler" x-text="fehler"></div>
+                                        </div>
+                                        </label>
+                                        <label x-data="wikiPruefer(() => form.wikipedia_name, null, 'lemma')" @focusout="pruefen(true)">
+                                            Wikipedia-Artikel der Institution
+                                            <input type="text" x-model="form.wikipedia_name" :disabled="saving" placeholder="Artikelname, z. B. Landgericht Magdeburg">
+                                        <div class="wp-pruefung">
+                                            <template x-for="p in syntax" :key="p.code">
+                                                <div class="wp-zeile wp-warn"><span>⚠</span><span x-text="p.meldung"></span>
+                                                    <button type="button" class="wp-knopf" x-show="!!p.fix" @click="fix(p.code)" x-text="p.fix"></button></div>
+                                            </template>
+                                            <template x-for="l in sichtbareLinks" :key="l.ziel">
+                                                <div class="wp-zeile" :class="wikiStatus(l).klasse"><span x-text="wikiStatus(l).symbol"></span>
+                                                    <span><a href="#" @click.prevent="wikiOeffnen(l.lemma || l.ziel)" x-text="l.ziel"></a>: <span x-text="l.meldung"></span></span></div>
+                                            </template>
+                                            <div class="wp-zeile" x-show="pruefbar && !aktuell">
+                                                <button type="button" class="wp-knopf" @click="pruefen()" :disabled="!!laeuft"
+                                                        x-text="laeuft ? 'Prüfe bei Wikipedia …' : (art === 'lemma' ? 'Artikel bei Wikipedia prüfen' : 'Links bei Wikipedia prüfen')"></button></div>
+                                            <div class="wp-zeile wp-fehler" x-show="!!fehler" x-text="fehler"></div>
+                                        </div>
+                                        </label>
+                                        <div class="grid">
+                                            <label style="margin:0;">
+                                                Anzahl Menschen
+                                                <input type="number" min="0" x-model="form.anzahl_personen" :disabled="saving">
+                                                <small>Falls bekannt, z. B. aus der Inschrift.</small>
+                                            </label>
+                                            <label style="margin:0;">
+                                                Breite in Steinen
+                                                <input type="number" min="1" max="12" x-model="form.raster_breite" :disabled="saving">
+                                                <small>1 = Steingröße, 2 = doppelt breit; leer = 8 (≈ 1 m).</small>
+                                            </label>
+                                        </div>
+                                    </fieldset>
+
+                                    <fieldset style="border:1px solid var(--pico-table-border-color); border-radius:var(--pico-border-radius); padding:0.75rem; margin-bottom:var(--pico-spacing);">
+                                        <legend style="font-size:0.85rem; padding:0 0.4rem; color:var(--pico-muted-color);">
+                                            Erinnert an <span x-show="schwellePersonen.length > 0" x-text="'(' + schwellePersonen.length + ')'"></span>
+                                        </legend>
+                                        <p style="font-size:0.8rem; color:var(--pico-muted-color); margin:0 0 0.5rem;">
+                                            Nur Personen ohne eigenen Stein an diesem Ort, z. B. Namen auf der Schwelle.</p>
+                                        <p x-show="editId === null && schwellePersonen.length > 0" style="font-size:0.8rem; color:var(--pico-muted-color); margin:0 0 0.5rem;">
+                                            Die Personen werden beim Speichern verknüpft.</p>
+                                        <template x-if="schwellePersonen.length === 0">
+                                            <p style="font-size:0.85rem; color:var(--pico-muted-color); margin:0 0 0.5rem;">Noch keine Personen genannt (optional).</p>
+                                        </template>
+                                        <table x-show="schwellePersonen.length > 0" style="font-size:0.875rem; margin:0 0 0.5rem;">
+                                            <tbody>
+                                                <template x-for="(p, i) in schwellePersonen" :key="p.person_id">
+                                                    <tr>
+                                                        <td style="white-space:nowrap; width:1%;">
+                                                            <button type="button" class="btn-icon btn-outlined" title="nach oben"
+                                                                    :disabled="i === 0 || !!schwelleBusy" @click="schwellePersonVerschieben(i, -1)">↑</button>
+                                                            <button type="button" class="btn-icon btn-outlined" title="nach unten"
+                                                                    :disabled="i === schwellePersonen.length - 1 || !!schwelleBusy" @click="schwellePersonVerschieben(i, 1)">↓</button>
+                                                        </td>
+                                                        <td>
+                                                            <span x-text="personName(p)"></span>
+                                                            <span x-show="p.status" class="badge" :class="'badge-status-' + p.status" x-text="statusLabel(p.status)"></span>
+                                                        </td>
+                                                        <td>
+                                                            <input type="text" :value="p.bemerkung || ''" placeholder="Bemerkung, z. B. Heimleiter"
+                                                                   @change="schwelleBemerkung(p, $event.target.value)" :disabled="!!schwelleBusy"
+                                                                   style="margin:0; padding:0.2rem 0.4rem; font-size:0.8rem; height:auto;">
+                                                        </td>
+                                                        <td style="white-space:nowrap; width:1%; text-align:right;">
+                                                            <button type="button" class="btn-icon btn-outlined" title="Person bearbeiten" x-show="editId !== null"
+                                                                    @click="const pid = p.person_id; modalVerlassen(() => navigateTo('personen', { openEditId: pid }))">↗</button>
+                                                            <button type="button" class="btn-icon btn-outlined btn-delete" title="Verknüpfung lösen"
+                                                                    :disabled="!!schwelleBusy" @click="schwellePersonEntfernen(p)">✕</button>
+                                                        </td>
+                                                    </tr>
+                                                </template>
+                                            </tbody>
+                                        </table>
+                                        <div class="lookup-wrapper">
+                                            <input type="text" x-model="schwelleLookup.query"
+                                                   @input.debounce.200ms="schwellePersonSuchen()"
+                                                   @focus="if(schwelleLookup.ergebnisse.length) schwelleLookup.offen = true"
+                                                   placeholder="Person suchen und hinzufügen …" :disabled="saving || !!schwelleBusy" style="margin:0;">
+                                            <div class="lookup-dropdown" x-show="schwelleLookup.offen" @click.outside="schwelleLookup.offen = false">
+                                                <template x-if="schwelleLookup.loading">
+                                                    <div class="lookup-item lookup-loading">Suche …</div>
+                                                </template>
+                                                <template x-for="p in schwelleLookup.ergebnisse" :key="p.id">
+                                                    <div class="lookup-item" @click="schwellePersonHinzufuegen(p)" style="display:flex; justify-content:space-between; gap:0.5rem;">
+                                                        <span x-text="personName(p)"></span>
+                                                        <small x-text="formatDate(p.geburtsdatum, p.geburtsdatum_genauigkeit)" style="color:var(--pico-muted-color); white-space:nowrap;"></small>
+                                                    </div>
+                                                </template>
+                                                <div class="lookup-item" @click="schwelleNeu.offen = true; schwelleNeu.nachname = schwelleLookup.query.trim(); schwelleLookup.offen = false"
+                                                     style="color:var(--pico-primary);">+ Neue Person anlegen …</div>
+                                            </div>
+                                        </div>
+                                        <template x-if="schwelleNeu.offen">
+                                            <div class="grid" style="align-items:end; margin-top:0.5rem;">
+                                                <label style="margin:0;">Vorname
+                                                    <input type="text" x-model="schwelleNeu.vorname" style="margin:0;"></label>
+                                                <label style="margin:0;">Nachname *
+                                                    <input type="text" x-model="schwelleNeu.nachname" style="margin:0;"></label>
+                                                <div style="display:flex; gap:0.4rem;">
+                                                    <button type="button" @click="schwellePersonNeu()" :disabled="!!schwelleBusy" style="margin:0;">Anlegen und nennen</button>
+                                                    <button type="button" class="outline" @click="_schwelleLookupReset()" style="margin:0;">Abbrechen</button>
+                                                </div>
+                                                <small x-show="!!schwelleNeu.fehler" x-text="schwelleNeu.fehler" style="color:var(--pico-del-color);"></small>
+                                            </div>
+                                        </template>
+                                    </fieldset>
+                                    </div>
+                                    </template>
 
                                     <!-- Verlegeort -->
                                     <fieldset style="border:1px solid var(--pico-table-border-color); border-radius:var(--pico-border-radius); padding:0.75rem; margin-bottom:var(--pico-spacing);">
@@ -1077,16 +1267,17 @@
                                                             class="raster-zelle"
                                                             :style="'grid-column:' + z.spalte + '; grid-row:' + z.zeile"
                                                             :class="{
-                                                                'raster-ausgewaehlt': form.pos_x == z.spalte && form.pos_y == z.zeile,
-                                                                'raster-belegt':      rasterPositionen.some(p => p.pos_x == z.spalte && p.pos_y == z.zeile)
+                                                                'raster-ausgewaehlt': zelleGewaehlt(z),
+                                                                'raster-belegt':      !!zelleBelegt(z)
                                                             }"
-                                                            :title="rasterPositionen.find(p => p.pos_x == z.spalte && p.pos_y == z.zeile)?.name || (form.pos_x == z.spalte && form.pos_y == z.zeile ? 'Ausgewählt – klicken zum Aufheben' : 'Sp. ' + z.spalte + ' / Z. ' + z.zeile)"
+                                                            :title="zelleBelegt(z)?.name || (zelleGewaehlt(z) ? 'Ausgewählt – klicken zum Aufheben' : 'Sp. ' + z.spalte + ' / Z. ' + z.zeile)"
                                                             @click="rasterZelleWaehlen(z.spalte, z.zeile)">
                                                     </button>
                                                 </template>
                                             </div>
                                             <p style="font-size:0.75rem; color:var(--pico-muted-color); margin:0.4rem 0 0;">
                                                 Klicken zum Wählen · Erneut klicken hebt Auswahl auf.
+                                                <span x-show="form.typ === 'schwelle'" x-text="' · Die Schwelle belegt ' + eigeneBreite() + ' Zellen ab der gewählten Spalte.'"></span>
                                                 <template x-if="rasterPositionen.length > 0">
                                                     <span> · <span style="display:inline-block; width:0.7rem; height:0.7rem; background:var(--pico-muted-color); border-radius:2px; vertical-align:middle;"></span> = belegt</span>
                                                 </template>
@@ -1185,7 +1376,8 @@
                                         Hinweis (öffentlich)
                                         <textarea x-model="form.hinweis" rows="2" :disabled="saving"
                                                   placeholder="z. B. Kein Stein in Magdeburg, da hier nie gelebt."></textarea>
-                                        <small>Gilt nur für diese Person, Angaben zum Ort gehören in die Beschreibung des Verlegeorts. Erscheint auf der Website; im Wikipedia-Export ersetzt er bei „Kein Stein“ die Ortsangabe, sonst steht er dahinter. Wikilinks [[…]] erlaubt, Umbrüche mit Enter.</small>
+                                        <small x-show="form.typ === 'schwelle'">Zusatz zur Schwelle; die Geschichte gehört in die Beschreibung oben.</small>
+                                        <small x-show="form.typ !== 'schwelle'">Gilt nur für diese Person, Angaben zum Ort gehören in die Beschreibung des Verlegeorts. Erscheint auf der Website; im Wikipedia-Export ersetzt er bei „Kein Stein“ die Ortsangabe, sonst steht er dahinter. Wikilinks [[…]] erlaubt, Umbrüche mit Enter.</small>
                                         <div class="wp-pruefung">
                                             <template x-for="p in syntax" :key="p.code">
                                                 <div class="wp-zeile wp-warn"><span>⚠</span><span x-text="p.meldung"></span>
@@ -1205,7 +1397,7 @@
                                     <!-- Wikidata + OSM -->
                                     <div class="grid">
                                         <label style="margin:0;">
-                                            Wikidata-ID Stein
+                                            <span x-text="form.typ === 'schwelle' ? 'Wikidata-ID Schwelle' : 'Wikidata-ID Stein'"></span>
                                             <div style="display:flex; align-items:center; gap:0.4rem; margin-top:0.25rem;">
                                                 <input type="text" x-model="form.wikidata_id_stein"
                                                        placeholder="Q12345" :disabled="saving"
@@ -2143,7 +2335,7 @@
                                                 <tbody>
                                                     <template x-for="stein in linkedSteine" :key="stein.id">
                                                         <tr>
-                                                            <td x-text="[stein.titel, stein.vorname, stein.nachname].filter(Boolean).join(' ')"></td>
+                                                            <td x-text="steinName(stein)"></td>
                                                             <td><span class="badge" :class="'badge-status-' + stein.status" x-text="statusLabel(stein.status)"></span></td>
                                                             <td style="text-align:right; white-space:nowrap;">
                                                                 <button class="btn-icon btn-outlined"
@@ -2268,12 +2460,13 @@
                                         <div class="re-raster" :style="'grid-template-columns: repeat(' + rasterGroesse.n + ', var(--re-zelle))'">
                                             <template x-for="z in rasterZellen" :key="z.x + '/' + z.y">
                                                 <div class="re-zelle" role="button" tabindex="0"
-                                                     :style="'grid-column:' + z.x + '; grid-row:' + z.y"
+                                                     :style="'grid-column:' + z.x + ' / span ' + z.span + '; grid-row:' + z.y"
                                                      :class="{
                                                          're-leer':      z.steine.length === 0,
                                                          're-gewaehlt':  istAusgewaehlt('zelle', z.x, z.y),
                                                          're-umgesetzt': z.steine.some(s => steinUmgesetzt(s)),
-                                                         're-doppelt':   z.steine.length > 1
+                                                         're-doppelt':   z.steine.length > 1 || z.verdeckt,
+                                                         're-schwelle':  z.span > 1
                                                      }"
                                                      @click="rasterZelleKlick(z.x, z.y)"
                                                      @keydown.enter.prevent="rasterZelleKlick(z.x, z.y)">
@@ -2285,7 +2478,7 @@
                                                             <span x-text="steinName(s)"></span>
                                                         </div>
                                                     </template>
-                                                    <span class="re-pos" x-text="z.x + '/' + z.y + (z.steine.length > 1 ? ' · doppelt belegt' : (z.steine.length === 0 ? ' · leer' : ''))"></span>
+                                                    <span class="re-pos" x-text="z.x + '/' + z.y + (z.span > 1 ? '–' + (z.x + z.span - 1) + '/' + z.y : '') + (z.steine.length > 1 || z.verdeckt ? ' · doppelt belegt' : (z.steine.length === 0 ? ' · leer' : ''))"></span>
                                                 </div>
                                             </template>
                                         </div>
@@ -2302,7 +2495,8 @@
                                             <div class="re-ablage-steine">
                                                 <template x-for="s in rasterAblage" :key="s.id">
                                                     <div class="re-zelle re-ablage-stein" role="button" tabindex="0"
-                                                         :class="{ 're-gewaehlt': istAusgewaehlt('stein', s.id), 're-umgesetzt': steinUmgesetzt(s) }"
+                                                         :style="ablageBreite(s)"
+                                                         :class="{ 're-gewaehlt': istAusgewaehlt('stein', s.id), 're-umgesetzt': steinUmgesetzt(s), 're-schwelle': _breite(s) > 1 }"
                                                          @click.stop="rasterAblageSteinKlick(s)"
                                                          @keydown.enter.prevent="rasterAblageSteinKlick(s)">
                                                         <div class="re-stein">

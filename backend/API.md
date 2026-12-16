@@ -637,7 +637,8 @@ CRUD für Lokationen. Erfordert **Admin**.
 Ein Datensatz ist entweder ein **Stolperstein** (`typ = "stein"`, genau eine Person über `person_id`)
 oder eine **Stolperschwelle** (`typ = "schwelle"`): Erinnerung an eine Gruppe am Ort einer Institution,
 `person_id` ist `null`, Pflichtfeld `bezeichnung`; dazu `beschreibung` (Wikitext), `wikipedia_name`
-(Artikel zur Institution), `anzahl_personen`. Die Personen, die eine Schwelle nennt, stehen in `personen`
+(Artikel zur Institution), `anzahl_personen` und `raster_breite` (Breite in Stolpersteinen/Rasterzellen, 1–12,
+leer = 8 ≈ 1 m; die Schwelle belegt im Raster die Zellen `pos_x` … `pos_x + raster_breite − 1`). Die Personen, die eine Schwelle nennt, stehen in `personen`
 (siehe [Genannte Personen](#post-apistolpersteineidpersonen)). Alle übrigen Felder gelten für beide Typen.
 Öffentliche Website und Exporte zeigen Schwellen erst nach Phase 2c/2d des Entwicklungspakets.
 
@@ -786,7 +787,7 @@ Stolperstein aktualisieren. Erfordert Login.
 
 **Validierung (POST und PUT):** `typ` (Standard `stein`) muss `stein` oder `schwelle` sein. Stein: `person_id`
 ist Pflicht, Schwellenfelder werden geleert. Schwelle: `bezeichnung` ist Pflicht, `anzahl_personen` eine Zahl ≥ 0,
-`person_id` wird geleert. Freigabe (Status ≠ `validierung`): beim Stein müssen Person und Verlegeort `ok` sein,
+`person_id` wird geleert. Freigabe (Status außer `neu` und `validierung`): beim Stein müssen Person und Verlegeort `ok` sein,
 bei der Schwelle nur der Verlegeort. Eine Schwelle, die noch Personen nennt, kann nicht zum Stein werden (`422`).
 
 ---

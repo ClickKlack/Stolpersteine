@@ -21,6 +21,7 @@ final class SchwellenApiTest extends ApiTestCase
             'bezeichnung'   => 'Israelitisches Altenheim',
             'beschreibung'  => "Altenheim der [[Synagogengemeinde]]\r\nbis 1942",
             'anzahl_personen' => '30',
+            'raster_breite' => 2,
             'inschrift'     => "AUS DIESEM HAUS\nWURDEN 30 MENSCHEN DEPORTIERT",
         ]), 201);
     }
@@ -39,6 +40,9 @@ final class SchwellenApiTest extends ApiTestCase
         $this->assertSame('Israelitisches Altenheim', $s['bezeichnung']);
         $this->assertSame("Altenheim der [[Synagogengemeinde]]\nbis 1942", $s['beschreibung']);
         $this->assertSame(30, (int) $s['anzahl_personen']);
+        $this->assertSame(2, (int) $s['raster_breite']);
+        $this->assertSame(422, $c->post('/stolpersteine', ['typ' => 'schwelle', 'verlegeort_id' => $ort, 'bezeichnung' => 'X', 'raster_breite' => 13])['status']);
+        $this->assertSame(422, $c->post('/stolpersteine', ['typ' => 'schwelle', 'verlegeort_id' => $ort, 'bezeichnung' => 'X', 'raster_breite' => 0])['status']);
         $this->assertSame([], $s['personen']);
         $this->assertSame('neu', $s['status']);
     }
@@ -48,10 +52,11 @@ final class SchwellenApiTest extends ApiTestCase
         $c = $this->editor();
         $this->assertSame(422, $c->post('/stolpersteine', ['verlegeort_id' => Fabrik::verlegeort()])['status']);
         $s = $this->daten($c->post('/stolpersteine', [
-            'person_id' => Fabrik::person(), 'verlegeort_id' => Fabrik::verlegeort(), 'bezeichnung' => 'wird ignoriert',
+            'person_id' => Fabrik::person(), 'verlegeort_id' => Fabrik::verlegeort(), 'bezeichnung' => 'wird ignoriert', 'raster_breite' => 3,
         ]), 201);
         $this->assertSame('stein', $s['typ']);
         $this->assertNull($s['bezeichnung'], 'Schwellenfelder bleiben bei Steinen leer');
+        $this->assertNull($s['raster_breite']);
     }
 
     public function testFreigabePrueftNurDenOrt(): void
@@ -61,6 +66,12 @@ final class SchwellenApiTest extends ApiTestCase
         $s   = $this->schwelleAnlegen(['verlegeort_id' => $ort]);
         // genannte Person in Validierung blockiert nicht
         $c->post("/stolpersteine/{$s['id']}/personen", ['person_id' => Fabrik::person(['status' => 'validierung'])]);
+
+        // „Neu“ und „In Validierung“ lassen sich immer speichern
+        foreach (['neu', 'validierung'] as $status) {
+            $this->assertSame($status, $this->daten($c->put("/stolpersteine/{$s['id']}",
+                ['typ' => 'schwelle', 'verlegeort_id' => $ort, 'bezeichnung' => $s['bezeichnung'], 'status' => $status]))['status']);
+        }
 
         $body = ['typ' => 'schwelle', 'verlegeort_id' => $ort, 'bezeichnung' => $s['bezeichnung'], 'status' => 'freigegeben'];
         $r = $c->put("/stolpersteine/{$s['id']}", $body);
@@ -137,6 +148,30 @@ final class SchwellenApiTest extends ApiTestCase
         $this->assertSame(409, $r['status']);
     }
 
+    public function testRasterBelegtSchwellenbreite(): void
+    {
+        // Landgericht: 7 Steine in Zeile 2, Platte (Breite 2) in Zeile 1 ab Spalte 3
+        $ort = Fabrik::verlegeort(['grid_n' => 7, 'grid_m' => 2]);
+        $sw  = Fabrik::schwelle(['verlegeort_id' => $ort, 'raster_breite' => 2]);
+        $st  = Fabrik::stein(['verlegeort_id' => $ort]);
+        $c   = $this->editor();
+
+        $this->assertSame(422, $c->put("/verlegeorte/{$ort}/raster", ['steine' => [
+            ['id' => $sw, 'pos_x' => 3, 'pos_y' => 1], ['id' => $st, 'pos_x' => 4, 'pos_y' => 1],
+        ]])['status'], 'Spalte 4 ist von der Schwelle überdeckt');
+        $this->assertSame(422, $c->put("/verlegeorte/{$ort}/raster", ['steine' => [['id' => $sw, 'pos_x' => 7, 'pos_y' => 1]]])['status'],
+            'ragt über das Raster hinaus');
+
+        $this->daten($c->put("/verlegeorte/{$ort}/raster", ['steine' => [
+            ['id' => $sw, 'pos_x' => 3, 'pos_y' => 1], ['id' => $st, 'pos_x' => 5, 'pos_y' => 1],
+        ]]));
+        $this->assertSame('3/1', $this->wert("SELECT CONCAT(pos_x, '/', pos_y) FROM stolpersteine WHERE id = ?", [$sw]));
+
+        // ohne Breite gilt der Standard (8) – passt nicht in 7 Spalten
+        $breit = Fabrik::schwelle(['verlegeort_id' => $ort]);
+        $this->assertSame(422, $c->put("/verlegeorte/{$ort}/raster", ['steine' => [['id' => $breit, 'pos_x' => 1, 'pos_y' => 2]]])['status']);
+    }
+
     public function testListeFilterSucheUndDashboard(): void
     {
         $c = $this->editor();
@@ -161,5 +196,8 @@ final class SchwellenApiTest extends ApiTestCase
 
         $dash = $this->daten($c->get("/dashboard/statistiken"));
         $this->assertSame(['stein' => 1, 'schwelle' => 1], $dash['stolpersteine']['typ']);
+        $stadtteile = $dash['stolpersteine']['stadtteile'];
+        $this->assertNotEmpty($stadtteile);
+        $this->assertSame(2, array_sum(array_map(fn($st) => array_sum($st['typ']), $stadtteile)), 'Typ auch je Stadtteil');
     }
 }

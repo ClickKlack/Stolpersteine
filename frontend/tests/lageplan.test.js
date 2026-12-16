@@ -30,9 +30,21 @@ describe('Lageplan: Koordinaten', () => {
 });
 
 describe('Lageplan: Maße', () => {
-    it('Stein 9,6 cm, Raster 12 cm', () => {
+    it('Stein 9,6 cm, Raster 12 cm, Schwelle standardmäßig 8 Zellen', () => {
         expect(L.STEIN).toBe(0.096);
         expect(L.RASTER).toBe(0.12);
+        expect(L.SCHWELLE_BREITE).toBe(8);
+    });
+    it('Zellen und halbe Maße je Typ und Breite', () => {
+        expect(L.zellen({})).toBe(1);
+        expect(L.zellen({ schwelle: true })).toBe(8);
+        expect(L.zellen({ schwelle: true, breite: '2' })).toBe(2);
+        expect(L.zellen({ schwelle: false, breite: 5 })).toBe(1);
+        const h = (s) => { const m = L.halbmass(s); return [+m.x.toFixed(4), +m.y.toFixed(4)]; };
+        expect(h({})).toEqual([0.048, 0.048]);
+        expect(h({ schwelle: true, breite: 1 })).toEqual([0.048, 0.048]);
+        expect(h({ schwelle: true, breite: 2 })).toEqual([0.108, 0.048]);   // 21,6 cm breit
+        expect(h({ schwelle: true })).toEqual([0.468, 0.048]);              // 93,6 cm breit
     });
 });
 
@@ -62,6 +74,27 @@ describe('Lageplan.rasterPositionen', () => {
         ], 2, 2);
         expect(pos(m, 2)).toEqual([0.5, 0.5]);
         expect(pos(m, 3)).toEqual([-0.5, -0.5]);
+    });
+    it('Landgericht: Schwelle (2 Zellen) über 7 Steinen, mittig zwischen Spalte 3 und 4', () => {
+        const steine = [{ id: 99, schwelle: true, breite: 2, pos_x: 3, pos_y: 1 },
+            ...[1, 2, 3, 4, 5, 6, 7].map(i => ({ id: i, pos_x: i, pos_y: 2 }))];
+        const m = L.rasterPositionen(steine, 7, 2);
+        expect(pos(m, 99)).toEqual([-0.5, 0.5]);
+        expect(pos(m, 4)).toEqual([0, -0.5]);
+    });
+    it('Schwelle belegt mehrere Zellen, Steine ohne Zelle weichen aus', () => {
+        const m = L.rasterPositionen([
+            { id: 1, schwelle: true, breite: 2, pos_x: 1, pos_y: 1 },
+            { id: 2 },                               // (1/1) und (2/1) belegt → (3/1)
+            { id: 3, schwelle: true, breite: 2 },    // passt nicht mehr in Zeile 1 → (1/2)
+        ], 3, 2);
+        expect(pos(m, 1)).toEqual([-0.5, 0.5]);
+        expect(pos(m, 2)).toEqual([1, 0.5]);
+        expect(pos(m, 3)).toEqual([-0.5, -0.5]);
+    });
+    it('Raster wächst um die Breite einer Schwelle', () => {
+        const m = L.rasterPositionen([{ id: 1, schwelle: true, breite: 3, pos_x: 2, pos_y: 1 }], 2, 1);
+        expect(pos(m, 1)).toEqual([0.5, 0]);        // n = 4 → Mitte der Zellen 2–4 = 3 → (3 − 2,5)
     });
     it('Raster wächst mit Positionen außerhalb der Vorgabe', () => {
         const m = L.rasterPositionen([{ id: 1, pos_x: 3, pos_y: 1 }], 2, 1);

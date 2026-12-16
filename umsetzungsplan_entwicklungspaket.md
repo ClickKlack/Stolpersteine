@@ -95,6 +95,10 @@ Jeder Schritt (Teilschritte wie 2a, 2b … siehe Smoke-Tests) läuft so ab:
 - `inschrift` (TEXT), `hinweis`, Fotos, Zuschnitte und Dokumente (`dokumente.stolperstein_id`) funktionieren unverändert.
 - Neue Tabelle `stolperstein_personen` (`stolperstein_id`, `person_id`, `reihenfolge`, `bemerkung`, Audit-Spalten, UNIQUE auf dem Paar). Sie listet die Personen, an die die Schwelle erinnert. Solche Personen brauchen keinen eigenen Stein; die Tabelle ist n:m, weil eine Person auch einen eigenen Stein haben kann.
 - Keine Datenmigration bestehender Einträge. Die Schwelle am Landgericht wird nach der Umsetzung über die Verwaltung bzw. den Steineditor neu angelegt.
+- Nachtrag (Migration 027): `raster_breite` = Breite in Stolpersteinen/Rasterzellen (1–12, leer = 8 ≈ 1 m), Höhe immer
+  eine Steinhöhe. Damit lassen sich auch die Platte am Landgericht (2) und Gruppen-Steine in Steingröße (1) abbilden.
+  Die Pseudo-Personen 238 (Haus Bethanien), 239 (Pfeiffersche Stiftungen) und 270 (Zirkus Blumenfeld) können in 2e
+  als Schwellen mit Breite 1 umgestellt werden – erst nach 2d, weil sich der Wikipedia-Export dadurch ändert.
 
 **Backend**
 - Alle inneren `JOIN personen` auf Steine werden zu `LEFT JOIN`. Anzeige- und Sortiername wird `COALESCE(s.bezeichnung, p.nachname…)`.
@@ -114,7 +118,7 @@ Jeder Schritt (Teilschritte wie 2a, 2b … siehe Smoke-Tests) läuft so ab:
   - Bei Schwelle: Bezeichnung, Beschreibung, Wikipedia, Wikidata, Anzahl.
   - Statt des Personen-Felds eine Liste „erinnert an“ mit Personensuche und der Möglichkeit, Personen neu anzulegen.
 - Steinliste: Spalte „Person/Bezeichnung“, Typfilter.
-- Personenmaske: Abschnitt „Auf Stolperschwellen genannt“.
+- Personenmaske: Abschnitt „Verknüpfte Stolperschwellen“.
 - Dashboard: Zählung nach Typ.
 - Lageplan (`lageplan.js`, `Website/Lageplan.php`): Die Schwelle wird als breites Rechteck (100 × 10 cm) über die Rasterbreite gezeichnet. Optional kommt ein Feld `raster_breite` hinzu.
 
@@ -188,7 +192,7 @@ Jeder Schritt (Teilschritte wie 2a, 2b … siehe Smoke-Tests) läuft so ab:
 - Import akzeptiert v1 und v2. Geprüft wird, dass jeder `zuschnitt_id` zu einem Foto des Verlegeorts gehört.
 - Skill `.claude/skills/stolperstein-inschrift/SKILL.md`: Format v2, Dateimuster `zuschnitte_*.zip`, Regel zum Übernehmen der IDs.
 - **Stolperschwellen im Editor und im Skill:**
-  - Auto-Erkennung (`erfassung.js`, opencv): Neben annähernd quadratischen Flächen werden auch lange Rechtecke mit einem Seitenverhältnis von etwa 6:1 bis 12:1 erkannt und als Schwellen-Kandidat markiert. Die Rahmen sind ohnehin achsparallel. Die Schwelle wird über die Kante ausgerichtet; dafür gibt es eine Drehung um ±15° pro Rahmen.
+  - Auto-Erkennung (`erfassung.js`, opencv): Neben annähernd quadratischen Flächen werden auch Rechtecke mit einem Seitenverhältnis von etwa 1,6:1 bis 12:1 erkannt und als Schwellen-Kandidat markiert; die vorgeschlagene `raster_breite` ist das gerundete Seitenverhältnis (Landgericht: doppelt breite Platte → 2). Die Rahmen sind ohnehin achsparallel. Die Schwelle wird über die Kante ausgerichtet; dafür gibt es eine Drehung um ±15° pro Rahmen.
   - Rahmen bekommen einen Typ, Stein oder Schwelle, umschaltbar in der Seitenleiste. Bei einer Schwelle gilt für den Zuschnitt eine größere Höchstbreite (3200 px statt 1600 px), damit der lange Text lesbar bleibt.
   - Manifest v2: `typ` je Zuschnitt. `bestand` enthält auch Schwellen (`typ`, `bezeichnung`, `inschrift`).
   - Skill `stolperstein-inschrift`:
@@ -298,7 +302,7 @@ Voraussetzung: `./dev.sh` läuft (API :8080, Verwaltung :8001, Website :8002) un
   - Zwei Personen verknüpfen, eine davon neu anlegen. Reihenfolge ändern, Verknüpfung lösen.
   - Freigeben ist nur möglich, wenn der Ort `ok` ist.
   - Ein Editor darf keine Schwelle löschen.
-  - Bei der Personenmaske einer verknüpften Person steht der Abschnitt „Auf Stolperschwellen genannt“. Löschen der Person wird verhindert.
+  - Bei der Personenmaske einer verknüpften Person steht der Abschnitt „Verknüpfte Stolperschwellen“. Löschen der Person wird verhindert.
   - Im Dashboard werden Schwellen getrennt gezählt.
   - Der Lageplan des Verlegeorts zeigt die Schwelle als breites Rechteck.
 - 2c Website:

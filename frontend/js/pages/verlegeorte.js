@@ -300,9 +300,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         steinName(stein) {
-            let name = [stein.titel, stein.vorname, stein.nachname].filter(Boolean).join(' ');
-            if (stein.geburtsname) name += ' (geb. ' + stein.geburtsname + ')';
-            return name;
+            return window.steinName(stein, { geburtsname: true });
         },
 
         steinFotoUrl(stein, breite = 240) {
@@ -314,18 +312,36 @@ document.addEventListener('alpine:init', () => {
             return null;
         },
 
-        // Alle Zellen des Rasters (zeilenweise) mit den Steinen, die dort liegen
+        // Breite in Rasterzellen (Stein 1, Schwelle raster_breite bzw. 8)
+        _breite(stein) {
+            return Lageplan.zellen({ schwelle: istSchwelle(stein), breite: stein.raster_breite });
+        },
+
+        // Breite in der Ablage wie im Raster: n Zellen samt Lücken (6px); höchstens so breit wie das Raster
+        ablageBreite(stein) {
+            const b = Math.min(this._breite(stein), Math.max(this.rasterGroesse.n, 1));
+            return b > 1 ? 'width: calc(' + b + ' * var(--re-zelle) + ' + (b - 1) * 6 + 'px)' : '';
+        },
+
+        // Zellen des Rasters (zeilenweise) mit den Steinen, die dort beginnen. Eine Schwelle reicht über
+        // `span` Zellen; die von ihr überdeckten Zellen entfallen, außer dort liegt zusätzlich ein Stein.
         get rasterZellen() {
             const { n, m } = this.rasterGroesse;
             const zellen = [];
             for (let y = 1; y <= m; y++) {
-                for (let x = 1; x <= n; x++) zellen.push({ x, y, steine: [] });
+                for (let x = 1; x <= n; x++) zellen.push({ x, y, steine: [], span: 1, verdeckt: false });
             }
             for (const s of this.linkedSteine) {
                 const p = this._rePos(s);
-                if (p && p[0] >= 1 && p[0] <= n && p[1] >= 1 && p[1] <= m) zellen[(p[1] - 1) * n + p[0] - 1].steine.push(s);
+                if (!p || p[0] < 1 || p[0] > n || p[1] < 1 || p[1] > m) continue;
+                const z = zellen[(p[1] - 1) * n + p[0] - 1];
+                z.steine.push(s);
+                z.span = Math.max(z.span, Math.min(this._breite(s), n - p[0] + 1));
             }
-            return zellen;
+            for (const z of zellen) {
+                for (let i = 1; i < z.span; i++) zellen[(z.y - 1) * n + z.x - 1 + i].verdeckt = true;
+            }
+            return zellen.filter(z => !z.verdeckt || z.steine.length > 0);
         },
 
         // Steine ohne Position oder außerhalb des Rasters
@@ -392,7 +408,12 @@ document.addEventListener('alpine:init', () => {
                     b.forEach(s => this._setzePos(s.id, [w.x, w.y]));
                 }
             } else {
-                this._steineIn(x, y).forEach(s => this._setzePos(s.id, null));   // bisherige Belegung → Ablage
+                // bisherige Belegung der Zelle(n) → Ablage; eine Schwelle räumt alle Zellen, die sie überdeckt
+                const neu = this.linkedSteine.find(s => s.id === w.id);
+                const b = neu ? this._breite(neu) : 1;
+                for (let i = 0; i < b; i++) {
+                    this._steineIn(x + i, y).filter(s => s.id !== w.id).forEach(s => this._setzePos(s.id, null));
+                }
                 this._setzePos(w.id, [x, y]);
             }
             this.rasterEditor.auswahl = null;
@@ -454,7 +475,7 @@ document.addEventListener('alpine:init', () => {
             const z = v => (v == null || v === '' ? Infinity : +v);
             return [...this.linkedSteine].sort((a, b) =>
                 z(a.pos_y) - z(b.pos_y) || z(a.pos_x) - z(b.pos_x)
-                || (a.nachname || '').localeCompare(b.nachname || '', 'de')
+                || (a.nachname || a.bezeichnung || '').localeCompare(b.nachname || b.bezeichnung || '', 'de')
                 || (a.vorname || '').localeCompare(b.vorname || '', 'de'));
         },
 
@@ -475,7 +496,9 @@ document.addEventListener('alpine:init', () => {
             const steine = this._lageplanSteine().map((s, i) => ({
                 id:    s.id,
                 nr:    i + 1,
-                name:  [s.titel, s.vorname, s.nachname].filter(Boolean).join(' '),
+                name:  window.steinName(s),
+                schwelle: istSchwelle(s),
+                breite:   s.raster_breite ? +s.raster_breite : null,
                 pos_x: s.pos_x ? +s.pos_x : null,
                 pos_y: s.pos_y ? +s.pos_y : null,
                 lat:   s.lat_override != null && s.lon_override != null ? +s.lat_override : null,

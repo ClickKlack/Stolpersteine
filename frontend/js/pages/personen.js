@@ -43,6 +43,7 @@ document.addEventListener('alpine:init', () => {
         // ----- Verknüpfte Stolpersteine ------------------------------------
         linkedSteine: [],
         linkedSteineLoading: false,
+        linkedSchwellen: [],      // Stolperschwellen, auf denen die Person genannt ist
 
         // ----- Löschen -----------------------------------------------------
         deleteId: null,
@@ -115,6 +116,7 @@ document.addEventListener('alpine:init', () => {
             this.modalMode = 'edit';
             this.editId    = person.id;
             this.linkedSteine = [];
+            this.linkedSchwellen = [];
 
             const geb  = this._decompose(person.geburtsdatum, person.geburtsdatum_genauigkeit);
             const ster = this._decompose(person.sterbedatum,  person.sterbedatum_genauigkeit);
@@ -151,6 +153,9 @@ document.addEventListener('alpine:init', () => {
                 .then(data => { this.linkedSteine = data; })
                 .catch(() => { this.linkedSteine = []; })
                 .finally(() => { this.linkedSteineLoading = false; });
+            api.get('/personen/' + person.id)
+                .then(data => { if (this.editId === person.id) this.linkedSchwellen = data.schwellen || []; })
+                .catch(() => { this.linkedSchwellen = []; });
         },
 
         closeModal() {

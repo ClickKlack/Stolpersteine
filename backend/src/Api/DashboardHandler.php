@@ -77,12 +77,12 @@ class DashboardHandler extends BaseHandler
 
         // --- Stolpersteine nach Stadtteil + Status + Zustand ---
         $rows = $pdo->query(
-            'SELECT st.name AS stadtteil, s.status, s.zustand, COUNT(*) AS n
+            'SELECT st.name AS stadtteil, s.status, s.zustand, s.typ, COUNT(*) AS n
              FROM stolpersteine s
              JOIN verlegeorte v         ON v.id  = s.verlegeort_id
              JOIN adress_lokationen al  ON al.id = v.adress_lokation_id
              JOIN stadtteile st         ON st.id = al.stadtteil_id
-             GROUP BY st.name, s.status, s.zustand
+             GROUP BY st.name, s.status, s.zustand, s.typ
              ORDER BY st.name'
         )->fetchAll();
 
@@ -90,11 +90,12 @@ class DashboardHandler extends BaseHandler
         foreach ($rows as $r) {
             $name = $r['stadtteil'];
             if (!isset($steineStadtteile[$name])) {
-                $steineStadtteile[$name] = ['name' => $name, 'gesamt' => 0, 'status' => [], 'zustand' => []];
+                $steineStadtteile[$name] = ['name' => $name, 'gesamt' => 0, 'status' => [], 'zustand' => [], 'typ' => []];
             }
             $steineStadtteile[$name]['gesamt'] += (int) $r['n'];
             $steineStadtteile[$name]['status'][$r['status']]  = ($steineStadtteile[$name]['status'][$r['status']]  ?? 0) + (int) $r['n'];
             $steineStadtteile[$name]['zustand'][$r['zustand']] = ($steineStadtteile[$name]['zustand'][$r['zustand']] ?? 0) + (int) $r['n'];
+            $steineStadtteile[$name]['typ'][$r['typ']]         = ($steineStadtteile[$name]['typ'][$r['typ']]         ?? 0) + (int) $r['n'];
         }
 
         // --- Dokumente nach URL-Status ---

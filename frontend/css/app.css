@@ -862,6 +862,7 @@ a.stat-card:hover {
 .lageplan-svg .lp-stein .lp-oben { stroke: #3d2f0c; }
 .lageplan-svg .lp-stein text { fill: #2b2108; font-weight: 600; pointer-events: none; }
 .lageplan-svg .lp-stein.lp-neu rect { fill: #e8d7ad; stroke-dasharray: 1 0.6; }
+.lageplan-svg .lp-stein.lp-schwelle rect { fill: #b8913f; }            /* Stolperschwelle: 100 × 10 cm */
 .lageplan-svg .lp-nord path { fill: var(--pico-color); }
 .lageplan-svg .lp-nord text,
 .lageplan-svg .lp-mass text { fill: var(--pico-color); }
@@ -913,6 +914,7 @@ dialog.re-dialog > article {
 .re-hinweis { font-size: 0.8rem; color: var(--pico-muted-color); margin: 0 0 0.6rem; }
 .re-warnung { font-size: 0.85rem; color: var(--pico-del-color); margin: 0 0 0.6rem; }
 .re-raster { display: grid; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+.re-zelle.re-schwelle .re-stein img { max-height: 4.5rem; object-fit: contain; }   /* Schwelle über mehrere Zellen */
 .re-zelle {
     min-height: 4.5rem;
     border: 1px solid #6b5520;
@@ -955,7 +957,7 @@ dialog.re-dialog > article {
 .re-ablage.re-ablage-ziel { border-color: #1565c0; background: color-mix(in srgb, #1565c0 6%, transparent); cursor: pointer; }
 .re-ablage-titel { font-size: 0.8rem; color: var(--pico-muted-color); margin-bottom: 0.4rem; }
 .re-ablage-steine { display: flex; flex-wrap: wrap; gap: 6px; }
-.re-ablage-stein { width: var(--re-zelle); }
+.re-ablage-stein { width: var(--re-zelle); max-width: 100%; }
 .re-fuss { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.4rem; margin-top: 0.8rem; }
 .re-fuss button { margin: 0; width: auto; padding: 0.3rem 0.8rem; font-size: 0.85rem; }
 .re-fotos { position: sticky; top: 0; }
@@ -1054,6 +1056,8 @@ tr.tr-clickable:hover td {
 .badge-status-validierung { background: #fef3c7; color: #92400e; }  /* amber */
 .badge-status-archiviert  { background: #f3f4f6; color: #374151; }  /* grau */
 .badge-zustand-kein_stein { background: #fce7f3; color: #9d174d; }  /* pink */
+.badge-schwelle { background: #f3e8c8; color: #6b5520; margin-right: 0.3rem; }  /* Messing: Stolperschwelle */
+.typ-umschalter button { margin: 0; }
 .badge-zustand-beschaedigt{ background: #ffedd5; color: #9a3412; }  /* orange */
 .badge-zustand-unleserlich{ background: #fef9c3; color: #854d0e; }  /* gelb */
 

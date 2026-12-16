@@ -103,12 +103,12 @@ class StolpersteineHandler extends BaseHandler
             Response::error('Die Schwelle nennt noch Personen. Bitte zuerst die Verknüpfungen lösen.', 422);
         }
 
-        // Status darf nur aus "validierung" heraus wenn Person UND Verlegeort "ok" sind
+        // Status jenseits von "neu"/"validierung" (Freigabe usw.) nur, wenn Person UND Verlegeort "ok" sind
         // (Schwelle: nur der Verlegeort – die genannten Personen werden nicht geprüft).
         // Geprüft werden die im Request gewählten Datensätze, nicht die bisher zugeordneten –
         // sonst scheitert die Freigabe, wenn Person oder Verlegeort im selben Schritt gewechselt werden.
         $neuerStatus = $body['status'] ?? $alt['status'];
-        if ($neuerStatus !== 'validierung') {
+        if (!in_array($neuerStatus, ['neu', 'validierung'], true)) {
             $person     = $typ === 'schwelle' ? null : (new PersonRepository())->findById((int) $body['person_id']);
             $verlegeort = (new VerlegeortRepository())->findById((int) $body['verlegeort_id']);
             $personStatus     = $typ === 'schwelle' ? 'ok' : ($person['status'] ?? '');
@@ -253,6 +253,11 @@ class StolpersteineHandler extends BaseHandler
             if (isset($body['anzahl_personen']) && $body['anzahl_personen'] !== ''
                 && (!is_numeric($body['anzahl_personen']) || (int) $body['anzahl_personen'] < 0)) {
                 Response::error('anzahl_personen muss eine Zahl ≥ 0 sein.', 422);
+            }
+            $breite = $body['raster_breite'] ?? null;
+            if ($breite !== null && $breite !== ''
+                && (!is_numeric($breite) || (int) $breite < 1 || (int) $breite > StolpersteinRepository::SCHWELLE_BREITE_MAX)) {
+                Response::error('raster_breite muss zwischen 1 und ' . StolpersteinRepository::SCHWELLE_BREITE_MAX . ' liegen.', 422);
             }
         } elseif (empty($body['person_id'])) {
             Response::error('person_id ist erforderlich.', 422);

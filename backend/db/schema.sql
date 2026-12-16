@@ -217,6 +217,7 @@ CREATE TABLE IF NOT EXISTS stolpersteine (
     beschreibung    TEXT                        COMMENT 'Nur Schwelle: Geschichte der Institution und Gruppe (Wikitext erlaubt)',
     wikipedia_name  VARCHAR(255)                COMMENT 'Nur Schwelle: Wikipedia-Artikel zur Institution',
     anzahl_personen INT                         COMMENT 'Nur Schwelle: Zahl der Menschen, an die sie erinnert (falls bekannt)',
+    raster_breite   TINYINT UNSIGNED            COMMENT 'Nur Schwelle: Breite in Stolpersteinen/Rasterzellen (leer = 8)',
     verlegedatum    DATE,
     inschrift       TEXT,
     hinweis         TEXT            COMMENT 'Öffentlicher Hinweis zur Person; Wikipedia-Ort: ersetzt bei kein_stein, sonst angehängt (Wikitext erlaubt)',
