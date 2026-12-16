@@ -24,4 +24,19 @@ describe('Seite Speicher', () => {
         expect(p[1].y).toBeLessThan(p[0].y);
         expect(seite.verlaufLinie.startsWith('M8.0 ')).toBe(true);
     });
+    it('Vollbilder: Auswahl, Summe und Fristprüfung', () => {
+        seite.vbDaten = { loeschbar: [{ pfad: 'a.jpg', bytes: 100 }, { pfad: 'b.jpg', bytes: 300 }] };
+        seite.vbAlleWaehlen(false);
+        expect(seite.vbGewaehlt).toEqual([]);
+        seite.vbAuswahl = { 'b.jpg': true, 'weg.jpg': true };
+        expect(seite.vbGewaehlt.map(d => d.pfad)).toEqual(['b.jpg']);
+        seite.vbAlleWaehlen(true);
+        expect(seite.vbGewaehltBytes).toBe(400);
+        seite.vbFristNeu = '0';
+        expect(seite.vbFristGueltig).toBe(true);
+        seite.vbFristNeu = '-3';
+        expect(seite.vbFristGueltig).toBe(false);
+        expect(seite.vbGrundName('sha1')).toContain('SHA-1');
+    });
 });
+

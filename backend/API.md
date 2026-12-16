@@ -1495,6 +1495,35 @@ QR-Code (SVG, Download) mit der Adresse `{website_url}/ort/{id}` des Verlegeorts
 
 ---
 
+## Bilder & Speicher
+
+### `GET /api/bilder/{stein|ortfoto|zuschnitt}/{id}/{320|800|1600|original}`
+Vorschaubild (WebP, Breite in px) bzw. Original eines Fotos für die Verwaltung; angemeldet. Liegt das Vollbild nicht
+(mehr) lokal, kommt die Variante von Commons. `?v=<pfad>` dient nur der Versionierung im Browser-Cache.
+Das Original wird mit neutralem Dateinamen (`typ_id.ext`) ausgeliefert; `/uploads/` ist nicht direkt erreichbar.
+
+### `GET /api/speicher[?neu=1]` *(nur Admin)*
+Übersicht über den belegten Speicher (Bereiche, Herkunft und Status der Fotos, Mehrfachbezüge, Stadtteile, Dokumente/Spiegel,
+größte Dateien, verwaiste/fehlende Dateien) und `verlauf` (ein Messpunkt je Tag). 10 Minuten zwischengespeichert, `neu=1` rechnet neu.
+
+### `GET /api/speicher/vollbilder` *(nur Admin)*
+Probelauf „Vollbilder löschen“, ändert nichts. Eine Datei ist löschbar, wenn jeder Datensatz (Verlegeort-Foto, Steinfoto), der auf sie
+verweist, einen Commons-Link hat, Commons denselben SHA-1 meldet, die letzte Benutzung länger als `vollbild_frist_tage`
+(Konfiguration, Standard 30) zurückliegt und kein Zuschnitt des Fotos ohne Stein ist.
+Antwort: `frist_tage`, `grenze`, `loeschbar` [`pfad`, `bytes`, `sha1`, `datensaetze`], `loeschbar_bytes`,
+`behalten` [`pfad`, `bytes`, `datensaetze`, `gruende` [`code`, `text`]], `gruende` (je Code Anzahl/Bytes), `ohne_commons` (Anzahl/Bytes).
+
+### `POST /api/speicher/vollbilder/loeschen` *(nur Admin)*
+`{"pfade": ["2026/12/…jpg", …]}` – prüft jede Datei erneut (Commons frisch abgefragt), löscht die Datei und setzt an allen
+Datensätzen `foto_pfad = NULL`, `commons_sha1`, `commons_geprueft_am`, `vollbild_entfernt_am` (Audit-Log je Datensatz).
+Antwort: `geloescht`, `bytes`, `uebersprungen` [`pfad`, `gruende`]. 422 ohne Auswahl.
+
+### `POST /api/speicher/taeglich` *(nur Admin)*
+Täglicher Lauf ohne Cron; die Verwaltung ruft ihn im Hintergrund auf, sobald ein Admin sie öffnet. Wirkt höchstens einmal je Tag
+(`{"gelaufen": false, "grund": "heute schon erledigt"}`). Bei `vollbild_auto = 1` (Standard) werden bis zu 50 löschbare Vollbilder
+nach obiger Regel gelöscht, danach wird der Messpunkt des Tages geschrieben. War Commons nicht erreichbar, bleibt der Tag offen.
+Das Ergebnis steht in `GET /api/speicher` unter `taeglich`.
+
 ## Rollen & Berechtigungen
 
 | Endpunkt | editor | admin |

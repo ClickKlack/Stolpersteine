@@ -119,4 +119,44 @@ final class SpeicherApiTest extends ApiTestCase
         $this->assertSame($u['gesamt_bytes'], end($u['verlauf'])['gesamt_bytes']);
         $this->assertSame($u['erzeugt_am'], $this->daten($c->get('/speicher'))['erzeugt_am']);
     }
+
+    /** Vollbilder löschen über die API – nur Fälle ohne Commons-Abfrage (Netz ist in Tests gesperrt) */
+    public function testVollbilderProbelaufUndRechte(): void
+    {
+        Fabrik::konfiguration('vollbild_frist_tage', '30');
+        $ort    = Fabrik::verlegeort();
+        $ohne   = $this->datei('dddd4444_Ohne.jpg', 500);
+        $frisch = $this->datei('eeee5555_Frisch.jpg', 700);
+        Fabrik::ortFoto(['verlegeort_id' => $ort, 'foto_pfad' => $ohne, 'zuletzt_benutzt_am' => '2020-01-01 00:00:00']);
+        Fabrik::ortFoto(['verlegeort_id' => $ort, 'foto_pfad' => $frisch, 'wikimedia_commons' => 'Frisch.jpg',
+            'zuletzt_benutzt_am' => '2099-01-01 00:00:00']);
+
+        $this->assertSame(403, $this->editor()->get('/speicher/vollbilder')['status'], 'nur Admin');
+        $this->assertSame(403, $this->editor()->post('/speicher/vollbilder/loeschen', ['pfade' => [$frisch]])['status']);
+
+        $c = $this->admin();
+        $r = $this->daten($c->get('/speicher/vollbilder'));
+        $this->assertSame(30, $r['frist_tage']);
+        $this->assertSame([], $r['loeschbar']);
+        $this->assertSame(['anzahl' => 1, 'bytes' => 500], $r['ohne_commons']);
+        $this->assertSame($frisch, $r['behalten'][0]['pfad']);
+        $this->assertSame('frist', $r['behalten'][0]['gruende'][0]['code']);
+
+        $this->assertSame(422, $c->post('/speicher/vollbilder/loeschen', ['pfade' => []])['status']);
+        $e = $this->daten($c->post('/speicher/vollbilder/loeschen', ['pfade' => [$frisch, $ohne]]));
+        $this->assertSame([], $e['geloescht']);
+        $this->assertCount(2, $e['uebersprungen']);
+        $this->assertFileExists($this->tmp . '/uploads/' . $frisch);
+        $this->assertFileExists($this->tmp . '/uploads/' . $ohne);
+    }
+
+    public function testTaeglicherLaufNurAdmin(): void
+    {
+        $this->assertSame(403, $this->editor()->post('/speicher/taeglich', [])['status']);
+        $r = $this->admin()->post('/speicher/taeglich', []);
+        $this->assertSame(200, $r['status']);
+        $this->assertArrayHasKey('gelaufen', $this->daten($r));
+        $this->assertArrayHasKey('taeglich', $this->daten($this->admin()->get('/speicher')));
+    }
 }
+

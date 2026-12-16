@@ -132,6 +132,12 @@ class StolpersteineHandler extends BaseHandler
             }
         }
 
+        // Vollbild inzwischen gelöscht (Seite „Speicher“): Ein noch offenes Formular darf den alten Pfad
+        // nicht zurückschreiben. Neue Dateien kommen ohnehin über die Foto-Endpunkte.
+        if (empty($alt['foto_pfad']) && !empty($alt['vollbild_entfernt_am'])) {
+            $body['foto_pfad'] = null;
+        }
+
         $this->repo->update($id, $body, $user['benutzername']);
         $neu = $this->repo->findById($id);
 

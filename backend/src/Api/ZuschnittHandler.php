@@ -57,6 +57,8 @@ class ZuschnittHandler extends BaseHandler
             'zuschnitte' => $this->repo->findByFoto((int) $foto['id']),
             'bestand'    => $this->repo->bestandFuerVerlegeort((int) $foto['verlegeort_id']),
         ];
+        // Im Editor geöffnet: Frist bis zum Löschen des Vollbilds (Seite „Speicher“) beginnt neu
+        $this->fotoRepo->benutzt([(int) $foto['id']]);
         Logger::get()->debug('Erfassung geladen', ['foto_id' => $foto['id'], 'zuschnitte' => count($daten['zuschnitte'])]);
         Response::success($daten);
     }
@@ -265,6 +267,7 @@ class ZuschnittHandler extends BaseHandler
             ['anzahl' => count($vorhanden)],
             ['anzahl' => count($behalten), 'neu' => $neuAngelegt, 'datei_geaendert' => $geaendert, 'geloescht' => $geloescht]
         );
+        $this->fotoRepo->benutzt([$fotoId]);
         Logger::get()->info('Zuschnitte gespeichert', [
             'foto_id' => $fotoId, 'neu' => $neuAngelegt, 'datei_geaendert' => $geaendert,
             'geloescht' => $geloescht, 'gesamt' => count($behalten), 'von' => $user['benutzername'],

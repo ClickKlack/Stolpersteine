@@ -989,6 +989,12 @@ document.addEventListener('alpine:init', () => {
             });
         },
 
+        // Ziel beim Klick aufs Galeriebild: lokales Original, sonst die Dateiseite auf Commons
+        fotoLinkUrl(foto) {
+            if (foto.foto_pfad) return this.fotoBildUrl(foto);
+            return foto.wikimedia_commons ? this.commonsSeite(foto.wikimedia_commons) : null;
+        },
+
         commonsSeite(datei) {
             return 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(this._commonsDekodiert(datei));
         },

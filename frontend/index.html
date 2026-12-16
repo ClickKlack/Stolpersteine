@@ -1607,9 +1607,12 @@
                                                             <code style="font-size:0.7rem; margin-left:auto;" x-text="fotoVergleich.hash_commons.slice(0,10) + '…'"></code>
                                                         </template>
                                                     </p>
-                                                    <img :src="'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(decodeURIComponent(form.wikimedia_commons)) + '?width=400'"
-                                                         :alt="'Commons: ' + form.wikimedia_commons"
-                                                         style="width:100%; max-height:200px; object-fit:contain; display:block; background:var(--pico-card-background-color);">
+                                                    <a :href="'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(decodeURIComponent(form.wikimedia_commons).replace(/ /g, '_'))"
+                                                       target="_blank" rel="noopener" title="Dateiseite auf Commons öffnen">
+                                                        <img :src="'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(decodeURIComponent(form.wikimedia_commons)) + '?width=400'"
+                                                             :alt="'Commons: ' + form.wikimedia_commons"
+                                                             style="width:100%; max-height:200px; object-fit:contain; display:block; background:var(--pico-card-background-color);">
+                                                    </a>
                                                     <template x-if="fotoVergleich && fotoVergleich.commons_autor">
                                                         <p style="font-size:0.7rem; color:var(--pico-muted-color); margin:0.3rem 0 0;">
                                                             © <span x-text="fotoVergleich.commons_autor"></span>
@@ -2190,7 +2193,8 @@
                                         <div class="vfoto-galerie" x-show="fotos.length > 0">
                                             <template x-for="foto in fotos" :key="foto.id">
                                                 <div class="vfoto-karte" :class="{ 'vfoto-haupt': foto.hauptbild == 1 }" :aria-busy="!!fotoBusy[foto.id]">
-                                                    <a :href="fotoBildUrl(foto)" target="_blank" rel="noopener" class="vfoto-bild">
+                                                    <a :href="fotoLinkUrl(foto)" target="_blank" rel="noopener" class="vfoto-bild"
+                                                       :title="foto.foto_pfad ? 'Original öffnen' : 'Dateiseite auf Commons öffnen'">
                                                         <img :src="fotoBildUrl(foto, 800)" :alt="foto.beschreibung || 'Foto am Verlegeort'" loading="lazy">
                                                     </a>
                                                     <div class="vfoto-badges">
@@ -2198,8 +2202,10 @@
                                                               x-show="foto.hauptbild == 1">★ Hauptbild</span>
                                                         <span class="badge badge-status-archiviert" x-show="foto.foto_pfad" title="Lokale Datei vorhanden">
                                                             <span x-html="ICONS.foto"></span> Lokal</span>
-                                                        <span class="badge badge-status-neu" x-show="foto.wikimedia_commons" title="Auf Wikimedia Commons">
-                                                            <span x-html="ICONS.commons"></span> Commons</span>
+                                                        <a class="badge badge-status-neu" x-show="foto.wikimedia_commons" title="Dateiseite auf Commons öffnen"
+                                                           :href="foto.wikimedia_commons ? commonsSeite(foto.wikimedia_commons) : null" target="_blank" rel="noopener"
+                                                           style="text-decoration:none;">
+                                                            <span x-html="ICONS.commons"></span> Commons</a>
                                                         <span class="badge badge-status-archiviert" x-show="foto.zuschnitte_anzahl > 0"
                                                               x-text="foto.zuschnitte_anzahl + ' Zuschnitte'"></span>
                                                     </div>
@@ -6074,6 +6080,138 @@
                                         </table>
                                     </section>
                                 </div>
+
+                                <!-- Aufräumen: Vollbilder löschen -->
+                                <section class="sp-block">
+                                    <h4>Vollbilder löschen <small class="sp-leise">(Original liegt auf Commons)</small></h4>
+                                    <p class="sp-leise" style="margin-top:0;">
+                                        Gelöscht wird nur die lokale Datei eines Fotos, dessen Commons-Datei denselben Inhalt hat (SHA-1), das länger als die Frist
+                                        nicht benutzt wurde (Upload, Arbeitskopie, Steineditor) und an dem kein Zuschnitt ohne Stein hängt. Teilen sich mehrere
+                                        Datensätze eine Datei, müssen alle die Bedingungen erfüllen. Website und Galerie zeigen das Foto danach von Commons,
+                                        der Steineditor holt das Vollbild bei Bedarf wieder.
+                                    </p>
+                                    <div class="sp-aktion">
+                                        <label class="sp-frist">Frist
+                                            <input type="number" min="0" max="9999" x-model="vbFristNeu" :aria-invalid="vbFristGueltig ? null : 'true'">
+                                            Tage nach der letzten Benutzung
+                                        </label>
+                                        <button type="button" class="outline" x-show="vbFrist !== null && String(vbFrist) !== String(vbFristNeu).trim()"
+                                                @click="vbFristSichern()" :disabled="!vbFristGueltig || vbFristSpeichern" :aria-busy="vbFristSpeichern">Frist speichern</button>
+                                        <button type="button" @click="vbProbelauf()" :disabled="vbLaden || vbLoeschen" :aria-busy="vbLaden">Probelauf</button>
+                                    </div>
+                                    <label class="sp-frist">
+                                        <input type="checkbox" role="switch" :checked="!!daten.vollbild_auto" :disabled="vbAutoSpeichern"
+                                               @change="vbAutoUmschalten($event.target.checked)">
+                                        Täglich automatisch löschen <small class="sp-leise">(höchstens 50 Dateien je Tag; läuft, wenn ein Admin die Verwaltung öffnet)</small>
+                                    </label>
+                                    <template x-if="daten.taeglich">
+                                        <div class="sp-leise" style="font-size:0.85rem; margin:0.5rem 0 0.75rem;">
+                                            <span x-text="'Letzter täglicher Lauf: ' + zeit(daten.taeglich.datum) + ' (' + daten.taeglich.von + ')'"></span>
+                                            <span x-show="!daten.taeglich.automatisch"> – nur Messpunkt, automatisches Löschen war aus</span>
+                                            <span x-show="daten.taeglich.automatisch"
+                                                  x-text="' – ' + daten.taeglich.geloescht.length + ' Vollbild(er) gelöscht, ' + groesse(daten.taeglich.bytes)
+                                                          + (daten.taeglich.weitere ? ', ' + daten.taeglich.weitere + ' weitere folgen' : '')"></span>
+                                            <span x-show="daten.taeglich.commons_fehler" style="color:var(--pico-del-color);"> – Commons war nicht erreichbar, wird erneut versucht</span>
+                                            <template x-if="daten.taeglich.geloescht.length">
+                                                <details>
+                                                    <summary>Gelöschte Dateien</summary>
+                                                    <template x-for="d in daten.taeglich.geloescht" :key="d.pfad">
+                                                        <span style="display:block;">
+                                                            <template x-for="v in d.datensaetze" :key="v.typ + v.id">
+                                                                <a href="#" class="sp-verweis" @click.prevent="verweisOeffnen(v)" x-text="verweisText(v)"></a>
+                                                            </template>
+                                                            <span x-text="groesse(d.bytes)"></span>
+                                                        </span>
+                                                    </template>
+                                                </details>
+                                            </template>
+                                        </div>
+                                    </template>
+                                    <template x-if="vbFehler"><p style="color:var(--pico-del-color);" x-text="vbFehler"></p></template>
+
+                                    <template x-if="vbErgebnis">
+                                        <p class="sp-hinweis">
+                                            <strong x-text="vbErgebnis.geloescht.length + ' Vollbild(er) gelöscht, ' + groesse(vbErgebnis.bytes) + ' frei.'"></strong>
+                                            <template x-if="vbErgebnis.uebersprungen.length">
+                                                <span>
+                                                    <span x-text="vbErgebnis.uebersprungen.length + ' übersprungen:'"></span>
+                                                    <template x-for="u in vbErgebnis.uebersprungen" :key="u.pfad">
+                                                        <span class="sp-leise" style="display:block;" x-text="u.pfad + ' – ' + u.gruende.map(g => g.text).join('; ')"></span>
+                                                    </template>
+                                                </span>
+                                            </template>
+                                        </p>
+                                    </template>
+
+                                    <template x-if="vbDaten">
+                                        <div>
+                                            <p>
+                                                <strong x-text="zahl(vbDaten.loeschbar.length) + ' Vollbild(er) löschbar, ' + groesse(vbDaten.loeschbar_bytes)"></strong>
+                                                <span class="sp-leise" x-text="'· Frist ' + vbDaten.frist_tage + ' Tage (benutzt vor ' + zeit(vbDaten.grenze.replace(' ', 'T')) + ')'"></span>
+                                            </p>
+                                            <template x-if="vbDaten.loeschbar.length">
+                                                <div>
+                                                    <div class="sp-aktion">
+                                                        <button type="button" class="outline sp-mehr" @click="vbAlleWaehlen(true)">Alle auswählen</button>
+                                                        <button type="button" class="outline sp-mehr" @click="vbAlleWaehlen(false)">Keine</button>
+                                                        <button type="button" class="contrast" style="margin:0;" @click="vbAusfuehren()"
+                                                                :disabled="!vbGewaehlt.length || vbLoeschen" :aria-busy="vbLoeschen"
+                                                                x-text="vbGewaehlt.length ? vbGewaehlt.length + ' löschen (' + groesse(vbGewaehltBytes) + ')' : 'Auswahl löschen'"></button>
+                                                    </div>
+                                                    <table class="sp-tabelle">
+                                                        <thead><tr><th></th><th>Datei</th><th>Datensätze</th><th class="sp-r">Größe</th></tr></thead>
+                                                        <tbody>
+                                                            <template x-for="d in vbDaten.loeschbar" :key="d.pfad">
+                                                                <tr>
+                                                                    <td><input type="checkbox" :checked="!!vbAuswahl[d.pfad]"
+                                                                               @change="vbAuswahl = { ...vbAuswahl, [d.pfad]: $event.target.checked }"></td>
+                                                                    <td class="sp-datei" x-text="d.pfad"></td>
+                                                                    <td>
+                                                                        <template x-for="v in d.datensaetze" :key="v.typ + v.id">
+                                                                            <a href="#" class="sp-verweis" @click.prevent="verweisOeffnen(v)" :title="v.commons"
+                                                                               x-text="verweisText(v)"></a>
+                                                                        </template>
+                                                                    </td>
+                                                                    <td class="sp-r" x-text="groesse(d.bytes)"></td>
+                                                                </tr>
+                                                            </template>
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </template>
+
+                                            <h6>Bleiben lokal</h6>
+                                            <table class="sp-tabelle">
+                                                <tbody>
+                                                    <template x-for="g in vbDaten.gruende" :key="g.code">
+                                                        <tr><td x-text="vbGrundName(g.code)"></td><td class="sp-r" x-text="zahl(g.anzahl) + ' Dateien'"></td><td class="sp-r" x-text="groesse(g.bytes)"></td></tr>
+                                                    </template>
+                                                    <tr><td>Ohne Commons-Link</td><td class="sp-r" x-text="zahl(vbDaten.ohne_commons.anzahl) + ' Dateien'"></td><td class="sp-r" x-text="groesse(vbDaten.ohne_commons.bytes)"></td></tr>
+                                                </tbody>
+                                            </table>
+                                            <details x-show="vbDaten.behalten.length">
+                                                <summary class="sp-leise" x-text="'Fotos mit Commons-Link, die lokal bleiben (' + vbDaten.behalten.length + ')'"></summary>
+                                                <table class="sp-tabelle">
+                                                    <tbody>
+                                                        <template x-for="d in (vbAlleBehalten ? vbDaten.behalten : vbDaten.behalten.slice(0, 50))" :key="d.pfad">
+                                                            <tr>
+                                                                <td>
+                                                                    <template x-for="v in d.datensaetze" :key="v.typ + v.id">
+                                                                        <a href="#" class="sp-verweis" @click.prevent="verweisOeffnen(v)" x-text="verweisText(v)"></a>
+                                                                    </template>
+                                                                </td>
+                                                                <td class="sp-leise" x-text="d.gruende.map(g => g.text).join('; ')"></td>
+                                                                <td class="sp-r" x-text="groesse(d.bytes)"></td>
+                                                            </tr>
+                                                        </template>
+                                                    </tbody>
+                                                </table>
+                                                <button type="button" class="outline sp-mehr" x-show="vbDaten.behalten.length > 50 && !vbAlleBehalten" @click="vbAlleBehalten = true"
+                                                        x-text="'Alle ' + vbDaten.behalten.length + ' zeigen'"></button>
+                                            </details>
+                                        </div>
+                                    </template>
+                                </section>
 
                                 <!-- Verlauf -->
                                 <section class="sp-block">

@@ -76,7 +76,11 @@ class VerlegeortFotoRepository
         $sql = 'INSERT INTO verlegeort_fotos (' . implode(', ', $spalten) . ')
                 VALUES (' . implode(', ', array_fill(0, count($spalten), '?')) . ')';
         $this->pdo->prepare($sql)->execute($werte);
-        return (int) $this->pdo->lastInsertId();
+        $id = (int) $this->pdo->lastInsertId();
+        if (!empty($data['foto_pfad'])) {
+            $this->benutzt([$id]);   // Frist für das Löschen des Vollbilds (Seite „Speicher“) beginnt
+        }
+        return $id;
     }
 
     /** Aktualisiert nur die übergebenen Felder */
@@ -92,9 +96,31 @@ class VerlegeortFotoRepository
             }
         }
 
+        if (!empty($data['foto_pfad'])) {
+            // Neue oder zurückgeholte Datei: Frist beginnt neu, das Vollbild ist wieder da
+            $sets[] = 'zuletzt_benutzt_am = NOW()';
+            $sets[] = 'vollbild_entfernt_am = NULL';
+        }
+
         $params[] = $id;
         $this->pdo->prepare('UPDATE verlegeort_fotos SET ' . implode(', ', $sets) . ' WHERE id = ?')
             ->execute($params);
+    }
+
+    /**
+     * Merkt die Benutzung von Fotos mit lokaler Datei vor (Steineditor geöffnet, Zuschnitte gespeichert):
+     * Die Frist bis zum Löschen des Vollbilds beginnt neu. Zählt nicht als Änderung (geaendert_am bleibt).
+     */
+    public function benutzt(array $ids): void
+    {
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        if (!$ids) {
+            return;
+        }
+        $this->pdo->prepare(
+            'UPDATE verlegeort_fotos SET zuletzt_benutzt_am = NOW(), geaendert_am = geaendert_am
+             WHERE foto_pfad IS NOT NULL AND id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')'
+        )->execute($ids);
     }
 
     /** Macht ein Foto zum einzigen Hauptbild seines Verlegeorts */

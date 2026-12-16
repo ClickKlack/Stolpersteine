@@ -1815,6 +1815,11 @@ dialog.bz-dialog > article.bz-artikel {
 .sp-verweis { display: inline-block; margin-right: 0.6rem; font-size: 0.82rem; }
 .sp-verweis-lokal::after { content: ' ●'; color: var(--sp-serie); }
 .sp-mehr { width: auto; padding: 0.2rem 0.7rem; font-size: 0.8rem; }
+.sp-aktion { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-bottom: 0.75rem; }
+.sp-aktion button { width: auto; margin: 0; }
+.sp-frist { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 0.9rem; }
+.sp-frist input { width: 6rem; margin: 0; padding: 0.3rem 0.5rem; height: auto; }
+.sp-hinweis { padding: 0.5rem 0.75rem; border-left: 3px solid var(--sp-serie); background: var(--pico-card-sectioning-background-color); font-size: 0.9rem; }
 
 /* Verlauf: eine Linie, Fadenkreuz und Tooltip beim Überfahren */
 .sp-verlauf { position: relative; max-width: 50rem; }

@@ -309,7 +309,13 @@ class StolpersteinRepository
             $benutzer,
         ]);
 
-        return (int) $this->pdo->lastInsertId();
+        $id = (int) $this->pdo->lastInsertId();
+        if (!empty($data['foto_pfad'])) {
+            // Frist für das Löschen des Vollbilds (Seite „Speicher“) beginnt
+            $this->pdo->prepare('UPDATE stolpersteine SET zuletzt_benutzt_am = NOW(), geaendert_am = geaendert_am WHERE id = ?')
+                ->execute([$id]);
+        }
+        return $id;
     }
 
     public function update(int $id, array $data, string $benutzer): bool
@@ -331,6 +337,7 @@ class StolpersteinRepository
                 pos_y             = ?,
                 lat_override      = ?,
                 lon_override      = ?,
+                zuletzt_benutzt_am = IF(foto_pfad <=> ? OR ? IS NULL, zuletzt_benutzt_am, NOW()),
                 foto_pfad         = ?,
                 wikimedia_commons = ?,
                 foto_eigenes      = ?,
@@ -352,6 +359,8 @@ class StolpersteinRepository
             isset($data['pos_y'])        ? (int) $data['pos_y'] : null,
             $data['lat_override']        ?? null,
             $data['lon_override']        ?? null,
+            $data['foto_pfad']               ?? null,
+            $data['foto_pfad']               ?? null,
             $data['foto_pfad']               ?? null,
             $data['wikimedia_commons']       ?? null,
             isset($data['foto_eigenes'])     ? (int) $data['foto_eigenes']     : 0,
@@ -438,6 +447,12 @@ class StolpersteinRepository
                     ? (int) $data[$feld]
                     : $data[$feld];
             }
+        }
+
+        if (!empty($data['foto_pfad'])) {
+            // Neue Datei: Frist für das Löschen des Vollbilds beginnt neu
+            $sets[] = 'zuletzt_benutzt_am = NOW()';
+            $sets[] = 'vollbild_entfernt_am = NULL';
         }
 
         $params[] = $id;

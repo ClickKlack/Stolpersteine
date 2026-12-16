@@ -66,6 +66,19 @@ document.addEventListener('alpine:init', () => {
             } finally {
                 this.ready = true;
             }
+            this.taeglich();
+        },
+
+        // Täglicher Speicherlauf ohne Cron (Messpunkt, ggf. Vollbilder löschen): bei Admins im Hintergrund
+        // anstoßen, je Browser höchstens einmal am Tag; der Server drosselt zusätzlich selbst.
+        taeglich() {
+            if (!this.isAdmin) return;
+            const heute = new Date().toISOString().slice(0, 10);
+            try {
+                if (localStorage.getItem('speicher-taeglich') === heute) return;
+                localStorage.setItem('speicher-taeglich', heute);
+            } catch { /* ohne Speicher: Server drosselt */ }
+            api.post('/speicher/taeglich', {}).catch(() => { /* still: nächster Tag bzw. anderer Admin */ });
         },
 
         get isAdmin() {

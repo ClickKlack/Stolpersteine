@@ -227,6 +227,18 @@ Jeder Schritt (Teilschritte wie 2a, 2b … siehe Smoke-Tests) läuft so ab:
     an mehreren Steinen), wird jede Kopie für sich geprüft; die Seite „Speicher“ zeigt solche Fälle unter „Mehrfachbezüge“.
 
   Gelöscht wird die Datei. `foto_pfad` wird NULL, `vollbild_entfernt_am` und `commons_sha1` werden gesetzt, alles mit Audit-Log und Logger auf Stufe warning. Der Datensatz bleibt; das Foto gilt danach als „nur Commons“, wie es das System schon kennt.
+
+  *Umsetzung 4b (Migration 032):* Regel in `Service/VollbildService` statt `SpeicherService`; Frist als Konfiguration
+  `vollbild_frist_tage`, einstellbar direkt auf der Seite „Speicher“. Commons wird gebündelt (50 Dateien je Anfrage, frisch)
+  und nur für Dateien gefragt, die alle übrigen Bedingungen erfüllen. Eine Datei, die zugleich als Zuschnitt benutzt wird, bleibt.
+  Zeiten werden in der Datenbank gerechnet (`NOW()`), weil die Zeitzonen von PHP und DB abweichen können. Ein noch offenes
+  Steinformular schreibt einen inzwischen gelöschten Pfad nicht zurück. Von Hand: Probelauf, Auswahl, Ausführen.
+
+  *Umsetzung 4b2 (ohne Cron):* Öffnet ein Admin die Verwaltung, stößt sie im Hintergrund `POST /speicher/taeglich` an
+  (`Service/SpeicherTaeglich`, je Browser und serverseitig höchstens einmal am Tag, Sperrdatei gegen parallele Läufe).
+  Bei `vollbild_auto = 1` (Standard, auf der Seite „Speicher“ umschaltbar) werden bis zu 50 Vollbilder nach derselben Regel
+  gelöscht, danach wird der Messpunkt geschrieben. War Commons nicht erreichbar, bleibt der Tag offen. Das Ergebnis des
+  letzten Laufs zeigt die Seite „Speicher“.
 - Ausgelöst wird das Löschen:
   - automatisch, gedrosselt höchstens einmal täglich, beim Aufruf des Dashboards durch einen Admin oder per Cron (`backend/bin/speicher-aufraeumen.php`), falls der Hoster Cron erlaubt
   - von Hand über die Admin-Seite „Speicher aufräumen“: Probelauf mit Liste und eingesparten MB, dann Ausführen

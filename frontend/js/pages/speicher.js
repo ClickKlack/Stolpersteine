@@ -2,6 +2,8 @@
  * Seite „Speicher“ (nur Admin): belegter Speicher nach Bereichen, Herkunft und Status der Fotos,
  * Mehrfachbezüge, Stadtteile, Dokumente/Spiegel, größte Dateien, Inkonsistenzen und Verlauf.
  * Daten: GET /speicher (serverseitig 10 Minuten zwischengespeichert, „Neu berechnen“ erzwingt).
+ * Aufräumen: Vollbilder löschen, die auf Commons liegen (GET /speicher/vollbilder = Probelauf,
+ * POST /speicher/vollbilder/loeschen = ausgewählte Dateien löschen; Frist = Konfiguration vollbild_frist_tage).
  */
 document.addEventListener('alpine:init', () => {
     Alpine.data('speicherPage', () => ({
@@ -13,7 +15,21 @@ document.addEventListener('alpine:init', () => {
         alleInhalt: false,
         alleVerwaist: false,
 
+        // Vollbilder löschen
+        vbFrist: null,        // gespeicherte Frist (Tage)
+        vbFristNeu: '',
+        vbFristSpeichern: false,
+        vbLaden: false,
+        vbDaten: null,        // Probelauf
+        vbAuswahl: {},        // pfad → true
+        vbLoeschen: false,
+        vbErgebnis: null,
+        vbFehler: null,
+        vbAlleBehalten: false,
+        vbAutoSpeichern: false,
+
         async init() {
+            this.vbFristLaden();
             await this.ladeDaten(false);
         },
 
@@ -27,6 +43,112 @@ document.addEventListener('alpine:init', () => {
             } finally {
                 this.laden = false;
             }
+        },
+
+        // ----- Vollbilder löschen ------------------------------------------
+        async vbFristLaden() {
+            try {
+                const k = await api.get('/konfiguration');
+                const f = parseInt(k.vollbild_frist_tage, 10);
+                this.vbFrist = Number.isFinite(f) ? f : 30;
+                this.vbFristNeu = String(this.vbFrist);
+            } catch (e) { /* Anzeige ohne Frist */ }
+        },
+
+        get vbFristGueltig() {
+            return /^\d{1,4}$/.test(String(this.vbFristNeu).trim());
+        },
+
+        async vbFristSichern() {
+            if (!this.vbFristGueltig) return;
+            this.vbFristSpeichern = true;
+            this.vbFehler = null;
+            try {
+                await api.put('/konfiguration', { vollbild_frist_tage: String(parseInt(this.vbFristNeu, 10)) });
+                this.vbFrist = parseInt(this.vbFristNeu, 10);
+                this.vbDaten = null;        // alter Probelauf gilt nicht mehr
+                this.vbAuswahl = {};
+            } catch (e) {
+                this.vbFehler = e.message || 'Frist konnte nicht gespeichert werden.';
+            } finally {
+                this.vbFristSpeichern = false;
+            }
+        },
+
+        async vbAutoUmschalten(an) {
+            this.vbAutoSpeichern = true;
+            this.vbFehler = null;
+            try {
+                await api.put('/konfiguration', { vollbild_auto: an ? '1' : '0' });
+                if (this.daten) this.daten.vollbild_auto = an;
+            } catch (e) {
+                this.vbFehler = e.message || 'Einstellung konnte nicht gespeichert werden.';
+            } finally {
+                this.vbAutoSpeichern = false;
+            }
+        },
+
+        async vbProbelauf() {
+            this.vbLaden = true;
+            this.vbFehler = null;
+            this.vbErgebnis = null;
+            try {
+                this.vbDaten = await api.get('/speicher/vollbilder');
+                this.vbAuswahl = {};
+                this.vbAlleBehalten = false;
+            } catch (e) {
+                this.vbFehler = e.message || 'Probelauf fehlgeschlagen.';
+            } finally {
+                this.vbLaden = false;
+            }
+        },
+
+        get vbGewaehlt() {
+            return (this.vbDaten?.loeschbar || []).filter(d => this.vbAuswahl[d.pfad]);
+        },
+
+        get vbGewaehltBytes() {
+            return this.vbGewaehlt.reduce((s, d) => s + d.bytes, 0);
+        },
+
+        vbAlleWaehlen(an) {
+            const a = {};
+            if (an) (this.vbDaten?.loeschbar || []).forEach(d => { a[d.pfad] = true; });
+            this.vbAuswahl = a;
+        },
+
+        async vbAusfuehren() {
+            const liste = this.vbGewaehlt;
+            if (!liste.length) return;
+            if (!window.confirm(liste.length + ' Vollbild(er) mit ' + this.groesse(this.vbGewaehltBytes) + ' lokal löschen?\n\n'
+                + 'Jede Datei wird vorher noch einmal mit Commons verglichen. Die Fotos bleiben als „nur Commons“ erhalten; '
+                + 'der Steineditor holt das Vollbild bei Bedarf wieder.')) return;
+            this.vbLoeschen = true;
+            this.vbFehler = null;
+            try {
+                this.vbErgebnis = await api.post('/speicher/vollbilder/loeschen', { pfade: liste.map(d => d.pfad) });
+                const weg = new Set(this.vbErgebnis.geloescht.map(d => d.pfad));
+                this.vbDaten.loeschbar = this.vbDaten.loeschbar.filter(d => !weg.has(d.pfad));
+                this.vbDaten.loeschbar_bytes = this.vbDaten.loeschbar.reduce((s, d) => s + d.bytes, 0);
+                this.vbAuswahl = {};
+                if (weg.size) await this.ladeDaten(true);
+            } catch (e) {
+                this.vbFehler = e.message || 'Löschen fehlgeschlagen.';
+            } finally {
+                this.vbLoeschen = false;
+            }
+        },
+
+        vbGrundName(code) {
+            return {
+                frist: 'Frist noch nicht abgelaufen',
+                zuschnitte: 'Zuschnitte noch ohne Stein',
+                ohne_commons: 'Mitbenutzt von Datensatz ohne Commons-Link',
+                zuschnitt_datei: 'Datei auch als Zuschnitt benutzt',
+                commons_fehlt: 'Auf Commons nicht gefunden',
+                commons_fehler: 'Commons nicht erreichbar',
+                sha1: 'Commons-Datei weicht ab (SHA-1)',
+            }[code] || code;
         },
 
         // ----- Formatierung ------------------------------------------------

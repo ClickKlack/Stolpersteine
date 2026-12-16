@@ -74,7 +74,9 @@ INSERT INTO konfiguration (schluessel, wert, beschreibung) VALUES
     ('startseite_ortfoto_id',         NULL, 'ID eines Verlegeort-Fotos als Bild der Startseite'),
     ('ueber_html',                    NULL, 'Seite „Über das Projekt“ (HTML)'),
     ('impressum_html',                NULL, 'Impressum (HTML)'),
-    ('datenschutz_html',              NULL, 'Datenschutzerklärung (HTML)');
+    ('datenschutz_html',              NULL, 'Datenschutzerklärung (HTML)'),
+    ('vollbild_frist_tage',           '30', 'Speicher: lokale Vollbilder, die auf Commons liegen, frühestens so viele Tage nach der letzten Benutzung löschen'),
+    ('vollbild_auto',                 '1',  'Speicher: Vollbilder täglich automatisch löschen (1 = an, 0 = aus; Lauf beim Benutzen der Verwaltung durch einen Admin)');
 
 
 -- ------------------------------------------------------------
@@ -227,6 +229,10 @@ CREATE TABLE IF NOT EXISTS stolpersteine (
     lon_override    DECIMAL(11,8)   COMMENT 'Überschreibt lon des Verlegeorts',
     foto_pfad           VARCHAR(255),
     wikimedia_commons   VARCHAR(255)                COMMENT 'Dateiname auf Wikimedia Commons, z.B. Stolperstein_Berlin.jpg',
+    commons_sha1        CHAR(40)                    COMMENT 'SHA-1, den Commons für die Datei meldet (beim Löschen des Vollbilds geprüft)',
+    commons_geprueft_am DATETIME                    COMMENT 'Letzter erfolgreicher SHA-1-Vergleich mit Commons',
+    zuletzt_benutzt_am  DATETIME                    COMMENT 'Upload bzw. Übernahme eines Fotos',
+    vollbild_entfernt_am DATETIME                   COMMENT 'Lokales Vollbild gelöscht (liegt auf Commons)',
     foto_lizenz_autor   VARCHAR(255)                COMMENT 'Urheber/Fotograf, automatisch aus Commons befüllt',
     foto_lizenz_name    VARCHAR(100)                COMMENT 'Lizenz-Kürzel, z.B. CC BY-SA 4.0',
     foto_lizenz_url     VARCHAR(255)                COMMENT 'URL zur Lizenz',
@@ -302,6 +308,10 @@ CREATE TABLE IF NOT EXISTS verlegeort_fotos (
     foto_pfad           VARCHAR(255)                COMMENT 'Relativer Pfad unter upload_dir, NULL = nur Commons',
     hash                CHAR(64)                    COMMENT 'SHA-256 der lokalen Datei',
     wikimedia_commons   VARCHAR(255)                COMMENT 'Dateiname auf Wikimedia Commons',
+    commons_sha1        CHAR(40)                    COMMENT 'SHA-1, den Commons für die Datei meldet (beim Löschen des Vollbilds geprüft)',
+    commons_geprueft_am DATETIME                    COMMENT 'Letzter erfolgreicher SHA-1-Vergleich mit Commons',
+    zuletzt_benutzt_am  DATETIME                    COMMENT 'Upload, Arbeitskopie, Öffnen im Steineditor, Speichern von Zuschnitten',
+    vollbild_entfernt_am DATETIME                   COMMENT 'Lokales Vollbild gelöscht (liegt auf Commons)',
     foto_lizenz_autor   VARCHAR(255),
     foto_lizenz_name    VARCHAR(100),
     foto_lizenz_url     VARCHAR(255),
