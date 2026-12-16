@@ -80,3 +80,16 @@ describe('_versatzFuer (durchgehende Nummern über alle Fotos)', () => {
         expect(seite._versatzFuer(fotos, 7, 7, 6)).toBe(3);
     });
 });
+
+describe('_positionsFoto (Übersichtsfoto für Rasterpositionen)', () => {
+    const z = (foto) => ({ verlegeort_foto_id: foto });
+    it('Foto mit den meisten Zuschnitten, bei Gleichstand das erste', () => {
+        expect(seite._positionsFoto([z(3), z(5), z(5), z(7)], null)).toBe(5);
+        expect(seite._positionsFoto([z(3), z(3), z(5), z(5)], null)).toBe(3);
+        expect(seite._positionsFoto([], null)).toBe(null);
+    });
+    it('behält die bisherige Wahl, solange das Foto Zuschnitte hat', () => {
+        expect(seite._positionsFoto([z(3), z(5), z(5)], 3)).toBe(3);
+        expect(seite._positionsFoto([z(5), z(5)], 3)).toBe(5);
+    });
+});

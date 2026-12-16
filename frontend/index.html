@@ -3090,20 +3090,20 @@
                                     <div class="erf-skill">
                                         <h6 style="margin:0 0 0.3rem;">Inschriften erkennen</h6>
                                         <p style="font-size:0.8rem; margin:0 0 0.5rem; color:var(--pico-muted-color);">
-                                            ZIP mit den gespeicherten Einzelbildern und den vorhandenen Steinen des Verlegeorts
-                                            herunterladen und in Claude Code mit dem Skill <code>stolperstein-inschrift</code> auswerten.
+                                            Ein ZIP mit den gespeicherten Einzelbildern <strong>aller Fotos</strong> und den vorhandenen Steinen
+                                            des Verlegeorts herunterladen und in Claude Code mit dem Skill <code>stolperstein-inschrift</code> auswerten.
                                         </p>
                                         <button type="button" class="outline" @click="zipHerunterladen()" :aria-busy="zipLaden"
-                                                :disabled="zipLaden || ungespeichert || rahmen.length === 0"
+                                                :disabled="zipLaden || ungespeichert || zuschnitteGesamt === 0"
                                                 :title="ungespeichert ? 'Bitte zuerst speichern' : ''"
                                                 style="width:100%; margin:0;">ZIP für den Skill herunterladen</button>
                                         <p x-show="bestand.length > 0" style="font-size:0.75rem; margin:0.4rem 0 0; color:var(--pico-muted-color);"
                                            x-text="bestand.length + ' vorhandene Steine am Verlegeort werden für den Abgleich mitgeliefert.'"></p>
                                         <label class="erf-import" :aria-busy="importLaeuft"
-                                               :class="{ 'erf-import-aus': importLaeuft || ungespeichert || rahmen.length === 0 }">
+                                               :class="{ 'erf-import-aus': importLaeuft || ungespeichert || zuschnitteGesamt === 0 }">
                                             inschriften.json importieren
                                             <input type="file" accept=".json,application/json" hidden
-                                                   :disabled="importLaeuft || ungespeichert || rahmen.length === 0"
+                                                   :disabled="importLaeuft || ungespeichert || zuschnitteGesamt === 0"
                                                    @change="inschriftenImportieren($event)">
                                         </label>
                                         <template x-for="h in importHinweise" :key="h">
@@ -3121,6 +3121,19 @@
                                     <div>
                                         <h3 style="margin:0;">Zuordnen</h3>
                                         <p style="margin:0; font-size:0.85rem; color:var(--pico-muted-color);" x-text="zuordnungUebersicht"></p>
+                                        <template x-if="zuordnungFotos.length > 1">
+                                            <label style="margin:0.3rem 0 0; font-size:0.85rem;">
+                                                Positionen neuer Steine aus
+                                                <select class="erf-klein" style="display:inline-block; width:auto; margin:0 0 0 0.3rem;"
+                                                        :value="positionsFotoId" @change="positionsFotoWaehlen($event.target.value)">
+                                                    <template x-for="f in zuordnungFotos" :key="f.id">
+                                                        <option :value="f.id" :selected="f.id === positionsFotoId"
+                                                                x-text="'Foto ' + f.nummer + ' (' + f.anzahl + ' Zuschnitte)'"></option>
+                                                    </template>
+                                                </select>
+                                                <small style="display:block; color:var(--pico-muted-color);">Übersichtsfoto mit allen Steinen wählen – Zuschnitte anderer Fotos bekommen keine Position.</small>
+                                            </label>
+                                        </template>
                                     </div>
                                     <button type="button" @click="uebernehmen()" :aria-busy="uebernehmenLaeuft"
                                             :disabled="uebernehmenLaeuft || !kannUebernehmen || ungespeichert" style="margin:0;">
@@ -3132,7 +3145,8 @@
                                     <template x-for="(e, i) in zuordnung" :key="e.id">
                                         <article class="erf-karte" :class="'erf-art-' + e.art">
                                             <div class="erf-karte-kopf">
-                                                <span class="erf-nr" x-text="versatz + i + 1"></span>
+                                                <span class="erf-nr" x-text="i + 1"></span>
+                                                <span x-show="fotos.length > 1" class="erf-badge" x-text="'Foto ' + fotoNummer(e.foto_id)"></span>
                                                 <span class="erf-badge" :class="'erf-badge-' + e.art" x-text="artText(e.art)"></span>
                                                 <span x-show="e.konflikt" class="erf-badge erf-badge-konflikt" title="Mehrere Zuschnitte passen zum selben Stein">Konflikt</span>
                                                 <span x-show="e.erk && e.erk.lesbar === false" class="erf-badge erf-badge-konflikt">schlecht lesbar</span>

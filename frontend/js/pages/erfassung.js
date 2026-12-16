@@ -50,8 +50,10 @@ document.addEventListener('alpine:init', () => {
         erkennungInfo: null,
         zipLaden: false,
 
-        // Zuordnung (nach Import von inschriften.json)
+        // Zuordnung (nach Import von inschriften.json) – über alle Fotos des Verlegeorts
         zuordnung: [],         // je Zuschnitt: Erkennung, Vorschlag und gewählte Aktion
+        positionsFotoId: null, // Rasterpositionen neuer Steine kommen nur aus diesem Foto (Übersichtsfoto)
+        _zuordnungZuschnitte: [],
         importLaeuft: false,
         importHinweise: [],
         uebernehmenLaeuft: false,
@@ -170,6 +172,15 @@ document.addEventListener('alpine:init', () => {
         // Durchgehende Nummer des ersten Zuschnitts auf dem gewählten Foto − 1
         get versatz() {
             return this._versatzFuer(this.fotos, this.fotoId, this.fotoId, this.rahmen.length);
+        },
+
+        // Zuschnitte aller Fotos (gewähltes Foto mit aktueller Rahmenzahl) – für ZIP/Import
+        get zuschnitteGesamt() {
+            return this._versatzFuer(this.fotos, null, this.fotoId, this.rahmen.length);
+        },
+
+        fotoNummer(fotoId) {
+            return this.fotos.findIndex(f => f.id === Number(fotoId)) + 1;
         },
 
         destroy() {
@@ -685,7 +696,7 @@ document.addEventListener('alpine:init', () => {
         // ----- Zuordnung: inschriften.json importieren und übernehmen ---------
         async ladeZuordnung() {
             try {
-                this._zuordnungAufbauen(await api.get('/verlegeort-fotos/' + this.fotoId + '/zuordnung'));
+                this._zuordnungAufbauen(await api.get('/verlegeorte/' + this.ortId + '/zuordnung'));
             } catch (e) {
                 this.fehler = e.message || 'Zuordnung konnte nicht geladen werden.';
             }
@@ -702,7 +713,7 @@ document.addEventListener('alpine:init', () => {
                 let inhalt;
                 try { inhalt = JSON.parse(await datei.text()); }
                 catch { throw new Error('Die Datei ist kein gültiges JSON.'); }
-                const d = await api.post('/verlegeort-fotos/' + this.fotoId + '/inschriften', inhalt);
+                const d = await api.post('/verlegeorte/' + this.ortId + '/inschriften', inhalt);
                 this.importHinweise = d.hinweise || [];
                 this._zuordnungAufbauen(d);
                 Alpine.store('notify').success(d.importiert + ' Inschrift' + (d.importiert === 1 ? '' : 'en') + ' importiert.');
@@ -715,7 +726,9 @@ document.addEventListener('alpine:init', () => {
 
         _zuordnungAufbauen(d) {
             this.bestand = d.bestand || [];
-            const positionen = this._rasterPositionen(d.zuschnitte || []);
+            this._zuordnungZuschnitte = d.zuschnitte || [];
+            this.positionsFotoId = this._positionsFoto(this._zuordnungZuschnitte, this.positionsFotoId);
+            const positionen = this._rasterPositionen(this._zuordnungZuschnitte.filter(z => Number(z.verlegeort_foto_id) === this.positionsFotoId));
             const belegt = new Set(this.bestand.filter(b => b.pos_x != null && b.pos_y != null).map(b => b.pos_x + '/' + b.pos_y));
             const startAktion = { bestand_sicher: 'bestand', bestand_unsicher: '', person: 'person', neu: 'neu', ohne_erkennung: 'ueberspringen' };
 
@@ -726,6 +739,7 @@ document.addEventListener('alpine:init', () => {
                 const pos = positionen[z.id];
                 const e = {
                     id: z.id,
+                    foto_id: Number(z.verlegeort_foto_id),
                     bild: this.dateiUrl(z.dateipfad),
                     erk,
                     art: v.art,
@@ -749,6 +763,43 @@ document.addEventListener('alpine:init', () => {
                 if (e.stein_id) this._bestandVorgaben(e);
                 return e;
             });
+            // Derselbe Bestandsstein auf mehreren Fotos: Foto/Inschrift nur beim ersten vorschlagen
+            const mitFoto = new Set(), mitInschrift = new Set();
+            for (const e of this.zuordnung) {
+                if (e.zugeordnet || e.aktion !== 'bestand' || !e.stein_id) continue;
+                if (e.foto) { if (mitFoto.has(e.stein_id)) e.foto = false; else mitFoto.add(e.stein_id); }
+                if (e.inschrift) { if (mitInschrift.has(e.stein_id)) e.inschrift = false; else mitInschrift.add(e.stein_id); }
+            }
+        },
+
+        // Übersichtsfoto für die Rasterpositionen: gewähltes, wenn es noch Zuschnitte hat, sonst das mit den meisten
+        _positionsFoto(zuschnitte, bisher) {
+            const anzahl = new Map();
+            for (const z of zuschnitte) {
+                const f = Number(z.verlegeort_foto_id);
+                anzahl.set(f, (anzahl.get(f) || 0) + 1);
+            }
+            if (bisher != null && anzahl.has(Number(bisher))) return Number(bisher);
+            let best = null;
+            for (const [f, n] of anzahl) if (best === null || n > anzahl.get(best)) best = f;   // Map behält die Reihenfolge: bei Gleichstand das erste Foto
+            return best;
+        },
+
+        // Anderes Foto als Übersichtsfoto: Positionen neu berechnen (gewählte Aktionen bleiben)
+        positionsFotoWaehlen(id) {
+            this.positionsFotoId = Number(id);
+            const positionen = this._rasterPositionen(this._zuordnungZuschnitte.filter(z => Number(z.verlegeort_foto_id) === this.positionsFotoId));
+            const belegt = new Set(this.bestand.filter(b => b.pos_x != null && b.pos_y != null).map(b => b.pos_x + '/' + b.pos_y));
+            for (const e of this.zuordnung) {
+                const pos = positionen[e.id];
+                e.pos = pos && !belegt.has(pos.x + '/' + pos.y) ? pos : null;
+            }
+        },
+
+        // Fotos, die Zuschnitte in der Zuordnung haben (für die Auswahl des Übersichtsfotos)
+        get zuordnungFotos() {
+            const ids = [...new Set(this.zuordnung.map(e => e.foto_id))];
+            return ids.map(id => ({ id, nummer: this.fotoNummer(id), anzahl: this.zuordnung.filter(e => e.foto_id === id).length }));
         },
 
         // Rasterposition (Spalte/Zeile, ab 1) aus der Lage der Zuschnitte auf dem Foto
@@ -845,9 +896,10 @@ document.addEventListener('alpine:init', () => {
             if (!e.aktion) return 'Bitte entscheiden.';
             if (e.aktion === 'bestand') {
                 if (!e.stein_id) return 'Bitte einen Stein wählen.';
-                if (this.zuordnung.some(x => x !== e && !x.zugeordnet && x.aktion === 'bestand' && Number(x.stein_id) === Number(e.stein_id))) {
-                    return 'Dieser Stein ist mehrfach gewählt.';
-                }
+                // Derselbe Stein auf mehreren Fotos ist erlaubt – Foto und Inschrift aber nur aus einem Zuschnitt
+                const andere = this.zuordnung.filter(x => x !== e && !x.zugeordnet && x.aktion === 'bestand' && Number(x.stein_id) === Number(e.stein_id));
+                if (e.foto && andere.some(x => x.foto)) return 'Foto für diesen Stein mehrfach gewählt – nur bei einem Zuschnitt.';
+                if (e.inschrift && e.inschrift_text && andere.some(x => x.inschrift && x.inschrift_text)) return 'Inschrift für diesen Stein mehrfach gewählt – nur bei einem Zuschnitt.';
             }
             if (e.aktion === 'person' && !e.person_id) return 'Bitte eine Person wählen.';
             if (e.aktion === 'neu' && !e.person.nachname.trim()) return 'Nachname fehlt.';
@@ -906,7 +958,7 @@ document.addEventListener('alpine:init', () => {
             this.uebernehmenLaeuft = true;
             this.fehler = null;
             try {
-                const d = await api.post('/verlegeort-fotos/' + this.fotoId + '/zuordnen', { eintraege });
+                const d = await api.post('/verlegeorte/' + this.ortId + '/zuordnen', { eintraege });
                 const n = d.zaehler || {};
                 Alpine.store('notify').success(
                     'Übernommen: ' + (n.bestand || 0) + ' Bestand, ' + ((n.neu || 0) + (n.person || 0)) + ' neue Steine'
@@ -929,9 +981,9 @@ document.addEventListener('alpine:init', () => {
             this.fotoUebernahmeLaeuft = e.id;
             this.fehler = null;
             try {
-                const d = await api.post('/verlegeort-fotos/' + this.fotoId + '/zuschnitte/' + e.id + '/foto-uebernehmen', {});
+                await api.post('/verlegeort-fotos/' + e.foto_id + '/zuschnitte/' + e.id + '/foto-uebernehmen', {});
                 Alpine.store('notify').success('Foto für ' + (e.zugeordnet.name || 'Stein ' + e.zugeordnet.stein_id) + ' übernommen.');
-                this._zuordnungAufbauen(d);
+                await this.ladeZuordnung();
             } catch (err) {
                 this.fehler = err.message || 'Foto konnte nicht übernommen werden.';
             } finally {
@@ -977,7 +1029,7 @@ document.addEventListener('alpine:init', () => {
         async zipHerunterladen() {
             this.zipLaden = true;
             try {
-                const res = await fetch(CONFIG.apiBase + '/verlegeort-fotos/' + this.fotoId + '/zuschnitte.zip', { credentials: 'include' });
+                const res = await fetch(CONFIG.apiBase + '/verlegeorte/' + this.ortId + '/zuschnitte.zip', { credentials: 'include' });
                 if (!res.ok) {
                     const j = await res.json().catch(() => ({}));
                     throw new Error(j.error || 'ZIP konnte nicht erstellt werden.');
@@ -985,7 +1037,7 @@ document.addEventListener('alpine:init', () => {
                 const url = URL.createObjectURL(await res.blob());
                 const a = document.createElement('a');
                 a.href = url;
-                a.download = 'zuschnitte_foto' + this.fotoId + '.zip';
+                a.download = 'zuschnitte_ort' + this.ortId + '.zip';
                 a.click();
                 setTimeout(() => URL.revokeObjectURL(url), 2000);
             } catch (e) {

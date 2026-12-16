@@ -91,6 +91,10 @@ $router->add('POST',   '/verlegeort-fotos/{id}/zuschneiden',   'Stolpersteine\Ap
 
 // Stein-Extraktion aus einem Verlegeort-Foto
 $router->add('GET',    '/verlegeorte/{id}/erfassung',           'Stolpersteine\Api\ZuschnittHandler', 'erfassungOrt');
+$router->add('GET',    '/verlegeorte/{id}/zuschnitte.zip',      'Stolpersteine\Api\ZuschnittHandler', 'zipOrt');
+$router->add('POST',   '/verlegeorte/{id}/inschriften',         'Stolpersteine\Api\ZuschnittHandler', 'inschriftenImportOrt');
+$router->add('GET',    '/verlegeorte/{id}/zuordnung',           'Stolpersteine\Api\ZuschnittHandler', 'zuordnungOrt');
+$router->add('POST',   '/verlegeorte/{id}/zuordnen',            'Stolpersteine\Api\ZuschnittHandler', 'zuordnenOrt');
 $router->add('GET',    '/verlegeort-fotos/{id}/erfassung',      'Stolpersteine\Api\ZuschnittHandler', 'erfassung');
 $router->add('GET',    '/verlegeort-fotos/{id}/bild',           'Stolpersteine\Api\ZuschnittHandler', 'bild');
 $router->add('POST',   '/verlegeort-fotos/{id}/arbeitskopie',   'Stolpersteine\Api\ZuschnittHandler', 'arbeitskopie');

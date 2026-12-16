@@ -35,6 +35,30 @@ class ZuschnittRepository
         return array_map([$this, 'dekodieren'], $stmt->fetchAll());
     }
 
+    /** Reihenfolge der Fotos im Steineditor: Steinfotos zuerst, darin das Hauptbild, dann wie in der Galerie */
+    public const FOTO_REIHENFOLGE = "(f.typ <> 'steine'), f.hauptbild DESC, f.reihenfolge, f.id";
+
+    /**
+     * Alle Zuschnitte aller Fotos eines Verlegeorts in durchgehender Reihenfolge
+     * (Fotoreihenfolge wie im Editor, dann Reihenfolge auf dem Foto).
+     */
+    public function findByVerlegeort(int $verlegeortId): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT z.id, z.verlegeort_foto_id, z.dateipfad, z.ecken, z.reihenfolge,
+                    z.stolperstein_id, z.erkennung, z.erstellt_am, z.geaendert_am,
+                    p.vorname, p.nachname, s.foto_pfad AS stein_foto_pfad
+             FROM verlegeort_foto_zuschnitte z
+             JOIN verlegeort_fotos f        ON f.id = z.verlegeort_foto_id
+             LEFT JOIN stolpersteine s      ON s.id = z.stolperstein_id
+             LEFT JOIN personen p           ON p.id = s.person_id
+             WHERE f.verlegeort_id = ?
+             ORDER BY ' . self::FOTO_REIHENFOLGE . ', z.reihenfolge, z.id'
+        );
+        $stmt->execute([$verlegeortId]);
+        return array_map([$this, 'dekodieren'], $stmt->fetchAll());
+    }
+
     /** Anzahl Zuschnitte (gesamt, zugeordnet) je Foto eines Verlegeorts: [foto_id => [gesamt, zugeordnet]] */
     public function anzahlJeFoto(int $verlegeortId): array
     {

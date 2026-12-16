@@ -42,13 +42,118 @@ final class ZuschnittApiTest extends ApiTestCase
         return $ziel;
     }
 
-    private function speichern(\Stolpersteine\Tests\Support\HttpClient $c, array $zuschnitte, array $dateien = []): array
+    private function speichern(\Stolpersteine\Tests\Support\HttpClient $c, array $zuschnitte, array $dateien = [], ?int $foto = null): array
     {
         $felder = ['zuschnitte' => json_encode($zuschnitte)];
         foreach ($dateien as $feld => $pfad) {
             $felder[$feld] = new \CURLFile($pfad, 'image/jpeg', $feld . '.jpg');
         }
-        return $c->anfrage('POST', "/verlegeort-fotos/{$this->foto}/zuschnitte", null, $felder);
+        return $c->anfrage('POST', '/verlegeort-fotos/' . ($foto ?? $this->foto) . '/zuschnitte', null, $felder);
+    }
+
+    /** Zweites Foto (fremde Lizenz) mit einem Zuschnitt; liefert [foto_id, zuschnitt_id] */
+    private function zweitesFoto(\Stolpersteine\Tests\Support\HttpClient $c): array
+    {
+        $pfad = 'test/ort_' . $this->ort . '_b.jpg';
+        self::jpeg($this->uploadDir . '/' . $pfad, 300, 200);
+        $foto = Fabrik::ortFoto(['verlegeort_id' => $this->ort, 'foto_pfad' => $pfad, 'reihenfolge' => 9, 'foto_eigenes' => 0,
+            'foto_lizenz_autor' => 'Fremd', 'foto_lizenz_name' => 'CC BY-SA 4.0', 'foto_lizenz_url' => 'https://creativecommons.org/licenses/by-sa/4.0/']);
+        $tmp = sys_get_temp_dir() . '/stst-zweit-' . getmypid() . '.jpg';
+        $liste = $this->daten($this->speichern($c, [
+            ['id' => null, 'ecken' => [[5, 5], [95, 5], [95, 95], [5, 95]], 'reihenfolge' => 1, 'datei' => 'datei_0'],
+        ], ['datei_0' => self::jpeg($tmp, 90, 90, 0x445566)], $foto));
+        return [$foto, (int) $liste[0]['id']];
+    }
+
+    private static function zipManifest(array $antwort): array
+    {
+        $datei = tempnam(sys_get_temp_dir(), 'zip');
+        file_put_contents($datei, $antwort['body']);
+        $zip = new \ZipArchive();
+        $zip->open($datei);
+        $manifest = json_decode((string) $zip->getFromName('manifest.json'), true);
+        $dateien = [];
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $dateien[] = $zip->getNameIndex($i);
+        }
+        $zip->close();
+        unlink($datei);
+        return [$manifest, $dateien];
+    }
+
+    public function testZipDesVerlegeorts(): void
+    {
+        $c = $this->editor();
+        $this->assertSame(422, $c->get("/verlegeorte/{$this->ort}/zuschnitte.zip")['status'], 'ohne Zuschnitte');
+        [$a, $b] = $this->zweiZuschnitte($c);
+        [$foto2, $z2] = $this->zweitesFoto($c);
+
+        $r = $c->get("/verlegeorte/{$this->ort}/zuschnitte.zip");
+        $this->assertSame(200, $r['status']);
+        $this->assertStringContainsString("zuschnitte_ort{$this->ort}.zip", $r['header']['content-disposition'] ?? '');
+        [$m, $dateien] = self::zipManifest($r);
+        $this->assertSame('stolpersteine-zuschnitte/2', $m['format']);
+        $this->assertSame($this->ort, $m['verlegeort_id']);
+        $this->assertSame([$this->foto, $foto2], array_column($m['fotos'], 'verlegeort_foto_id'));
+        $this->assertSame([1, 2], array_column($m['fotos'], 'nummer'));
+        $this->assertSame([$a, $b, $z2], array_column($m['zuschnitte'], 'zuschnitt_id'), 'durchgehend: Foto 1, dann Foto 2');
+        $this->assertSame([1, 2, 3], array_column($m['zuschnitte'], 'nummer'));
+        $this->assertSame([$this->foto, $this->foto, $foto2], array_column($m['zuschnitte'], 'verlegeort_foto_id'));
+        $this->assertContains("z{$z2}.jpg", $dateien);
+        $this->assertSame(404, $c->get('/verlegeorte/999999/zuschnitte.zip')['status']);
+    }
+
+    public function testInschriftenImportDesVerlegeorts(): void
+    {
+        $c = $this->editor();
+        [$a, $b] = $this->zweiZuschnitte($c);
+        [$foto2, $z2] = $this->zweitesFoto($c);
+        $url = "/verlegeorte/{$this->ort}/inschriften";
+        $v2 = fn(array $x = []) => $x + ['format' => 'stolpersteine-inschriften/2', 'instanz' => ['id' => 'test-instanz', 'name' => 'Test'],
+                                          'verlegeort_id' => $this->ort, 'zuschnitte' => []];
+
+        $this->assertSame(422, $c->post($url, $v2(['verlegeort_id' => $this->ort + 1]))['status'], 'anderer Verlegeort');
+        $this->assertSame(422, $c->post("/verlegeort-fotos/{$this->foto}/inschriften", $v2())['status'], 'Format 2 nicht beim Foto');
+
+        $r = $this->daten($c->post($url, $v2(['zuschnitte' => [
+            ['zuschnitt_id' => $a, 'inschrift' => "Hier wohnte\nMax Cohn", 'felder' => ['vorname' => 'Max', 'nachname' => 'Cohn']],
+            ['zuschnitt_id' => $z2, 'inschrift' => "Hier wohnte\nRuth Neu", 'felder' => ['vorname' => 'Ruth', 'nachname' => 'Neu']],
+        ]])));
+        $this->assertSame(2, $r['importiert']);
+        $this->assertSame(['1 Zuschnitt(e) ohne Eintrag in der Datei.'], $r['hinweise']);
+        $this->assertCount(3, $r['zuschnitte'], 'Zuordnung über alle Fotos');
+
+        // Format 1 eines Fotos des Orts geht auch; erwartet nur dessen Zuschnitte
+        $r = $this->daten($c->post($url, ['format' => 'stolpersteine-inschriften/1', 'instanz' => ['id' => 'test-instanz', 'name' => 'Test'],
+            'verlegeort_foto_id' => $foto2, 'zuschnitte' => [['zuschnitt_id' => $z2, 'inschrift' => 'x', 'felder' => ['nachname' => 'Neu']]]]));
+        $this->assertSame(1, $r['importiert']);
+        $this->assertSame([], $r['hinweise']);
+        $this->assertSame(422, $c->post($url, ['format' => 'stolpersteine-inschriften/1', 'verlegeort_foto_id' => Fabrik::ortFoto(), 'zuschnitte' => []])['status'],
+            'Foto eines anderen Orts');
+    }
+
+    public function testZuordnenUeberFotosMitLizenzDesUrsprungsfotos(): void
+    {
+        $c = $this->editor();
+        [$a] = $this->zweiZuschnitte($c);
+        [, $z2] = $this->zweitesFoto($c);
+        $url = "/verlegeorte/{$this->ort}/zuordnen";
+
+        // Derselbe Stein aus zwei Fotos: Foto aus beiden geht nicht …
+        $doppelt = fn(bool $fotoA) => ['eintraege' => [
+            ['zuschnitt_id' => $a,  'aktion' => 'bestand', 'stein_id' => $this->bestandStein, 'foto' => $fotoA],
+            ['zuschnitt_id' => $z2, 'aktion' => 'bestand', 'stein_id' => $this->bestandStein, 'foto' => true],
+        ]];
+        $this->assertSame(422, $c->post($url, $doppelt(true))['status']);
+        // … Foto aus der Nahaufnahme (Foto 2, fremde Lizenz), Übersicht nur verknüpfen: geht
+        $d = $this->daten($c->post($url, $doppelt(false)));
+        $this->assertSame(2, $d['zaehler']['bestand']);
+        $this->assertSame(1, $d['zaehler']['foto']);
+
+        $stein = $this->zeile('SELECT foto_eigenes, foto_lizenz_autor FROM stolpersteine WHERE id = ?', [$this->bestandStein]);
+        $this->assertSame([0, 'Fremd'], [(int) $stein['foto_eigenes'], $stein['foto_lizenz_autor']], 'Lizenz vom Ursprungsfoto des Zuschnitts');
+        $this->assertSame(2, (int) $this->wert('SELECT COUNT(*) FROM verlegeort_foto_zuschnitte WHERE stolperstein_id = ?', [$this->bestandStein]));
+        $this->assertSame(422, $c->post($url, ['eintraege' => [['zuschnitt_id' => 999999, 'aktion' => 'ueberspringen']]])['status']);
     }
 
     private function zweiZuschnitte(\Stolpersteine\Tests\Support\HttpClient $c): array
