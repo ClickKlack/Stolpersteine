@@ -476,9 +476,16 @@ Ergebnisse werden in `validierungen` gespeichert.
 - Frontend Export-Seite: OSM-Tab mit Diff-Ansicht und Download
 
 ### Phase 6: Externe Validierung (Wikidata/OSM)
-*(Vorgesehen, noch nicht implementiert)*
-- Wikidata/OSM-Checks (Syntax, Existenz, Semantik)
-- Speicherung der Ergebnisse in `validierungen`
+- OSM-Abgleich: siehe Phase 5 (Diff-Ansicht, OSM-IDs übernehmen).
+- **Wikidata-Abgleich** (Export → Wikidata, nur Admin; Ablauf in `wikidata_abgleich.md` §8):
+  - Feldplan als versionierte Templates `wikidata_felder` / `wikidata_felder_schwelle` (Tabellen-Editor), Suchabfrage `wikidata_abfrage`.
+  - Drei Richtungen: Stein fehlt in Wikidata (Kandidatensuche sicher/möglich, sonst `CREATE`), Stein auf beiden Seiten
+    (Feldvergleich, je Feld DB führend oder „prüfen“), Objekt nur in Wikidata (zuordnen oder akzeptieren).
+  - Schreiben nach Wikidata nur über erzeugte QuickStatements (blockweise); Übernahme nach DB für QID, OSM-ID,
+    Verlegedatum, Bild, Personen-QID mit Audit.
+  - Akzeptierte Unterschiede in `wikidata_akzeptiert`, an beide Werte gebunden.
+  - `stadtteile.wikidata_liste`: Wikidata-Objekt der Stolpersteinliste (P361), Liste zusätzlich als URL (P973).
+- Offen: generische Checks mit Speicherung in `validierungen`.
 
 ### ✅ Phase 7: Frontend
 - **Alpine.js** (kein Build-Schritt, CDN), **Pico CSS** für Basis-Styling

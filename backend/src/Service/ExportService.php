@@ -1530,9 +1530,15 @@ class ExportService
 
     private function renderOsmWert(string $vorlage, array $stein): string
     {
-        $vars = $this->buildRenderVars($stein);
-        // Enthält der Wert Platzhalter und sind alle leer, entfällt das Tag –
-        // sonst bliebe ein fester Vorsatz wie „File:“ allein stehen.
+        return self::renderVorlage($vorlage, $this->buildRenderVars($stein));
+    }
+
+    /**
+     * Setzt Platzhalter ein (OSM-Tags, Wikidata-Felder). Enthält die Vorlage Platzhalter und sind
+     * alle leer, ist das Ergebnis leer – sonst bliebe ein fester Vorsatz wie „File:“ allein stehen.
+     */
+    public static function renderVorlage(string $vorlage, array $vars): string
+    {
         if (preg_match_all('/\[\[[A-Z0-9_.]+\]\]/', $vorlage, $m)) {
             $gefuellt = array_filter($m[0], fn($p) => trim((string) ($vars[$p] ?? '')) !== '');
             if ($gefuellt === []) {
@@ -1540,6 +1546,40 @@ class ExportService
             }
         }
         return trim(strtr($vorlage, $vars));
+    }
+
+    /**
+     * Alle Steine und Stolperschwellen (alle Status, ohne Gedenkeinträge „kein_stein“) mit den
+     * Platzhalter-Variablen – Grundlage des Wikidata-Abgleichs.
+     *
+     * @return list<array{stein: array, vars: array<string,string>}>
+     */
+    public function steineFuerAbgleich(): array
+    {
+        $steine = array_merge(
+            $this->ohneGedenkeintraege($this->loadSteineAlleStatus()),
+            $this->loadSteineQuery('', [], allStatus: true, typ: 'schwelle')
+        );
+        // Personen mit mehreren Steinen im selben Stadtteil: Straße (ggf. mit Nr.) in die Beschreibung,
+        // damit Label + Beschreibung je Sprache eindeutig bleiben (Wikidata-Regel)
+        $gruppen = [];
+        foreach ($steine as $s) {
+            if (!empty($s['person_id'])) {
+                $gruppen[$s['person_id'] . '|' . ($s['stadtteil'] ?? '')][] = $s;
+            }
+        }
+        return array_map(function (array $s) use ($gruppen): array {
+            $vars = $this->buildRenderVars($s);
+            $zusatz = '';
+            $gruppe = !empty($s['person_id']) ? $gruppen[$s['person_id'] . '|' . ($s['stadtteil'] ?? '')] : [];
+            if (count($gruppe) > 1) {
+                $strassen = array_count_values(array_map(fn($g) => (string) ($g['strasse'] ?? ''), $gruppe));
+                $zusatz = ', ' . trim(($s['strasse'] ?? '')
+                    . (($strassen[(string) ($s['strasse'] ?? '')] ?? 0) > 1 ? ' ' . ($s['hausnummer'] ?? '') : ''));
+            }
+            $vars['[[STEIN.ORTSZUSATZ]]'] = $zusatz;
+            return ['stein' => $s, 'vars' => $vars];
+        }, $steine);
     }
 
     /** Freitextfelder, in denen Wikitext (Wikilinks, <br />) stehen darf – nur Wikipedia bekommt ihn roh */
@@ -1596,17 +1636,29 @@ class ExportService
             '[[PERSON.NAME_OSM]]'         => trim(
                 $this->vornameMitTitel($stein) . ' ' . ($stein['nachname'] ?? '')
             ),
+            // Titel Vorname Geburtsname – leer ohne Geburtsname (Wikidata-Alias)
+            '[[PERSON.NAME_GEBURT]]'      => trim((string) ($stein['geburtsname'] ?? '')) === '' ? ''
+                : trim($this->vornameMitTitel($stein) . ' ' . trim((string) $stein['geburtsname'])),
 
             '[[ORT.STRASSE]]'              => $stein['strasse']              ?? '',
             '[[ORT.STRASSE_WIKIPEDIA]]'    => $stein['strasse_wikipedia_name'] ?? '',
             '[[ORT.HAUSNUMMER]]'           => $stein['hausnummer']           ?? '',
             '[[ORT.STADTTEIL]]'            => $stein['stadtteil']            ?? '',
+            // „Magdeburg-Altstadt“ wie in den Stadtteillisten; ohne Stadtteil nur die Stadt
+            '[[ORT.STADT_STADTTEIL]]'      => implode('-', array_filter([trim((string) ($stein['stadt'] ?? '')), trim((string) ($stein['stadtteil'] ?? ''))], fn($t) => $t !== '')),
             // „Straße Hausnummer, Stadt“ (OSM memorial:addr), ohne Ortsbeschreibung
             '[[ORT.ADRESSE_KURZ]]'         => implode(', ', array_filter([
                 trim(($stein['strasse'] ?? '') . ' ' . ($stein['hausnummer'] ?? '')),
                 trim((string) ($stein['stadt'] ?? '')),
             ], fn($t) => $t !== '')),
             '[[ORT.STADT]]'               => $stein['stadt']               ?? '',
+            // Wikidata-Objekte der Adresse und die Stolpersteinliste des Stadtteils (Wikidata-Abgleich)
+            '[[ORT.STRASSE_WIKIDATA]]'          => $stein['strasse_wikidata']         ?? '',
+            '[[ORT.STADTTEIL_WIKIDATA]]'        => $stein['stadtteil_wikidata']       ?? '',
+            '[[ORT.STADT_WIKIDATA]]'            => $stein['stadt_wikidata']           ?? '',
+            '[[ORT.STADTTEIL_LISTE_WIKIDATA]]'  => $stein['stadtteil_liste_wikidata'] ?? '',
+            // Lemma der Liste als URL-Pfad: Leerzeichen → „_“, Umlaute bleiben (wie in der Adresszeile)
+            '[[ORT.STADTTEIL_LISTE_URL]]'       => str_replace(' ', '_', trim((string) ($stein['stadtteil_liste'] ?? ''))),
             '[[ORT.PLZ]]'                  => $stein['plz']                  ?? '',
             '[[ORT.BEMERKUNG_HISTORISCH]]' => $stein['bemerkung_historisch'] ?? '',
             '[[ORT.BESCHREIBUNG]]'         => $wikitext
@@ -1865,6 +1917,7 @@ class ExportService
                 s.beschreibung                  AS schwelle_beschreibung,
                 s.wikipedia_name                AS schwelle_wikipedia_name,
                 s.anzahl_personen,
+                s.person_id,
                 p.titel,
                 p.vorname,                      p.nachname,             p.geburtsname,
                 p.geburtsdatum,                 p.geburtsdatum_genauigkeit,
@@ -1874,10 +1927,16 @@ class ExportService
                 p.biografie_kurz,
                 str.name                        AS strasse,
                 str.wikipedia_name              AS strasse_wikipedia_name,
+                str.wikidata_id                 AS strasse_wikidata,
                 v.hausnummer_aktuell            AS hausnummer,
+                s.verlegeort_id,
                 st.id                           AS stadtteil_id,
                 st.name                         AS stadtteil,
+                st.wikidata_id                  AS stadtteil_wikidata,
+                st.wikipedia_stolpersteine      AS stadtteil_liste,
+                st.wikidata_liste               AS stadtteil_liste_wikidata,
                 sta.name                        AS stadt,
+                sta.wikidata_id                 AS stadt_wikidata,
                 plz.plz,
                 v.bemerkung_historisch,
                 v.beschreibung          AS verlegeort_beschreibung,

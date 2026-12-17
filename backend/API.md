@@ -567,11 +567,13 @@ CRUD für Stadtteile. Anlegen/Ändern/Löschen erfordert **Admin**.
   "stadt_id": 1,
   "wikidata_id": "Q445520",
   "wikipedia_stadtteil": "Altstadt (Magdeburg)",
-  "wikipedia_stolpersteine": "Liste der Stolpersteine in Magdeburg-Altstadt"
+  "wikipedia_stolpersteine": "Liste der Stolpersteine in Magdeburg-Altstadt",
+  "wikidata_liste": "Q88065897"
 }
 ```
 
-**Pflichtfelder:** `name`, `stadt_id`
+**Pflichtfelder:** `name`, `stadt_id`. `wikidata_liste` (QID des Wikidata-Objekts der Stolpersteinliste) ist optional
+und wird nur geändert, wenn es im Body steht.
 
 ---
 
@@ -1412,6 +1414,41 @@ Wenn der Inhalt unverändert war, wird die bestehende `id` zurückgegeben und `v
 - `422` – `inhalt` fehlt
 
 ---
+
+## Wikidata-Abgleich (nur Admin)
+
+Vergleicht die Steine und Stolperschwellen der DB (alle Status außer Gedenkeinträgen ohne Stein) mit Wikidata.
+Welche Eigenschaften wohin gehören, steht in den Templates `wikidata_felder` und `wikidata_felder_schwelle`
+(JSON-Liste, gepflegt unter Export → Wikidata → Felder); die Suchabfrage im Template `wikidata_abfrage` (SPARQL).
+Die App schreibt nicht nach Wikidata, sie erzeugt QuickStatements.
+
+### `GET /api/wikidata/abgleich[?neu=1]`
+Ohne `neu` aus dem Zwischenspeicher (`storage/cache/wikidata/stand.json`), mit `neu=1` frisch von Wikidata
+(SPARQL + `wbgetentities`, dauert gut eine Minute). Antwort (gzip):
+`stand {geladen_am, objekte}`, `zusammenfassung`, `feld_zaehler`, `felder {stein, schwelle}`,
+`steine[]` (je Stein `kategorie` ok/unterschiede/problem/fehlt, `probleme[]`, `felder[]` mit `status`
+gleich/leer/fehlt/abweichend/nur_wd/akzeptiert/akzeptanz_veraltet, `soll`, `ist[]`, `qs[]`, `uebernahme`;
+bei fehlender QID `kandidaten[]`, `fehlt_art` sicher/moeglich/ohne und `anlage_qs[]`), `nur_wikidata[]`,
+`personen` (Label/Lebensdaten der per P547 referenzierten Personen), `hinweise[]`.
+
+### `POST /api/wikidata/uebernehmen`
+Werte aus Wikidata in die DB übernehmen. Body: `{"eintraege": [{"stein_id": 12, "ziel": "STEIN.OSM_ID", "wert": "333", "alt": ""}]}`.
+Ziele: `STEIN.WIKIDATA_ID`, `STEIN.OSM_ID`, `STEIN.VERLEGEDATUM`, `PERSON.WIKIDATA_ID` (Person des Steins).
+`alt` ist der Wert, den der Abgleich in der DB gesehen hat; hat er sich inzwischen geändert, wird der Eintrag abgelehnt.
+Eine QID, die schon an einem anderen Stein hängt, wird abgelehnt. Jede Änderung landet im Audit-Log.
+Antwort: `{uebernommen, ergebnis: [{ok, fehler?}]}`. Bilder übernimmt die Oberfläche über `POST /api/commons-abgleich/stein/{id}`.
+
+### `GET /api/wikidata/akzeptiert`
+Liste der akzeptierten Unterschiede mit Stein, Adresse, Begründung, Benutzer und Datum.
+
+### `POST /api/wikidata/akzeptieren`
+Body: `{"stein_id": 12, "qid": "Q101", "feld": "P625", "soll": "52.131/11.631", "ist": ["52.1355/11.631"], "begruendung": "…"}`.
+`feld` ist der `schluessel` aus dem Feld-Template, `_kandidat` (Kandidat abgelehnt) oder `_objekt` (Objekt nur in Wikidata,
+dann `stein_id: null`). Der Eintrag gilt nur, solange beide Werte gleich bleiben. Ein bestehender Eintrag für
+Stein/QID/Feld wird ersetzt. Antwort 201 mit dem Eintrag.
+
+### `DELETE /api/wikidata/akzeptiert/{id}`
+Hebt die Akzeptanz auf (204).
 
 ## Konfiguration
 

@@ -1,0 +1,1662 @@
+{
+    "stand": {
+        "geladen_am": "2026-12-17T12:00:00+01:00",
+        "objekte": 10
+    },
+    "zusammenfassung": {
+        "gesamt": 10,
+        "verknuepft": 6,
+        "ok": 2,
+        "unterschiede": 1,
+        "probleme": 3,
+        "fehlt": 4,
+        "fehlt_sicher": 1,
+        "fehlt_moeglich": 0,
+        "fehlt_ohne": 3,
+        "anlegbar": 2,
+        "nur_wikidata": 1,
+        "nur_wikidata_offen": 1,
+        "akzeptiert": 1
+    },
+    "feld_zaehler": {
+        "Ade_geburtsname": 1,
+        "Lde": 2,
+        "Len": 1,
+        "Lfr": 1,
+        "P11693": 1,
+        "P1476": 1,
+        "P1684": 1,
+        "P18": 1,
+        "P361_liste": 1,
+        "P571": 1,
+        "P625": 1,
+        "P793": 1,
+        "P973_liste": 1
+    },
+    "felder": {
+        "stein": [
+            {
+                "schluessel": "Dde",
+                "feld": "Dde",
+                "name": "Beschreibung (de)",
+                "typ": "beschreibung",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "Den",
+                "feld": "Den",
+                "name": "Beschreibung (en)",
+                "typ": "beschreibung",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "Dfr",
+                "feld": "Dfr",
+                "name": "Beschreibung (fr)",
+                "typ": "beschreibung",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "Lde",
+                "feld": "Lde",
+                "name": "Label (de)",
+                "typ": "label",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "Len",
+                "feld": "Len",
+                "name": "Label (en)",
+                "typ": "label",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "Lfr",
+                "feld": "Lfr",
+                "name": "Label (fr)",
+                "typ": "label",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "Ade_geburtsname",
+                "feld": "Ade",
+                "name": "Alias (de): Geburtsname",
+                "typ": "alias",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "P31",
+                "feld": "P31",
+                "name": "ist ein(e)",
+                "typ": "item",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "P17",
+                "feld": "P17",
+                "name": "Staat",
+                "typ": "item",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "P131",
+                "feld": "P131",
+                "name": "Verwaltungseinheit (Stadtteil)",
+                "typ": "item",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "P361_projekt",
+                "feld": "P361",
+                "name": "Teil von: Stolpersteine-Projekt",
+                "typ": "item",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "P361_liste",
+                "feld": "P361",
+                "name": "Teil von: Stadtteilliste",
+                "typ": "item",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "P973_liste",
+                "feld": "P973",
+                "name": "beschrieben in URL: Wikipedia-Liste",
+                "typ": "url",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "P170",
+                "feld": "P170",
+                "name": "Urheber",
+                "typ": "item",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "P186",
+                "feld": "P186",
+                "name": "Material",
+                "typ": "item",
+                "fuehrend": "anlage"
+            },
+            {
+                "schluessel": "P1476",
+                "feld": "P1476",
+                "name": "Titel",
+                "typ": "monotext",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "P1684",
+                "feld": "P1684",
+                "name": "Inschrift",
+                "typ": "monotext",
+                "fuehrend": "pruefen"
+            },
+            {
+                "schluessel": "P625",
+                "feld": "P625",
+                "name": "Koordinaten",
+                "typ": "koordinate",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "P6375",
+                "feld": "P6375",
+                "name": "Anschrift",
+                "typ": "monotext",
+                "fuehrend": "pruefen"
+            },
+            {
+                "schluessel": "P2795",
+                "feld": "P2795",
+                "name": "Wegbeschreibung",
+                "typ": "monotext",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "P571",
+                "feld": "P571",
+                "name": "Gründungsdatum (Verlegung gehört in P793/P585)",
+                "typ": "string",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "P281",
+                "feld": "P281",
+                "name": "Postleitzahl",
+                "typ": "string",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "P669",
+                "feld": "P669",
+                "name": "Straße",
+                "typ": "item",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "P793",
+                "feld": "P793",
+                "name": "Verlegung (Einweihungsfeier)",
+                "typ": "item",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "P18",
+                "feld": "P18",
+                "name": "Bild",
+                "typ": "commons",
+                "fuehrend": "pruefen"
+            },
+            {
+                "schluessel": "P11693",
+                "feld": "P11693",
+                "name": "OSM-Knoten",
+                "typ": "string",
+                "fuehrend": "pruefen"
+            },
+            {
+                "schluessel": "P547",
+                "feld": "P547",
+                "name": "erinnert an",
+                "typ": "item",
+                "fuehrend": "db"
+            }
+        ],
+        "schwelle": [
+            {
+                "schluessel": "Dde",
+                "feld": "Dde",
+                "name": "Beschreibung (de)",
+                "typ": "beschreibung",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "Den",
+                "feld": "Den",
+                "name": "Beschreibung (en)",
+                "typ": "beschreibung",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "Dfr",
+                "feld": "Dfr",
+                "name": "Beschreibung (fr)",
+                "typ": "beschreibung",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "Lde",
+                "feld": "Lde",
+                "name": "Label (de)",
+                "typ": "label",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "Len",
+                "feld": "Len",
+                "name": "Label (en)",
+                "typ": "label",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "Lfr",
+                "feld": "Lfr",
+                "name": "Label (fr)",
+                "typ": "label",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "P31",
+                "feld": "P31",
+                "name": "ist ein(e)",
+                "typ": "item",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "P17",
+                "feld": "P17",
+                "name": "Staat",
+                "typ": "item",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "P131",
+                "feld": "P131",
+                "name": "Verwaltungseinheit (Stadtteil)",
+                "typ": "item",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "P361_projekt",
+                "feld": "P361",
+                "name": "Teil von: Stolpersteine-Projekt",
+                "typ": "item",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "P361_liste",
+                "feld": "P361",
+                "name": "Teil von: Stadtteilliste",
+                "typ": "item",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "P973_liste",
+                "feld": "P973",
+                "name": "beschrieben in URL: Wikipedia-Liste",
+                "typ": "url",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "P170",
+                "feld": "P170",
+                "name": "Urheber",
+                "typ": "item",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "P1684",
+                "feld": "P1684",
+                "name": "Inschrift",
+                "typ": "monotext",
+                "fuehrend": "pruefen"
+            },
+            {
+                "schluessel": "P625",
+                "feld": "P625",
+                "name": "Koordinaten",
+                "typ": "koordinate",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "P6375",
+                "feld": "P6375",
+                "name": "Anschrift",
+                "typ": "monotext",
+                "fuehrend": "pruefen"
+            },
+            {
+                "schluessel": "P2795",
+                "feld": "P2795",
+                "name": "Wegbeschreibung",
+                "typ": "monotext",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "P571",
+                "feld": "P571",
+                "name": "Gründungsdatum (Verlegung gehört in P793/P585)",
+                "typ": "string",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "P281",
+                "feld": "P281",
+                "name": "Postleitzahl",
+                "typ": "string",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "P669",
+                "feld": "P669",
+                "name": "Straße",
+                "typ": "item",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "P793",
+                "feld": "P793",
+                "name": "Verlegung (Einweihungsfeier)",
+                "typ": "item",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "P18",
+                "feld": "P18",
+                "name": "Bild",
+                "typ": "commons",
+                "fuehrend": "pruefen"
+            },
+            {
+                "schluessel": "P11693",
+                "feld": "P11693",
+                "name": "OSM-Knoten",
+                "typ": "string",
+                "fuehrend": "pruefen"
+            }
+        ]
+    },
+    "steine": [
+        {
+            "id": "akzeptiert",
+            "typ": "stein",
+            "status": "freigegeben",
+            "name": "Abel, Kurt",
+            "adresse": "Breiter Weg 12",
+            "stadtteil": "Altstadt",
+            "stadtteil_id": "#",
+            "verlegeort_id": "#",
+            "person_id": "#",
+            "person_qid": null,
+            "qid": "Q102",
+            "qid_ziel": null,
+            "label_wd": "Stolperstein für Kurt Abel",
+            "liste_url": "https://de.wikipedia.org/wiki/Liste_der_Stolpersteine_in_Magdeburg-Altstadt",
+            "kategorie": "ok",
+            "probleme": [],
+            "felder": [
+                {
+                    "s": "Dde",
+                    "status": "gleich",
+                    "soll": "Stolperstein in Magdeburg-Altstadt"
+                },
+                {
+                    "s": "Den",
+                    "status": "gleich",
+                    "soll": "Stolperstein in Magdeburg-Altstadt, Germany"
+                },
+                {
+                    "s": "Dfr",
+                    "status": "gleich",
+                    "soll": "Stolperstein à Magdebourg-Altstadt, Allemagne"
+                },
+                {
+                    "s": "Lde",
+                    "status": "gleich",
+                    "soll": "Stolperstein für Kurt Abel"
+                },
+                {
+                    "s": "Len",
+                    "status": "gleich",
+                    "soll": "Stolperstein dedicated to Kurt Abel"
+                },
+                {
+                    "s": "Lfr",
+                    "status": "gleich",
+                    "soll": "Stolperstein à la mémoire de Kurt Abel"
+                },
+                {
+                    "s": "Ade_geburtsname",
+                    "status": "leer",
+                    "soll": ""
+                },
+                {
+                    "s": "P31",
+                    "status": "gleich",
+                    "soll": "Q26703203"
+                },
+                {
+                    "s": "P17",
+                    "status": "gleich",
+                    "soll": "Q183"
+                },
+                {
+                    "s": "P131",
+                    "status": "gleich",
+                    "soll": "Q445520"
+                },
+                {
+                    "s": "P361_projekt",
+                    "status": "gleich",
+                    "soll": "Q314003"
+                },
+                {
+                    "s": "P361_liste",
+                    "status": "gleich",
+                    "soll": "Q88065897"
+                },
+                {
+                    "s": "P973_liste",
+                    "status": "gleich",
+                    "soll": "https://de.wikipedia.org/wiki/Liste_der_Stolpersteine_in_Magdeburg-Altstadt"
+                },
+                {
+                    "s": "P170",
+                    "status": "gleich",
+                    "soll": "Q195796"
+                },
+                {
+                    "s": "P1476",
+                    "status": "gleich",
+                    "soll": "Stolperstein für Kurt Abel"
+                },
+                {
+                    "s": "P1684",
+                    "status": "gleich",
+                    "soll": "HIER WOHNTE KURT ABEL"
+                },
+                {
+                    "s": "P625",
+                    "status": "gleich",
+                    "soll": "52.132/11.632",
+                    "abstand_m": 0
+                },
+                {
+                    "s": "P6375",
+                    "status": "gleich",
+                    "soll": "Breiter Weg 12 (P281: 39104)"
+                },
+                {
+                    "s": "P2795",
+                    "status": "leer",
+                    "soll": ""
+                },
+                {
+                    "s": "P571",
+                    "status": "gleich",
+                    "soll": ""
+                },
+                {
+                    "s": "P281",
+                    "status": "gleich",
+                    "soll": "39104"
+                },
+                {
+                    "s": "P669",
+                    "status": "gleich",
+                    "soll": "Q15108008 (P670: 12)"
+                },
+                {
+                    "s": "P793",
+                    "status": "leer",
+                    "soll": ""
+                },
+                {
+                    "s": "P18",
+                    "status": "akzeptiert",
+                    "soll": "Abel DB.jpg",
+                    "ist": [
+                        "Abel Wikidata.jpg"
+                    ],
+                    "qs": [
+                        "-Q102|P18|\"Abel Wikidata.jpg\"",
+                        "Q102|P18|\"Abel DB.jpg\""
+                    ],
+                    "uebernahme": {
+                        "ziel": "STEIN.WIKIMEDIA_COMMONS",
+                        "wert": "Abel Wikidata.jpg"
+                    },
+                    "status_vorher": "abweichend",
+                    "akzeptiert": {
+                        "id": "#",
+                        "begruendung": "beide Fotos richtig",
+                        "von": "test",
+                        "am": "#"
+                    }
+                },
+                {
+                    "s": "P11693",
+                    "status": "leer",
+                    "soll": ""
+                },
+                {
+                    "s": "P547",
+                    "status": "leer",
+                    "soll": ""
+                }
+            ],
+            "kandidaten": [],
+            "fehlt_art": null,
+            "anlage_qs": null
+        },
+        {
+            "id": "diff",
+            "typ": "stein",
+            "status": "freigegeben",
+            "name": "Blum, Rosa",
+            "adresse": "Breiter Weg 11",
+            "stadtteil": "Altstadt",
+            "stadtteil_id": "#",
+            "verlegeort_id": "#",
+            "person_id": "#",
+            "person_qid": null,
+            "qid": "Q101",
+            "qid_ziel": null,
+            "label_wd": "Stolperstein für Rosa Blum, geb. Rose",
+            "liste_url": "https://de.wikipedia.org/wiki/Liste_der_Stolpersteine_in_Magdeburg-Altstadt",
+            "kategorie": "unterschiede",
+            "probleme": [],
+            "felder": [
+                {
+                    "s": "Dde",
+                    "status": "gleich",
+                    "soll": "Stolperstein in Magdeburg-Altstadt"
+                },
+                {
+                    "s": "Den",
+                    "status": "gleich",
+                    "soll": "Stolperstein in Magdeburg-Altstadt, Germany"
+                },
+                {
+                    "s": "Dfr",
+                    "status": "gleich",
+                    "soll": "Stolperstein à Magdebourg-Altstadt, Allemagne"
+                },
+                {
+                    "s": "Lde",
+                    "status": "abweichend",
+                    "soll": "Stolperstein für Rosa Blum",
+                    "ist": [
+                        "Stolperstein für Rosa Blum, geb. Rose"
+                    ],
+                    "qs": [
+                        "Q101|Lde|\"Stolperstein für Rosa Blum\""
+                    ]
+                },
+                {
+                    "s": "Len",
+                    "status": "gleich",
+                    "soll": "Stolperstein dedicated to Rosa Blum"
+                },
+                {
+                    "s": "Lfr",
+                    "status": "gleich",
+                    "soll": "Stolperstein à la mémoire de Rosa Blum"
+                },
+                {
+                    "s": "Ade_geburtsname",
+                    "status": "fehlt",
+                    "soll": "Stolperstein für Rosa Rose",
+                    "ist": [],
+                    "qs": [
+                        "Q101|Ade|\"Stolperstein für Rosa Rose\""
+                    ]
+                },
+                {
+                    "s": "P31",
+                    "status": "gleich",
+                    "soll": "Q26703203"
+                },
+                {
+                    "s": "P17",
+                    "status": "gleich",
+                    "soll": "Q183"
+                },
+                {
+                    "s": "P131",
+                    "status": "gleich",
+                    "soll": "Q445520"
+                },
+                {
+                    "s": "P361_projekt",
+                    "status": "gleich",
+                    "soll": "Q314003"
+                },
+                {
+                    "s": "P361_liste",
+                    "status": "abweichend",
+                    "soll": "Q88065897",
+                    "ist": [
+                        "Q88065963"
+                    ],
+                    "qs": [
+                        "-Q101|P361|Q88065963",
+                        "Q101|P361|Q88065897"
+                    ]
+                },
+                {
+                    "s": "P973_liste",
+                    "status": "fehlt",
+                    "soll": "https://de.wikipedia.org/wiki/Liste_der_Stolpersteine_in_Magdeburg-Altstadt",
+                    "ist": [],
+                    "qs": [
+                        "Q101|P973|\"https://de.wikipedia.org/wiki/Liste_der_Stolpersteine_in_Magdeburg-Altstadt\""
+                    ]
+                },
+                {
+                    "s": "P170",
+                    "status": "gleich",
+                    "soll": "Q195796"
+                },
+                {
+                    "s": "P1476",
+                    "status": "gleich",
+                    "soll": "Stolperstein für Rosa Blum"
+                },
+                {
+                    "s": "P1684",
+                    "status": "gleich",
+                    "soll": "HIER WOHNTE ROSA BLUM"
+                },
+                {
+                    "s": "P625",
+                    "status": "abweichend",
+                    "soll": "52.131/11.631",
+                    "ist": [
+                        "52.1355/11.631"
+                    ],
+                    "qs": [
+                        "-Q101|P625|@52.1355/11.631",
+                        "Q101|P625|@52.131/11.631"
+                    ],
+                    "abstand_m": 500.4
+                },
+                {
+                    "s": "P6375",
+                    "status": "gleich",
+                    "soll": "Breiter Weg 11 (P281: 39104)"
+                },
+                {
+                    "s": "P2795",
+                    "status": "leer",
+                    "soll": ""
+                },
+                {
+                    "s": "P571",
+                    "status": "abweichend",
+                    "soll": "",
+                    "ist": [
+                        "2019-05-01"
+                    ],
+                    "qs": [
+                        "-Q101|P571|+2019-05-01T00:00:00Z/11"
+                    ]
+                },
+                {
+                    "s": "P281",
+                    "status": "gleich",
+                    "soll": "39104"
+                },
+                {
+                    "s": "P669",
+                    "status": "gleich",
+                    "soll": "Q15108008 (P670: 11)"
+                },
+                {
+                    "s": "P793",
+                    "status": "nur_wd",
+                    "soll": "",
+                    "ist": [
+                        "Q3010369 (P585: 2019-05-02)"
+                    ],
+                    "qs": [],
+                    "uebernahme": {
+                        "ziel": "STEIN.VERLEGEDATUM",
+                        "wert": "2019-05-02"
+                    }
+                },
+                {
+                    "s": "P18",
+                    "status": "abweichend",
+                    "soll": "Stolperstein Rosa Blum.jpg",
+                    "ist": [
+                        "Rosa Blum Wikidata.jpg"
+                    ],
+                    "qs": [
+                        "-Q101|P18|\"Rosa Blum Wikidata.jpg\"",
+                        "Q101|P18|\"Stolperstein Rosa Blum.jpg\""
+                    ],
+                    "uebernahme": {
+                        "ziel": "STEIN.WIKIMEDIA_COMMONS",
+                        "wert": "Rosa Blum Wikidata.jpg"
+                    }
+                },
+                {
+                    "s": "P11693",
+                    "status": "nur_wd",
+                    "soll": "",
+                    "ist": [
+                        "333"
+                    ],
+                    "qs": [],
+                    "uebernahme": {
+                        "ziel": "STEIN.OSM_ID",
+                        "wert": "333"
+                    }
+                },
+                {
+                    "s": "P547",
+                    "status": "leer",
+                    "soll": ""
+                }
+            ],
+            "kandidaten": [],
+            "fehlt_art": null,
+            "anlage_qs": null
+        },
+        {
+            "id": "neu",
+            "typ": "stein",
+            "status": "freigegeben",
+            "name": "Brandt, Paul",
+            "adresse": "Breiter Weg 16",
+            "stadtteil": "Altstadt",
+            "stadtteil_id": "#",
+            "verlegeort_id": "#",
+            "person_id": "#",
+            "person_qid": null,
+            "qid": null,
+            "qid_ziel": null,
+            "label_wd": null,
+            "liste_url": "https://de.wikipedia.org/wiki/Liste_der_Stolpersteine_in_Magdeburg-Altstadt",
+            "kategorie": "fehlt",
+            "probleme": [],
+            "felder": [],
+            "kandidaten": [],
+            "fehlt_art": "ohne",
+            "anlage_qs": [
+                "CREATE",
+                "LAST|Dde|\"Stolperstein in Magdeburg-Altstadt\"",
+                "LAST|Den|\"Stolperstein in Magdeburg-Altstadt, Germany\"",
+                "LAST|Dfr|\"Stolperstein à Magdebourg-Altstadt, Allemagne\"",
+                "LAST|Lde|\"Stolperstein für Paul Brandt\"",
+                "LAST|Len|\"Stolperstein dedicated to Paul Brandt\"",
+                "LAST|Lfr|\"Stolperstein à la mémoire de Paul Brandt\"",
+                "LAST|P31|Q26703203",
+                "LAST|P17|Q183",
+                "LAST|P131|Q445520",
+                "LAST|P361|Q314003",
+                "LAST|P361|Q88065897",
+                "LAST|P973|\"https://de.wikipedia.org/wiki/Liste_der_Stolpersteine_in_Magdeburg-Altstadt\"",
+                "LAST|P170|Q195796",
+                "LAST|P186|Q39782",
+                "LAST|P1476|de:\"Stolperstein für Paul Brandt\"",
+                "LAST|P1684|de:\"HIER WOHNTE PAUL BRANDT\"",
+                "LAST|P625|@52.136/11.636",
+                "LAST|P6375|de:\"Breiter Weg 16\"|P281|\"39104\"",
+                "LAST|P2795|de:\"vor dem Hundertwasserhaus – links vom Eingang\"",
+                "LAST|P281|\"39104\"",
+                "LAST|P669|Q15108008|P670|\"16\"",
+                "LAST|P793|Q3010369|P585|+2026-10-20T00:00:00Z/11"
+            ]
+        },
+        {
+            "id": "doppelt_a",
+            "typ": "stein",
+            "status": "freigegeben",
+            "name": "Buchhalter, Rifka",
+            "adresse": "Breiter Weg 14",
+            "stadtteil": "Altstadt",
+            "stadtteil_id": "#",
+            "verlegeort_id": "#",
+            "person_id": "#",
+            "person_qid": null,
+            "qid": "Q105",
+            "qid_ziel": null,
+            "label_wd": "Stolperstein für Rifka Buchhalter",
+            "liste_url": "https://de.wikipedia.org/wiki/Liste_der_Stolpersteine_in_Magdeburg-Altstadt",
+            "kategorie": "problem",
+            "probleme": [
+                {
+                    "art": "doppelt",
+                    "text": "Q105 ist auch bei Stein doppelt_b eingetragen",
+                    "steine": [
+                        "doppelt_b"
+                    ]
+                }
+            ],
+            "felder": [
+                {
+                    "s": "Dde",
+                    "status": "gleich",
+                    "soll": "Stolperstein in Magdeburg-Altstadt"
+                },
+                {
+                    "s": "Den",
+                    "status": "gleich",
+                    "soll": "Stolperstein in Magdeburg-Altstadt, Germany"
+                },
+                {
+                    "s": "Dfr",
+                    "status": "gleich",
+                    "soll": "Stolperstein à Magdebourg-Altstadt, Allemagne"
+                },
+                {
+                    "s": "Lde",
+                    "status": "gleich",
+                    "soll": "Stolperstein für Rifka Buchhalter"
+                },
+                {
+                    "s": "Len",
+                    "status": "gleich",
+                    "soll": "Stolperstein dedicated to Rifka Buchhalter"
+                },
+                {
+                    "s": "Lfr",
+                    "status": "gleich",
+                    "soll": "Stolperstein à la mémoire de Rifka Buchhalter"
+                },
+                {
+                    "s": "Ade_geburtsname",
+                    "status": "leer",
+                    "soll": ""
+                },
+                {
+                    "s": "P31",
+                    "status": "gleich",
+                    "soll": "Q26703203"
+                },
+                {
+                    "s": "P17",
+                    "status": "gleich",
+                    "soll": "Q183"
+                },
+                {
+                    "s": "P131",
+                    "status": "gleich",
+                    "soll": "Q445520"
+                },
+                {
+                    "s": "P361_projekt",
+                    "status": "gleich",
+                    "soll": "Q314003"
+                },
+                {
+                    "s": "P361_liste",
+                    "status": "gleich",
+                    "soll": "Q88065897"
+                },
+                {
+                    "s": "P973_liste",
+                    "status": "gleich",
+                    "soll": "https://de.wikipedia.org/wiki/Liste_der_Stolpersteine_in_Magdeburg-Altstadt"
+                },
+                {
+                    "s": "P170",
+                    "status": "gleich",
+                    "soll": "Q195796"
+                },
+                {
+                    "s": "P1476",
+                    "status": "gleich",
+                    "soll": "Stolperstein für Rifka Buchhalter"
+                },
+                {
+                    "s": "P1684",
+                    "status": "gleich",
+                    "soll": "A"
+                },
+                {
+                    "s": "P625",
+                    "status": "gleich",
+                    "soll": "52.134/11.634",
+                    "abstand_m": 0
+                },
+                {
+                    "s": "P6375",
+                    "status": "gleich",
+                    "soll": "Breiter Weg 14 (P281: 39104)"
+                },
+                {
+                    "s": "P2795",
+                    "status": "leer",
+                    "soll": ""
+                },
+                {
+                    "s": "P571",
+                    "status": "gleich",
+                    "soll": ""
+                },
+                {
+                    "s": "P281",
+                    "status": "gleich",
+                    "soll": "39104"
+                },
+                {
+                    "s": "P669",
+                    "status": "gleich",
+                    "soll": "Q15108008 (P670: 14)"
+                },
+                {
+                    "s": "P793",
+                    "status": "leer",
+                    "soll": ""
+                },
+                {
+                    "s": "P18",
+                    "status": "leer",
+                    "soll": ""
+                },
+                {
+                    "s": "P11693",
+                    "status": "leer",
+                    "soll": ""
+                },
+                {
+                    "s": "P547",
+                    "status": "leer",
+                    "soll": ""
+                }
+            ],
+            "kandidaten": [],
+            "fehlt_art": null,
+            "anlage_qs": null
+        },
+        {
+            "id": "doppelt_b",
+            "typ": "stein",
+            "status": "freigegeben",
+            "name": "Buchhalter, Ryfka",
+            "adresse": "Breiter Weg 14",
+            "stadtteil": "Altstadt",
+            "stadtteil_id": "#",
+            "verlegeort_id": "#",
+            "person_id": "#",
+            "person_qid": null,
+            "qid": "q105",
+            "qid_ziel": null,
+            "label_wd": "Stolperstein für Rifka Buchhalter",
+            "liste_url": "https://de.wikipedia.org/wiki/Liste_der_Stolpersteine_in_Magdeburg-Altstadt",
+            "kategorie": "problem",
+            "probleme": [
+                {
+                    "art": "doppelt",
+                    "text": "Q105 ist auch bei Stein doppelt_a eingetragen",
+                    "steine": [
+                        "doppelt_a"
+                    ]
+                }
+            ],
+            "felder": [
+                {
+                    "s": "Dde",
+                    "status": "gleich",
+                    "soll": "Stolperstein in Magdeburg-Altstadt"
+                },
+                {
+                    "s": "Den",
+                    "status": "gleich",
+                    "soll": "Stolperstein in Magdeburg-Altstadt, Germany"
+                },
+                {
+                    "s": "Dfr",
+                    "status": "gleich",
+                    "soll": "Stolperstein à Magdebourg-Altstadt, Allemagne"
+                },
+                {
+                    "s": "Lde",
+                    "status": "abweichend",
+                    "soll": "Stolperstein für Ryfka Buchhalter",
+                    "ist": [
+                        "Stolperstein für Rifka Buchhalter"
+                    ],
+                    "qs": [
+                        "Q105|Lde|\"Stolperstein für Ryfka Buchhalter\""
+                    ]
+                },
+                {
+                    "s": "Len",
+                    "status": "abweichend",
+                    "soll": "Stolperstein dedicated to Ryfka Buchhalter",
+                    "ist": [
+                        "Stolperstein dedicated to Rifka Buchhalter"
+                    ],
+                    "qs": [
+                        "Q105|Len|\"Stolperstein dedicated to Ryfka Buchhalter\""
+                    ]
+                },
+                {
+                    "s": "Lfr",
+                    "status": "abweichend",
+                    "soll": "Stolperstein à la mémoire de Ryfka Buchhalter",
+                    "ist": [
+                        "Stolperstein à la mémoire de Rifka Buchhalter"
+                    ],
+                    "qs": [
+                        "Q105|Lfr|\"Stolperstein à la mémoire de Ryfka Buchhalter\""
+                    ]
+                },
+                {
+                    "s": "Ade_geburtsname",
+                    "status": "leer",
+                    "soll": ""
+                },
+                {
+                    "s": "P31",
+                    "status": "gleich",
+                    "soll": "Q26703203"
+                },
+                {
+                    "s": "P17",
+                    "status": "gleich",
+                    "soll": "Q183"
+                },
+                {
+                    "s": "P131",
+                    "status": "gleich",
+                    "soll": "Q445520"
+                },
+                {
+                    "s": "P361_projekt",
+                    "status": "gleich",
+                    "soll": "Q314003"
+                },
+                {
+                    "s": "P361_liste",
+                    "status": "gleich",
+                    "soll": "Q88065897"
+                },
+                {
+                    "s": "P973_liste",
+                    "status": "gleich",
+                    "soll": "https://de.wikipedia.org/wiki/Liste_der_Stolpersteine_in_Magdeburg-Altstadt"
+                },
+                {
+                    "s": "P170",
+                    "status": "gleich",
+                    "soll": "Q195796"
+                },
+                {
+                    "s": "P1476",
+                    "status": "abweichend",
+                    "soll": "Stolperstein für Ryfka Buchhalter",
+                    "ist": [
+                        "Stolperstein für Rifka Buchhalter"
+                    ],
+                    "qs": [
+                        "-Q105|P1476|de:\"Stolperstein für Rifka Buchhalter\"",
+                        "Q105|P1476|de:\"Stolperstein für Ryfka Buchhalter\""
+                    ]
+                },
+                {
+                    "s": "P1684",
+                    "status": "abweichend",
+                    "soll": "B",
+                    "ist": [
+                        "A"
+                    ],
+                    "qs": [
+                        "-Q105|P1684|de:\"A\"",
+                        "Q105|P1684|de:\"B\""
+                    ],
+                    "uebernahme": {
+                        "ziel": "STEIN.INSCHRIFT",
+                        "wert": "A",
+                        "editor": true
+                    }
+                },
+                {
+                    "s": "P625",
+                    "status": "gleich",
+                    "soll": "52.134/11.634",
+                    "abstand_m": 0
+                },
+                {
+                    "s": "P6375",
+                    "status": "gleich",
+                    "soll": "Breiter Weg 14 (P281: 39104)"
+                },
+                {
+                    "s": "P2795",
+                    "status": "leer",
+                    "soll": ""
+                },
+                {
+                    "s": "P571",
+                    "status": "gleich",
+                    "soll": ""
+                },
+                {
+                    "s": "P281",
+                    "status": "gleich",
+                    "soll": "39104"
+                },
+                {
+                    "s": "P669",
+                    "status": "gleich",
+                    "soll": "Q15108008 (P670: 14)"
+                },
+                {
+                    "s": "P793",
+                    "status": "leer",
+                    "soll": ""
+                },
+                {
+                    "s": "P18",
+                    "status": "leer",
+                    "soll": ""
+                },
+                {
+                    "s": "P11693",
+                    "status": "leer",
+                    "soll": ""
+                },
+                {
+                    "s": "P547",
+                    "status": "leer",
+                    "soll": ""
+                }
+            ],
+            "kandidaten": [],
+            "fehlt_art": null,
+            "anlage_qs": null
+        },
+        {
+            "id": "ok",
+            "typ": "stein",
+            "status": "freigegeben",
+            "name": "Cohn, Max",
+            "adresse": "Breiter Weg 10",
+            "stadtteil": "Altstadt",
+            "stadtteil_id": "#",
+            "verlegeort_id": "#",
+            "person_id": "#",
+            "person_qid": "Q500",
+            "qid": "Q100",
+            "qid_ziel": null,
+            "label_wd": "Stolperstein für Max Cohn",
+            "liste_url": "https://de.wikipedia.org/wiki/Liste_der_Stolpersteine_in_Magdeburg-Altstadt",
+            "kategorie": "ok",
+            "probleme": [],
+            "felder": [
+                {
+                    "s": "Dde",
+                    "status": "gleich",
+                    "soll": "Stolperstein in Magdeburg-Altstadt"
+                },
+                {
+                    "s": "Den",
+                    "status": "gleich",
+                    "soll": "Stolperstein in Magdeburg-Altstadt, Germany"
+                },
+                {
+                    "s": "Dfr",
+                    "status": "gleich",
+                    "soll": "Stolperstein à Magdebourg-Altstadt, Allemagne"
+                },
+                {
+                    "s": "Lde",
+                    "status": "gleich",
+                    "soll": "Stolperstein für Max Cohn"
+                },
+                {
+                    "s": "Len",
+                    "status": "gleich",
+                    "soll": "Stolperstein dedicated to Max Cohn"
+                },
+                {
+                    "s": "Lfr",
+                    "status": "gleich",
+                    "soll": "Stolperstein à la mémoire de Max Cohn"
+                },
+                {
+                    "s": "Ade_geburtsname",
+                    "status": "leer",
+                    "soll": ""
+                },
+                {
+                    "s": "P31",
+                    "status": "gleich",
+                    "soll": "Q26703203"
+                },
+                {
+                    "s": "P17",
+                    "status": "gleich",
+                    "soll": "Q183"
+                },
+                {
+                    "s": "P131",
+                    "status": "gleich",
+                    "soll": "Q445520"
+                },
+                {
+                    "s": "P361_projekt",
+                    "status": "gleich",
+                    "soll": "Q314003"
+                },
+                {
+                    "s": "P361_liste",
+                    "status": "gleich",
+                    "soll": "Q88065897"
+                },
+                {
+                    "s": "P973_liste",
+                    "status": "gleich",
+                    "soll": "https://de.wikipedia.org/wiki/Liste_der_Stolpersteine_in_Magdeburg-Altstadt"
+                },
+                {
+                    "s": "P170",
+                    "status": "gleich",
+                    "soll": "Q195796"
+                },
+                {
+                    "s": "P1476",
+                    "status": "gleich",
+                    "soll": "Stolperstein für Max Cohn"
+                },
+                {
+                    "s": "P1684",
+                    "status": "gleich",
+                    "soll": "HIER WOHNTE MAX COHN JG. 1890"
+                },
+                {
+                    "s": "P625",
+                    "status": "gleich",
+                    "soll": "52.13/11.63",
+                    "abstand_m": 0
+                },
+                {
+                    "s": "P6375",
+                    "status": "gleich",
+                    "soll": "Breiter Weg 10 (P281: 39104)"
+                },
+                {
+                    "s": "P2795",
+                    "status": "leer",
+                    "soll": ""
+                },
+                {
+                    "s": "P571",
+                    "status": "gleich",
+                    "soll": ""
+                },
+                {
+                    "s": "P281",
+                    "status": "gleich",
+                    "soll": "39104"
+                },
+                {
+                    "s": "P669",
+                    "status": "gleich",
+                    "soll": "Q15108008 (P670: 10)"
+                },
+                {
+                    "s": "P793",
+                    "status": "gleich",
+                    "soll": "Q3010369 (P585: 2022-09-26)"
+                },
+                {
+                    "s": "P18",
+                    "status": "gleich",
+                    "soll": "Stolperstein Max Cohn.jpg"
+                },
+                {
+                    "s": "P11693",
+                    "status": "gleich",
+                    "soll": "111"
+                },
+                {
+                    "s": "P547",
+                    "status": "gleich",
+                    "soll": "Q500"
+                }
+            ],
+            "kandidaten": [],
+            "fehlt_art": null,
+            "anlage_qs": null
+        },
+        {
+            "id": "entwurf",
+            "typ": "stein",
+            "status": "neu",
+            "name": "Neu, Vera",
+            "adresse": "Breiter Weg 17",
+            "stadtteil": "Altstadt",
+            "stadtteil_id": "#",
+            "verlegeort_id": "#",
+            "person_id": "#",
+            "person_qid": null,
+            "qid": null,
+            "qid_ziel": null,
+            "label_wd": null,
+            "liste_url": "https://de.wikipedia.org/wiki/Liste_der_Stolpersteine_in_Magdeburg-Altstadt",
+            "kategorie": "fehlt",
+            "probleme": [],
+            "felder": [],
+            "kandidaten": [],
+            "fehlt_art": "ohne",
+            "anlage_qs": null
+        },
+        {
+            "id": "redirect",
+            "typ": "stein",
+            "status": "freigegeben",
+            "name": "Schlein, Otto",
+            "adresse": "Breiter Weg 13",
+            "stadtteil": "Altstadt",
+            "stadtteil_id": "#",
+            "verlegeort_id": "#",
+            "person_id": "#",
+            "person_qid": null,
+            "qid": "Q103",
+            "qid_ziel": "Q104",
+            "label_wd": "Stolperstein für Otto Schlein",
+            "liste_url": "https://de.wikipedia.org/wiki/Liste_der_Stolpersteine_in_Magdeburg-Altstadt",
+            "kategorie": "problem",
+            "probleme": [
+                {
+                    "art": "redirect",
+                    "text": "Q103 ist eine Weiterleitung auf Q104",
+                    "ziel": "Q104"
+                }
+            ],
+            "felder": [
+                {
+                    "s": "Dde",
+                    "status": "gleich",
+                    "soll": "Stolperstein in Magdeburg-Altstadt"
+                },
+                {
+                    "s": "Den",
+                    "status": "gleich",
+                    "soll": "Stolperstein in Magdeburg-Altstadt, Germany"
+                },
+                {
+                    "s": "Dfr",
+                    "status": "gleich",
+                    "soll": "Stolperstein à Magdebourg-Altstadt, Allemagne"
+                },
+                {
+                    "s": "Lde",
+                    "status": "gleich",
+                    "soll": "Stolperstein für Otto Schlein"
+                },
+                {
+                    "s": "Len",
+                    "status": "gleich",
+                    "soll": "Stolperstein dedicated to Otto Schlein"
+                },
+                {
+                    "s": "Lfr",
+                    "status": "gleich",
+                    "soll": "Stolperstein à la mémoire de Otto Schlein"
+                },
+                {
+                    "s": "Ade_geburtsname",
+                    "status": "leer",
+                    "soll": ""
+                },
+                {
+                    "s": "P31",
+                    "status": "gleich",
+                    "soll": "Q26703203"
+                },
+                {
+                    "s": "P17",
+                    "status": "gleich",
+                    "soll": "Q183"
+                },
+                {
+                    "s": "P131",
+                    "status": "gleich",
+                    "soll": "Q445520"
+                },
+                {
+                    "s": "P361_projekt",
+                    "status": "gleich",
+                    "soll": "Q314003"
+                },
+                {
+                    "s": "P361_liste",
+                    "status": "gleich",
+                    "soll": "Q88065897"
+                },
+                {
+                    "s": "P973_liste",
+                    "status": "gleich",
+                    "soll": "https://de.wikipedia.org/wiki/Liste_der_Stolpersteine_in_Magdeburg-Altstadt"
+                },
+                {
+                    "s": "P170",
+                    "status": "gleich",
+                    "soll": "Q195796"
+                },
+                {
+                    "s": "P1476",
+                    "status": "gleich",
+                    "soll": "Stolperstein für Otto Schlein"
+                },
+                {
+                    "s": "P1684",
+                    "status": "gleich",
+                    "soll": "HIER WOHNTE OTTO SCHLEIN"
+                },
+                {
+                    "s": "P625",
+                    "status": "gleich",
+                    "soll": "52.133/11.633",
+                    "abstand_m": 0
+                },
+                {
+                    "s": "P6375",
+                    "status": "gleich",
+                    "soll": "Breiter Weg 13 (P281: 39104)"
+                },
+                {
+                    "s": "P2795",
+                    "status": "leer",
+                    "soll": ""
+                },
+                {
+                    "s": "P571",
+                    "status": "gleich",
+                    "soll": ""
+                },
+                {
+                    "s": "P281",
+                    "status": "gleich",
+                    "soll": "39104"
+                },
+                {
+                    "s": "P669",
+                    "status": "gleich",
+                    "soll": "Q15108008 (P670: 13)"
+                },
+                {
+                    "s": "P793",
+                    "status": "leer",
+                    "soll": ""
+                },
+                {
+                    "s": "P18",
+                    "status": "leer",
+                    "soll": ""
+                },
+                {
+                    "s": "P11693",
+                    "status": "leer",
+                    "soll": ""
+                },
+                {
+                    "s": "P547",
+                    "status": "leer",
+                    "soll": ""
+                }
+            ],
+            "kandidaten": [],
+            "fehlt_art": null,
+            "anlage_qs": null
+        },
+        {
+            "id": "kandidat",
+            "typ": "stein",
+            "status": "freigegeben",
+            "name": "West, Ida",
+            "adresse": "Breiter Weg 15",
+            "stadtteil": "Altstadt",
+            "stadtteil_id": "#",
+            "verlegeort_id": "#",
+            "person_id": "#",
+            "person_qid": null,
+            "qid": null,
+            "qid_ziel": null,
+            "label_wd": null,
+            "liste_url": "https://de.wikipedia.org/wiki/Liste_der_Stolpersteine_in_Magdeburg-Altstadt",
+            "kategorie": "fehlt",
+            "probleme": [],
+            "felder": [],
+            "kandidaten": [
+                {
+                    "merkmale": [
+                        "osm",
+                        "name",
+                        "inschrift"
+                    ],
+                    "bewertung": "sicher",
+                    "punkte": 30,
+                    "qid": "Q200",
+                    "label": "Stolperstein für Ida West"
+                }
+            ],
+            "fehlt_art": "sicher",
+            "anlage_qs": [
+                "CREATE",
+                "LAST|Dde|\"Stolperstein in Magdeburg-Altstadt\"",
+                "LAST|Den|\"Stolperstein in Magdeburg-Altstadt, Germany\"",
+                "LAST|Dfr|\"Stolperstein à Magdebourg-Altstadt, Allemagne\"",
+                "LAST|Lde|\"Stolperstein für Ida West\"",
+                "LAST|Len|\"Stolperstein dedicated to Ida West\"",
+                "LAST|Lfr|\"Stolperstein à la mémoire de Ida West\"",
+                "LAST|P31|Q26703203",
+                "LAST|P17|Q183",
+                "LAST|P131|Q445520",
+                "LAST|P361|Q314003",
+                "LAST|P361|Q88065897",
+                "LAST|P973|\"https://de.wikipedia.org/wiki/Liste_der_Stolpersteine_in_Magdeburg-Altstadt\"",
+                "LAST|P170|Q195796",
+                "LAST|P186|Q39782",
+                "LAST|P1476|de:\"Stolperstein für Ida West\"",
+                "LAST|P1684|de:\"HIER WOHNTE IDA WEST\"",
+                "LAST|P625|@52.135/11.635",
+                "LAST|P6375|de:\"Breiter Weg 15\"|P281|\"39104\"",
+                "LAST|P281|\"39104\"",
+                "LAST|P669|Q15108008|P670|\"15\"",
+                "LAST|P11693|\"222\""
+            ]
+        },
+        {
+            "id": "schwelle",
+            "typ": "schwelle",
+            "status": "freigegeben",
+            "name": "Stolperschwelle Landgericht Magdeburg",
+            "adresse": "Breiter Weg 18",
+            "stadtteil": "Altstadt",
+            "stadtteil_id": "#",
+            "verlegeort_id": "#",
+            "person_id": null,
+            "person_qid": null,
+            "qid": null,
+            "qid_ziel": null,
+            "label_wd": null,
+            "liste_url": "https://de.wikipedia.org/wiki/Liste_der_Stolpersteine_in_Magdeburg-Altstadt",
+            "kategorie": "fehlt",
+            "probleme": [],
+            "felder": [],
+            "kandidaten": [],
+            "fehlt_art": "ohne",
+            "anlage_qs": [
+                "CREATE",
+                "LAST|Dde|\"Stolperschwelle in Magdeburg-Altstadt\"",
+                "LAST|Den|\"Stolperschwelle in Magdeburg-Altstadt, Germany\"",
+                "LAST|Dfr|\"Stolperschwelle à Magdebourg-Altstadt, Allemagne\"",
+                "LAST|Lde|\"Stolperschwelle Landgericht Magdeburg\"",
+                "LAST|Len|\"Stolperschwelle Landgericht Magdeburg\"",
+                "LAST|Lfr|\"Stolperschwelle Landgericht Magdeburg\"",
+                "LAST|P31|Q43638585",
+                "LAST|P17|Q183",
+                "LAST|P131|Q445520",
+                "LAST|P361|Q314003",
+                "LAST|P361|Q88065897",
+                "LAST|P973|\"https://de.wikipedia.org/wiki/Liste_der_Stolpersteine_in_Magdeburg-Altstadt\"",
+                "LAST|P170|Q195796",
+                "LAST|P1684|de:\"AUS DIESER ANSTALT WURDEN 1940 MENSCHEN DEPORTIERT\"",
+                "LAST|P625|@52.138/11.638",
+                "LAST|P6375|de:\"Breiter Weg 18\"|P281|\"39104\"",
+                "LAST|P281|\"39104\"",
+                "LAST|P669|Q15108008|P670|\"18\""
+            ]
+        }
+    ],
+    "nur_wikidata": [
+        {
+            "qid": "Q900",
+            "label": "Stolperstein für Gustav Fremd",
+            "beschreibung": "Stolperstein in Magdeburg-Altstadt",
+            "inschrift": "Hier wohnte Gustav Fremd",
+            "p131": [
+                "Q445520"
+            ],
+            "koordinaten": {
+                "lat": 52.2,
+                "lon": 11.7
+            },
+            "vorschlaege": [],
+            "akzeptiert": null
+        }
+    ],
+    "personen": {
+        "Q500": {
+            "label": "Max Cohn",
+            "geboren": "1890-03-01",
+            "gestorben": "1942"
+        }
+    },
+    "bezeichnungen": {
+        "Q15108008": "Breiter Weg",
+        "Q183": "Deutschland",
+        "Q195796": "Gunter Demnig",
+        "Q26703203": "Stolperstein",
+        "Q3010369": "Einweihung",
+        "Q314003": "Stolpersteine (Projekt)",
+        "Q445520": "Altstadt",
+        "Q500": "Max Cohn",
+        "Q88065897": "Liste der Stolpersteine in Magdeburg-Altstadt",
+        "Q88065963": "Liste der Stolpersteine in Magdeburg-Buckau"
+    },
+    "hinweise": [
+        "Stadtteil Buckau: Listenobjekt Q88065963 verlinkt „Liste der Stolpersteine in Magdeburg-Neustadt“, gepflegt ist „Liste der Stolpersteine in Magdeburg-Buckau“."
+    ]
+}

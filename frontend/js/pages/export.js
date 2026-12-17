@@ -179,6 +179,7 @@ document.addEventListener('alpine:init', () => {
                     { key: '[[ORT.HAUSNUMMER]]',           info: 'Hausnummer (optional)' },
                     { key: '[[ORT.STRASSE_WIKIPEDIA]]',    info: 'Wikipedia-Artikel der Straße' },
                     { key: '[[ORT.STADTTEIL]]',            info: 'Stadtteil' },
+                    { key: '[[ORT.STADT_STADTTEIL]]', info: 'Stadt-Stadtteil, z. B. „Magdeburg-Altstadt“' },
                     { key: '[[ORT.PLZ]]',                  info: 'Postleitzahl' },
                     { key: '[[ORT.BESCHREIBUNG]]',         info: 'Beschreibung des Verlegeorts (Wikilinks/<br /> nur im Wikipedia-Export, sonst als reiner Text). Im Wikipedia-Export werden Straßen mit Lemma automatisch verlinkt' },
                     { key: '[[ORT.BEMERKUNG_HISTORISCH]]', info: 'Historische Bemerkung' },
@@ -625,6 +626,7 @@ document.addEventListener('alpine:init', () => {
             tags: [
                 { gruppe: 'Person', items: [
                     { key: '[[PERSON.NAME_OSM]]',    info: 'Titel Vorname Nachname, ohne Geburtsname – OSM-Format (für name)' },
+                    { key: '[[PERSON.NAME_GEBURT]]', info: 'Titel Vorname Geburtsname; leer ohne Geburtsname' },
                     { key: '[[PERSON.NAME_VOLL]]',   info: 'Nachname, Titel Vorname geb. Geburtsname – Wikipedia-Format' },
                     { key: '[[PERSON.TITEL]]',       info: 'Akademischer Titel, z. B. Dr.' },
                     { key: '[[PERSON.VORNAME]]',     info: 'Vorname' },

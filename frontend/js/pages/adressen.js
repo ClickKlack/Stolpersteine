@@ -262,7 +262,7 @@ document.addEventListener('alpine:init', () => {
             this.modalFehler = null;
             const defaults = {
                 staedte:    { name: '', wikidata_id: '' },
-                stadtteile: { name: '', stadt_id: this.staedte[0]?.id ?? '', wikidata_id: '', wikipedia_stadtteil: '', wikipedia_stolpersteine: '' },
+                stadtteile: { name: '', stadt_id: this.staedte[0]?.id ?? '', wikidata_id: '', wikipedia_stadtteil: '', wikipedia_stolpersteine: '', wikidata_liste: '' },
                 strassen:   { name: '', stadt_id: this.staedte[0]?.id ?? '', wikidata_id: '', wikipedia_name: '' },
                 plz:        { plz: '',  stadt_id: this.staedte[0]?.id ?? '' },
                 lokationen: { strasse_id: '', stadtteil_id: '', plz_id: '' },
@@ -297,7 +297,7 @@ document.addEventListener('alpine:init', () => {
             try {
                 const bodies = {
                     staedte:    { name: this.editObj.name,  wikidata_id: this.editObj.wikidata_id || null },
-                    stadtteile: { name: this.editObj.name,  stadt_id: this.editObj.stadt_id, wikidata_id: this.editObj.wikidata_id || null, wikipedia_stadtteil: this.editObj.wikipedia_stadtteil || null, wikipedia_stolpersteine: this.editObj.wikipedia_stolpersteine || null },
+                    stadtteile: { name: this.editObj.name,  stadt_id: this.editObj.stadt_id, wikidata_id: this.editObj.wikidata_id || null, wikipedia_stadtteil: this.editObj.wikipedia_stadtteil || null, wikipedia_stolpersteine: this.editObj.wikipedia_stolpersteine || null, wikidata_liste: this.editObj.wikidata_liste || null },
                     strassen:   { name: this.editObj.name,  stadt_id: this.editObj.stadt_id, wikidata_id: this.editObj.wikidata_id || null, wikipedia_name: this.editObj.wikipedia_name || null },
                     plz:        { plz:  this.editObj.plz,   stadt_id: this.editObj.stadt_id },
                     lokationen: { strasse_id: this.editObj.strasse_id, stadtteil_id: this.editObj.stadtteil_id || null, plz_id: this.editObj.plz_id || null },

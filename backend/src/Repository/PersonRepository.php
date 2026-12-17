@@ -88,6 +88,13 @@ class PersonRepository
         return $row ?: null;
     }
 
+    /** Setzt nur die Wikidata-ID (Übernahme aus dem Wikidata-Abgleich). */
+    public function setWikidataId(int $id, ?string $qid, string $benutzer): void
+    {
+        $this->pdo->prepare('UPDATE personen SET wikidata_id_person = ?, geaendert_von = ? WHERE id = ?')
+            ->execute([$qid, $benutzer, $id]);
+    }
+
     public function findById(int $id): ?array
     {
         $stmt = $this->pdo->prepare(

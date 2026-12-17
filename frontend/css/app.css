@@ -1901,3 +1901,57 @@ dialog.vl-dialog > article.vl-artikel { width: min(980px, 96vw); max-width: none
 .vl-werte li::before { content: ''; position: absolute; left: -6px; top: 0.75rem; width: 10px; height: 10px; border-radius: 50%;
                        background: var(--pico-muted-border-color); }
 .vl-werte li:first-child::before { background: var(--pico-primary-background); }
+
+/* ── Wikidata-Abgleich (Export → Wikidata) ─────────────────────────────── */
+.wd-hinweis { color: var(--pico-muted-color); font-size: 0.8rem; }
+.wd-warnung { color: var(--pico-color-orange-500, #d97706); font-size: 0.85rem; margin: 0.25rem 0; }
+.wd-chips { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
+.wd-chip { width: auto; margin: 0; padding: 0.2rem 0.55rem; font-size: 0.8rem; border-radius: 4px; line-height: 1.4;
+           border: 1px solid var(--pico-muted-border-color); background: var(--pico-background-color); color: inherit; }
+button.wd-chip { cursor: pointer; }
+.wd-chip-ok   { background: rgba(45, 156, 85, 0.1);  border-color: rgba(45, 156, 85, 0.35); }
+.wd-chip-warn { background: rgba(217, 119, 6, 0.1);  border-color: rgba(217, 119, 6, 0.35); }
+.wd-chip-rot  { background: rgba(220, 38, 38, 0.1);  border-color: rgba(220, 38, 38, 0.35); }
+.wd-chip-blau { background: rgba(37, 99, 235, 0.1);  border-color: rgba(37, 99, 235, 0.35); }
+.wd-filter, .wd-aktionen { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.75rem; }
+.wd-filter select, .wd-filter input[type=search] { width: auto; min-width: 12rem; flex: 0 1 auto; }
+.wd-aktionen button, .wd-aktionen a[role=button] { width: auto; margin: 0; padding: 0.25rem 0.75rem; font-size: 0.85rem; }
+.wd-stein { margin: 0 0 0.4rem 0; padding: 0; }
+.wd-kopf { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; padding: 0.4rem 0.75rem; margin: 0; cursor: pointer; font-size: 0.9rem; }
+.wd-pfeil { width: 1rem; color: var(--pico-muted-color); }
+.wd-spacer { flex: 1; }
+.wd-inhalt { padding: 0.5rem 0.75rem 0.75rem; }
+.wd-links { display: flex; gap: 1rem; flex-wrap: wrap; font-size: 0.85rem; margin-bottom: 0.5rem; }
+.wd-badge { font-size: 0.72rem; padding: 0.05rem 0.4rem; border-radius: 3px; background: var(--pico-muted-border-color); white-space: nowrap; }
+.wd-badge-rot   { background: rgba(220, 38, 38, 0.15); }
+.wd-badge-blau  { background: rgba(37, 99, 235, 0.15); }
+.wd-badge-gruen { background: rgba(45, 156, 85, 0.18); }
+.wd-kat-problem { border-left: 3px solid #dc2626; }
+.wd-kat-unterschiede { border-left: 3px solid #d97706; }
+.wd-kat-fehlt { border-left: 3px solid #2563eb; }
+.wd-kat-ok { border-left: 3px solid #2d9c55; }
+.wd-problem, .wd-kandidat, .wd-anlage { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; font-size: 0.85rem; margin: 0.25rem 0; }
+.wd-knopf { width: auto; margin: 0; padding: 0.1rem 0.55rem; font-size: 0.8rem; }
+.wd-mini { width: auto; margin: 0; padding: 0 0.35rem; font-size: 0.75rem; }
+.wd-felder { width: 100%; font-size: 0.82rem; margin: 0.25rem 0 0; }
+.wd-felder th, .wd-felder td { padding: 0.25rem 0.4rem; vertical-align: top; }
+.wd-wert { word-break: break-word; max-width: 26rem; }
+.wd-aktion { white-space: nowrap; }
+.wd-aktion .wd-knopf + .wd-knopf { margin-left: 0.25rem; }
+.wd-felder tr.wd-fehlt td       { background: rgba(220, 38, 38, 0.05); }
+.wd-felder tr.wd-abweichend td  { background: rgba(217, 119, 6, 0.07); }
+.wd-felder tr.wd-nurwd td       { background: rgba(37, 99, 235, 0.06); }
+.wd-felder tr.wd-akzeptiert td  { color: var(--pico-muted-color); }
+.wd-felder tr.wd-leer td        { color: var(--pico-muted-color); }
+.wd-bild { display: block; max-width: 140px; max-height: 100px; margin-top: 0.25rem; border-radius: 3px; }
+.wd-qs { position: sticky; bottom: 0; z-index: 5; margin-top: 1rem; box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.12); }
+.wd-qs-text { font-family: var(--pico-font-family-monospace, monospace); font-size: 0.78rem; white-space: pre; }
+.wd-tpl { margin-bottom: 1.25rem; }
+.wd-tabelle-scroll { overflow-x: auto; }
+.wd-tpl-tabelle { font-size: 0.8rem; }
+.wd-tpl-tabelle td, .wd-tpl-tabelle th { padding: 0.2rem 0.3rem; vertical-align: top; }
+.wd-tpl-tabelle input, .wd-tpl-tabelle select { margin: 0 0 0.2rem 0; padding: 0.2rem 0.35rem; font-size: 0.8rem; height: auto; }
+.wd-tpl-tabelle input[type=checkbox] { width: auto; }
+.wd-nowrap { white-space: nowrap; }
+.wd-platzhalter { font-size: 0.8rem; margin: 0.25rem 0 0.5rem; }
+.wd-platzhalter li { list-style: none; }
