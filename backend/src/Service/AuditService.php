@@ -24,6 +24,7 @@ final class AuditService
         'adresse'    => ['label' => 'Adresse',       'tabellen' => ['staedte', 'stadtteile', 'strassen', 'plz', 'adress_lokationen']],
         'website'    => ['label' => 'Website',       'tabellen' => ['konfiguration', 'quellen', 'hinweise']],
         'template'   => ['label' => 'Template',      'tabellen' => ['templates']],
+        'wikidata'   => ['label' => 'Wikidata-Abgleich', 'tabellen' => ['wikidata_akzeptiert']],
         'benutzer'   => ['label' => 'Benutzer',      'tabellen' => ['benutzer']],
     ];
 
@@ -39,6 +40,7 @@ final class AuditService
         'staedte' => 'Stadt', 'stadtteile' => 'Stadtteil', 'strassen' => 'Straße', 'plz' => 'PLZ',
         'adress_lokationen' => 'Adresse', 'konfiguration' => 'Konfiguration', 'quellen' => 'Quelle',
         'hinweise' => 'Hinweis', 'templates' => 'Template', 'benutzer' => 'Benutzer',
+        'wikidata_akzeptiert' => 'Akzeptierter Unterschied',
     ];
 
     /** Deutsche Feldnamen; nicht genannte Felder erscheinen mit ihrem Spaltennamen */
@@ -70,6 +72,8 @@ final class AuditService
         'raster_breite' => 'Rasterbreite', 'biografie_quelle' => 'Biografie-Quelle', 'biografie_dokument_id' => 'Biografie-Dokument',
         'domain' => 'Domain', 'anzeigename' => 'Anzeigename', 'url' => 'URL', 'nutzungshinweis' => 'Nutzungshinweis',
         'website_foto_id' => 'Website-Bild', 'aktiv_seit' => 'Aktiv seit', 'vorgaenger_id' => 'Vorgängerversion',
+        'wikidata_liste' => 'Wikidata (Liste)', 'qid' => 'Wikidata-Objekt', 'feld' => 'Feld',
+        'wert_db' => 'Wert DB', 'wert_wikidata' => 'Wert Wikidata', 'begruendung' => 'Begründung',
     ];
 
     /** Felder für den Feldfilter der Protokollseite (fachlich wichtig) */
@@ -441,6 +445,8 @@ final class AuditService
         'quellen'       => "SELECT id, COALESCE(anzeigename, domain) AS name FROM quellen WHERE id IN (%s)",
         'hinweise'      => "SELECT id, CONCAT('Hinweis #', id) AS name FROM hinweise WHERE id IN (%s)",
         'templates'     => "SELECT id, CONCAT(zielsystem, ' · ', name, ' v', version) AS name FROM templates WHERE id IN (%s)",
+        'wikidata_akzeptiert' => "SELECT id, CONCAT(feld, ' · ', COALESCE(NULLIF(qid, ''), '–'), COALESCE(CONCAT(' · Stein ', stolperstein_id), '')) AS name
+                            FROM wikidata_akzeptiert WHERE id IN (%s)",
         'benutzer'      => "SELECT id, benutzername AS name FROM benutzer WHERE id IN (%s)",
     ];
 }

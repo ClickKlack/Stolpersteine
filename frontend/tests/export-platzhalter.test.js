@@ -7,8 +7,10 @@ let legende, php;
 
 beforeAll(() => {
     const seite = laden(['frontend/js/pages/export.js']).komponente('exportPage');
+    const wikidata = laden(['frontend/js/pages/wikidata.js']).komponente('wikidataAbgleich');
     legende = new Set();
-    for (const gruppen of [...Object.values(seite.tplPlatzhalter), ...Object.values(seite.osmPlatzhalter)]) {
+    for (const gruppen of [...Object.values(seite.tplPlatzhalter), ...Object.values(seite.osmPlatzhalter),
+                           ...Object.values(wikidata.wdPlatzhalter)]) {
         for (const g of gruppen) {
             expect(g.gruppe).toBeTruthy();
             for (const item of g.items) {
@@ -17,10 +19,12 @@ beforeAll(() => {
             }
         }
     }
-    php = new Set([...lesen('backend/src/Service/ExportService.php').matchAll(PUNKT)].map(m => m[1]));
+    // Platzhalter des ExportService und der Wikidata-Abfrage ([[STADT.WIKIDATA]])
+    php = new Set([...lesen('backend/src/Service/ExportService.php').matchAll(PUNKT),
+                   ...lesen('backend/src/Service/WikidataAbgleichService.php').matchAll(PUNKT)].map(m => m[1]));
 });
 
-describe('Platzhalter-Legende (export.js) ↔ ExportService.php', () => {
+describe('Platzhalter-Legende (export.js, wikidata.js) ↔ ExportService.php', () => {
     it('jeder Platzhalter des ExportService steht in der Legende', () => {
         expect([...php].filter(p => !legende.has(p))).toEqual([]);
     });

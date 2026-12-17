@@ -37,6 +37,7 @@
 <script src="js/pages/adressen.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/diff@5/dist/diff.min.js"></script>
 <script src="js/pages/export.js"></script>
+<script src="js/pages/wikidata.js"></script>
 <script src="js/pages/dokumente.js"></script>
 <script src="js/pages/benutzerverwaltung.js"></script>
 <script src="js/pages/speicher.js"></script>
@@ -4643,16 +4644,471 @@
                                                 </div>
                                             </template>
                                         </div>
-                                    </div>
                                 </div><!-- /osmTemplates.length > 0 -->
                             </div><!-- /Templates-Tab -->
 
                         </div><!-- /openstreetmap -->
 
                         <!-- Wikidata -->
-                        <div x-show="kategorie === 'wikidata'">
-                            <p style="color:var(--pico-muted-color);">Wikidata-Export – noch nicht implementiert.</p>
+                        <template x-if="kategorie === 'wikidata'">
+                        <div x-data="wikidataAbgleich" class="wd">
+
+                            <!-- Sub-Tabs -->
+                            <div style="display:flex; gap:0.25rem; flex-wrap:wrap; margin-bottom:1rem; border-bottom:1px solid var(--pico-muted-border-color); padding-bottom:0.5rem;">
+                                <template x-for="t in [{v:'abgleich', l:'Abgleich'}, {v:'felder', l:'Felder'}, {v:'akzeptiert', l:'Akzeptiert'}]" :key="t.v">
+                                    <button type="button" :class="tab === t.v ? '' : 'outline'"
+                                            style="margin:0; padding:0.2rem 0.65rem; font-size:0.85rem;"
+                                            @click="tabWaehlen(t.v)" x-text="t.l"></button>
+                                </template>
+                            </div>
+
+                            <!-- ══════════ Abgleich ══════════ -->
+                            <div x-show="tab === 'abgleich'">
+                                <div style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap; margin-bottom:0.75rem;">
+                                    <span class="wd-hinweis" x-text="daten ? standText() : (laden ? '' : 'Noch kein Abgleich geladen.')"></span>
+                                    <button type="button" class="outline" style="margin:0; padding:0.25rem 0.75rem; font-size:0.85rem;"
+                                            :disabled="!!laden" :aria-busy="!!neuLaden"
+                                            @click="abgleichLaden(true)"
+                                            title="Alle Objekte frisch von Wikidata holen (dauert etwa eine Minute)"
+                                            x-text="neuLaden ? 'Hole Daten von Wikidata …' : 'Neu von Wikidata laden'"></button>
+                                </div>
+                                <div x-show="laden && !neuLaden" aria-busy="true">Abgleich wird erstellt …</div>
+                                <p x-show="!!fehler" style="color:var(--pico-del-color);" x-text="fehler"></p>
+
+                                <template x-if="daten">
+                                    <div>
+                                        <template x-for="h in daten.hinweise" :key="h">
+                                            <p class="wd-warnung" x-text="'⚠ ' + h"></p>
+                                        </template>
+
+                                        <!-- Zusammenfassung -->
+                                        <div class="wd-chips">
+                                            <span class="wd-chip">Steine: <strong x-text="daten.zusammenfassung.gesamt"></strong></span>
+                                            <span class="wd-chip">verknüpft: <strong x-text="daten.zusammenfassung.verknuepft"></strong></span>
+                                            <button type="button" class="wd-chip wd-chip-ok" @click="ansicht = 'ok'">in Ordnung: <strong x-text="daten.zusammenfassung.ok"></strong></button>
+                                            <button type="button" class="wd-chip wd-chip-warn" @click="ansicht = 'unterschiede'">mit Unterschieden: <strong x-text="daten.zusammenfassung.unterschiede"></strong></button>
+                                            <button type="button" class="wd-chip wd-chip-rot" @click="ansicht = 'problem'" x-show="daten.zusammenfassung.probleme > 0">QID-Probleme: <strong x-text="daten.zusammenfassung.probleme"></strong></button>
+                                            <button type="button" class="wd-chip wd-chip-blau" @click="ansicht = 'fehlt'">fehlt in Wikidata: <strong x-text="daten.zusammenfassung.fehlt"></strong>
+                                                <small x-text="'(sicher ' + daten.zusammenfassung.fehlt_sicher + ', möglich ' + daten.zusammenfassung.fehlt_moeglich + ', ohne ' + daten.zusammenfassung.fehlt_ohne + ', davon anlegbar ' + daten.zusammenfassung.anlegbar + ')'"></small></button>
+                                            <button type="button" class="wd-chip wd-chip-rot" @click="ansicht = 'nur_wd'" x-show="daten.zusammenfassung.nur_wikidata > 0">nur in Wikidata: <strong x-text="daten.zusammenfassung.nur_wikidata_offen + ' / ' + daten.zusammenfassung.nur_wikidata"></strong></button>
+                                            <span class="wd-chip" x-show="daten.zusammenfassung.akzeptiert > 0">akzeptiert: <strong x-text="daten.zusammenfassung.akzeptiert"></strong></span>
+                                        </div>
+
+                                        <!-- Filter -->
+                                        <div class="wd-filter">
+                                            <select x-model="ansicht" style="margin:0;">
+                                                <template x-for="k in KATEGORIEN" :key="k.v">
+                                                    <option :value="k.v" x-text="k.l" :selected="ansicht === k.v"></option>
+                                                </template>
+                                            </select>
+                                            <select x-model="stadtteilFilter" style="margin:0;">
+                                                <option value="">Alle Stadtteile</option>
+                                                <template x-for="st in stadtteilOptionen()" :key="st.id">
+                                                    <option :value="st.id" x-text="st.name"></option>
+                                                </template>
+                                            </select>
+                                            <select x-model="feldFilter" style="margin:0;" x-show="ansicht !== 'nur_wd' && ansicht !== 'fehlt'">
+                                                <option value="">Alle Felder</option>
+                                                <template x-for="o in feldOptionen()" :key="o.s">
+                                                    <option :value="o.s" x-text="o.label + ' (' + o.n + ')'"></option>
+                                                </template>
+                                            </select>
+                                            <input type="search" x-model.debounce.300ms="suche" placeholder="Name, Adresse, QID, S123" style="margin:0;">
+                                            <label style="margin:0; white-space:nowrap; font-size:0.85rem;">
+                                                <input type="checkbox" x-model="alleFelder"> alle Felder zeigen
+                                            </label>
+                                        </div>
+
+                                        <!-- Sammelaktionen -->
+                                        <div class="wd-aktionen" x-show="ansicht !== 'nur_wd'">
+                                            <button type="button" class="outline" @click="alleWaehlen()"
+                                                    title="Alle sichtbaren Unterschiede mit „DB führt“, fehlende Werte bei Prüffeldern und Neuanlagen ohne Kandidat für QuickStatements auswählen">
+                                                Sichtbare auswählen</button>
+                                            <button type="button" class="outline" @click="alleWaehlen(true)"
+                                                    title="Wie „Sichtbare auswählen“, zusätzlich Prüffelder, bei denen beide Seiten abweichende Werte haben (DB-Wert ersetzt den Wikidata-Wert). Mit dem Feldfilter auf ein Feld beschränken.">
+                                                + Prüffälle auswählen</button>
+                                            <button type="button" class="outline secondary" @click="auswahlLeeren()" x-show="anzahlAuswahl() > 0">Auswahl leeren</button>
+                                            <button type="button" x-show="ansicht === 'fehlt' && sichereKandidaten().length > 0"
+                                                    :disabled="!!busy['alle-sicheren']" :aria-busy="!!busy['alle-sicheren']"
+                                                    @click="alleSicherenUebernehmen()"
+                                                    x-text="'Alle sicheren QIDs übernehmen (' + sichereKandidaten().length + ')'"></button>
+                                            <small x-text="gefilterteSteine().length + ' Treffer'"></small>
+                                        </div>
+
+                                        <!-- Steine -->
+                                        <div x-show="ansicht !== 'nur_wd'">
+                                            <template x-for="s in sichtbareSteine()" :key="s.id">
+                                                <article class="wd-stein" :class="'wd-kat-' + s.kategorie">
+                                                    <header class="wd-kopf" @click="aufgeklappt[s.id] = !aufgeklappt[s.id]">
+                                                        <span class="wd-pfeil" x-text="aufgeklappt[s.id] ? '▾' : '▸'"></span>
+                                                        <strong x-text="s.name"></strong>
+                                                        <span class="wd-hinweis" x-text="s.adresse + (s.stadtteil ? ' · ' + s.stadtteil : '')"></span>
+                                                        <span class="wd-badge" x-show="s.status !== 'freigegeben'" x-text="s.status"></span>
+                                                        <span class="wd-spacer"></span>
+                                                        <template x-if="s.qid">
+                                                            <a :href="wikidataUrl(s.qid_ziel || s.qid)" target="_blank" rel="noopener" @click.stop x-text="s.qid"></a>
+                                                        </template>
+                                                        <span class="wd-badge" x-show="s.kategorie === 'unterschiede'" x-text="zaehlerUnterschiede(s) + ' Unterschied(e)'"></span>
+                                                        <span class="wd-badge wd-badge-rot" x-show="s.kategorie === 'problem'">QID-Problem</span>
+                                                        <span class="wd-badge wd-badge-blau" x-show="s.kategorie === 'fehlt'" x-text="FEHLT_TEXT[s.fehlt_art] || 'fehlt'"></span>
+                                                        <span class="wd-badge" x-show="s.kategorie === 'uebernommen'">übernommen – neu abgleichen</span>
+                                                    </header>
+
+                                                    <div x-show="!!aufgeklappt[s.id] || !!feldFilter" class="wd-inhalt">
+                                                        <div class="wd-links">
+                                                            <a href="#" @click.prevent="steinOeffnen(s.id)" x-text="'Stein S' + s.id + ' bearbeiten'"></a>
+                                                            <a x-show="s.liste_url" :href="s.liste_url" target="_blank" rel="noopener">Wikipedia-Liste ↗</a>
+                                                            <span x-show="s.label_wd" class="wd-hinweis" x-text="'Label Wikidata: ' + s.label_wd"></span>
+                                                        </div>
+
+                                                        <!-- QID-Probleme -->
+                                                        <template x-for="p in s.probleme" :key="p.art">
+                                                            <div class="wd-problem">
+                                                                <span x-text="'⚠ ' + p.text"></span>
+                                                                <button type="button" x-show="p.art === 'redirect'" class="wd-knopf"
+                                                                        :disabled="!!busy['qid|' + s.id]" @click="redirectUebernehmen(s, p)"
+                                                                        x-text="'QID auf ' + p.ziel + ' umstellen'"></button>
+                                                            </div>
+                                                        </template>
+
+                                                        <!-- Kandidaten (Stein ohne QID) -->
+                                                        <template x-if="s.kategorie === 'fehlt'">
+                                                            <div>
+                                                                <template x-for="k in s.kandidaten" :key="k.qid">
+                                                                    <div class="wd-kandidat">
+                                                                        <a :href="wikidataUrl(k.qid)" target="_blank" rel="noopener" x-text="k.qid"></a>
+                                                                        <span x-text="k.label || ''"></span>
+                                                                        <span class="wd-badge" :class="k.bewertung === 'sicher' ? 'wd-badge-gruen' : ''" x-text="k.bewertung"></span>
+                                                                        <span class="wd-hinweis" x-text="k.merkmale.map(m => MERKMAL_TEXT[m] || m).join(', ')"></span>
+                                                                        <button type="button" class="wd-knopf" :disabled="!!busy['qid|' + s.id]" @click="kandidatUebernehmen(s, k)">QID übernehmen</button>
+                                                                        <button type="button" class="wd-knopf outline secondary" :disabled="!!busy['qid|' + s.id]" @click="kandidatAblehnen(s, k)">passt nicht</button>
+                                                                    </div>
+                                                                </template>
+                                                                <p class="wd-hinweis" x-show="!s.kandidaten.length && s.anlage_qs">Kein vorhandenes Objekt gefunden (OSM-Knoten, Person, Name, Inschrift, Nähe geprüft) – kann angelegt werden.</p>
+                                                                <p class="wd-hinweis" x-show="!s.anlage_qs">Wird erst nach Freigabe angelegt (Status „<span x-text="s.status"></span>“).</p>
+                                                                <template x-if="s.anlage_qs">
+                                                                    <label class="wd-anlage">
+                                                                        <input type="checkbox" :checked="!!anlageAuswahl[s.id]"
+                                                                               @change="$event.target.checked ? anlageAuswahl[s.id] = true : delete anlageAuswahl[s.id]">
+                                                                        <span x-text="'Neues Objekt anlegen (' + (s.anlage_qs.length - 1) + ' Angaben)'"></span>
+                                                                        <span x-show="s.kandidaten.length" class="wd-warnung">– erst die Kandidaten prüfen!</span>
+                                                                    </label>
+                                                                </template>
+                                                            </div>
+                                                        </template>
+
+                                                        <!-- Felder -->
+                                                        <template x-if="s.felder.length">
+                                                            <table class="wd-felder">
+                                                                <thead><tr><th></th><th>Feld</th><th>Soll (DB)</th><th>Wikidata</th><th>Status</th><th>Aktion</th></tr></thead>
+                                                                <tbody>
+                                                                    <template x-for="f in sichtbareFelder(s)" :key="f.s">
+                                                                        <tr :class="statusFarbe(f.status)">
+                                                                            <td>
+                                                                                <input type="checkbox" x-show="istUnterschied(f) && f.qs && f.qs.length"
+                                                                                       :checked="istGewaehlt(s, f)" @change="umschalten(s, f)"
+                                                                                       title="In die QuickStatements aufnehmen">
+                                                                            </td>
+                                                                            <td>
+                                                                                <strong x-text="feldMeta(s.typ, f.s).feld"></strong>
+                                                                                <span class="wd-hinweis" x-text="feldMeta(s.typ, f.s).name"></span>
+                                                                                <span class="wd-badge" x-show="brauchtPruefung(s, f)" title="Beide Seiten haben unterschiedliche Werte – Richtung selbst entscheiden">prüfen</span>
+                                                                            </td>
+                                                                            <td class="wd-wert">
+                                                                                <span x-text="f.soll || '–'" :title="lesbar(f.soll) || null"></span>
+                                                                                <div class="wd-hinweis" x-show="f.s !== 'P547' && !!lesbar(f.soll)" x-text="lesbar(f.soll)"></div>
+                                                                                <template x-if="f.s === 'P547' && f.soll">
+                                                                                    <div class="wd-hinweis" x-text="personText(f.soll)"></div>
+                                                                                </template>
+                                                                                <template x-if="feldMeta(s.typ, f.s).typ === 'commons' && f.soll">
+                                                                                    <a :href="commonsUrl(f.soll)" target="_blank" rel="noopener"><img class="wd-bild" :src="commonsBild(f.soll)" alt="" loading="lazy"></a>
+                                                                                </template>
+                                                                            </td>
+                                                                            <td class="wd-wert">
+                                                                                <template x-for="(w, i) in (f.ist || [])" :key="i">
+                                                                                    <div>
+                                                                                        <span x-text="w" :title="lesbar(w) || null"></span>
+                                                                                        <div class="wd-hinweis" x-show="f.s !== 'P547' && !!lesbar(w)" x-text="lesbar(w)"></div>
+                                                                                        <template x-if="f.s === 'P547'">
+                                                                                            <div class="wd-hinweis" x-text="personText(w.split(' ')[0])"></div>
+                                                                                        </template>
+                                                                                        <template x-if="feldMeta(s.typ, f.s).typ === 'commons'">
+                                                                                            <a :href="commonsUrl(w)" target="_blank" rel="noopener"><img class="wd-bild" :src="commonsBild(w)" alt="" loading="lazy"></a>
+                                                                                        </template>
+                                                                                    </div>
+                                                                                </template>
+                                                                                <span x-show="f.status !== 'gleich' && f.status !== 'leer' && !(f.ist || []).length">–</span>
+                                                                                <div class="wd-hinweis" x-show="f.abstand_m !== undefined && f.abstand_m !== null" x-text="'Abstand ' + f.abstand_m + ' m'"></div>
+                                                                            </td>
+                                                                            <td>
+                                                                                <span x-text="STATUS_TEXT[f.status] || f.status"></span>
+                                                                                <template x-if="f.akzeptiert">
+                                                                                    <div class="wd-hinweis">
+                                                                                        <span x-text="(f.akzeptiert.begruendung || 'ohne Begründung') + ' (' + f.akzeptiert.von + ')'"></span>
+                                                                                        <a href="#" @click.prevent="akzeptanzAufheben(f.akzeptiert.id, () => { f.status = f.status_vorher; f.akzeptiert = null; })">aufheben</a>
+                                                                                    </div>
+                                                                                </template>
+                                                                                <div class="wd-hinweis" x-show="!!f.akzeptanz_veraltet">früher akzeptiert, Wert hat sich geändert</div>
+                                                                            </td>
+                                                                            <td class="wd-aktion">
+                                                                                <template x-if="f.uebernahme && f.status !== 'akzeptiert' && f.status !== 'uebernommen'">
+                                                                                    <button type="button" class="wd-knopf" :disabled="!!busy['ue|' + s.id + '|' + f.s]"
+                                                                                            @click="uebernehmen(s, f)"
+                                                                                            :title="'Wert aus Wikidata in die DB übernehmen: ' + f.uebernahme.wert + (f.uebernahme.info ? ' – ' + f.uebernahme.info.label + ' ' + (f.uebernahme.info.geboren || '') : '')"
+                                                                                            x-text="f.uebernahme.editor ? '→ Stein-Editor' : '→ DB'"></button>
+                                                                                </template>
+                                                                                <template x-if="istUnterschied(f)">
+                                                                                    <button type="button" class="wd-knopf outline secondary" :disabled="!!busy['akz|' + s.id + '|' + f.s]"
+                                                                                            @click="akzeptieren(s, f)" title="Unterschied akzeptieren (gilt, solange beide Werte gleich bleiben)">akzeptieren</button>
+                                                                                </template>
+                                                                            </td>
+                                                                        </tr>
+                                                                    </template>
+                                                                </tbody>
+                                                            </table>
+                                                        </template>
+                                                        <p class="wd-hinweis" x-show="s.felder.length && !sichtbareFelder(s).length">Alle Felder stimmen überein.</p>
+                                                    </div>
+                                                </article>
+                                            </template>
+                                            <button type="button" class="outline" x-show="gefilterteSteine().length > limit" @click="limit += 100"
+                                                    x-text="'Weitere anzeigen (' + (gefilterteSteine().length - limit) + ')'"></button>
+                                        </div>
+
+                                        <!-- Nur in Wikidata -->
+                                        <div x-show="ansicht === 'nur_wd'">
+                                            <p class="wd-hinweis">Objekte der Stadt (Stolperstein/-schwelle), auf die kein Stein der Datenbank verweist.</p>
+                                            <template x-for="o in gefilterteObjekte()" :key="o.qid">
+                                                <article class="wd-stein">
+                                                    <div class="wd-kopf">
+                                                        <a :href="wikidataUrl(o.qid)" target="_blank" rel="noopener" x-text="o.qid"></a>
+                                                        <strong x-text="o.label || ''"></strong>
+                                                        <span class="wd-hinweis" x-text="o.beschreibung || ''"></span>
+                                                        <span class="wd-spacer"></span>
+                                                        <span class="wd-badge wd-badge-gruen" x-show="o.akzeptiert">akzeptiert</span>
+                                                        <span class="wd-badge" x-show="o.zugeordnet" x-text="'zugeordnet: S' + o.zugeordnet"></span>
+                                                    </div>
+                                                    <div class="wd-inhalt">
+                                                        <div class="wd-hinweis" x-show="o.inschrift" x-text="'Inschrift: ' + o.inschrift"></div>
+                                                        <template x-for="v in o.vorschlaege" :key="v.stein_id">
+                                                            <div class="wd-kandidat">
+                                                                <a href="#" @click.prevent="steinOeffnen(v.stein_id)" x-text="'S' + v.stein_id"></a>
+                                                                <span x-text="v.name + ' · ' + v.adresse"></span>
+                                                                <span class="wd-badge" x-show="v.stein_qid" x-text="'hat ' + v.stein_qid"></span>
+                                                                <span class="wd-badge" :class="v.bewertung === 'sicher' ? 'wd-badge-gruen' : ''" x-text="v.bewertung"></span>
+                                                                <span class="wd-hinweis" x-text="v.merkmale.map(m => MERKMAL_TEXT[m] || m).join(', ')"></span>
+                                                                <button type="button" class="wd-knopf" :disabled="!!busy['obj|' + o.qid] || !!o.zugeordnet" @click="vorschlagZuordnen(o, v)">zuordnen</button>
+                                                            </div>
+                                                        </template>
+                                                        <p class="wd-hinweis" x-show="!o.vorschlaege.length">Kein passender Stein in der Datenbank gefunden.</p>
+                                                        <template x-if="o.akzeptiert">
+                                                            <div class="wd-hinweis">
+                                                                <span x-text="'Akzeptiert: ' + (o.akzeptiert.begruendung || 'ohne Begründung') + ' (' + o.akzeptiert.von + ')'"></span>
+                                                                <a href="#" @click.prevent="akzeptanzAufheben(o.akzeptiert.id, () => { o.akzeptiert = null; })">aufheben</a>
+                                                            </div>
+                                                        </template>
+                                                        <button type="button" class="wd-knopf outline secondary" x-show="!o.akzeptiert"
+                                                                :disabled="!!busy['obj|' + o.qid]" @click="objektAkzeptieren(o)">als „kein DB-Stein“ akzeptieren</button>
+                                                    </div>
+                                                </article>
+                                            </template>
+                                            <p class="wd-hinweis" x-show="!gefilterteObjekte().length">Keine Objekte nur in Wikidata.</p>
+                                        </div>
+
+                                        <!-- QuickStatements -->
+                                        <article class="wd-qs" x-show="anzahlAuswahl() > 0">
+                                            <header>
+                                                <strong>QuickStatements</strong>
+                                                <span class="wd-hinweis" x-text="Object.keys(auswahl).length + ' Feld(er), ' + Object.keys(anlageAuswahl).length + ' Neuanlage(n)'"></span>
+                                            </header>
+                                            <div class="wd-filter">
+                                                <label style="margin:0;">Zeilen je Block
+                                                    <input type="number" min="5" step="5" x-model.number="qsBlock" @change="qsBlockNr = 0" style="width:6rem; margin:0;">
+                                                </label>
+                                                <label style="margin:0;" x-show="qsBloecke().length > 1">Block
+                                                    <select x-model.number="qsBlockNr" style="margin:0;">
+                                                        <template x-for="(b, i) in qsBloecke()" :key="i">
+                                                            <option :value="i" x-text="(i + 1) + ' von ' + qsBloecke().length + ' (' + b.length + ' Zeilen)'"></option>
+                                                        </template>
+                                                    </select>
+                                                </label>
+                                            </div>
+                                            <textarea readonly rows="10" class="wd-qs-text" x-text="qsText()"></textarea>
+                                            <div class="wd-aktionen">
+                                                <button type="button" @click="qsKopieren()">Kopieren</button>
+                                                <a x-show="qsLink()" :href="qsLink()" target="_blank" rel="noopener" role="button" class="outline">In QuickStatements öffnen ↗</a>
+                                                <a x-show="!qsLink()" href="https://quickstatements.toolforge.org/#/batch" target="_blank" rel="noopener">quickstatements.toolforge.org ↗ (Block zu groß für einen Link – einfügen)</a>
+                                            </div>
+                                            <small class="wd-hinweis">Zusammenfassung für den Lauf: <span x-text="qsZusammenfassung()"></span>.
+                                                Erst einen kleinen Block testen, danach „Neu von Wikidata laden“ und prüfen. Neue Objekte erscheinen danach als sichere Kandidaten.</small>
+                                        </article>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <!-- ══════════ Felder ══════════ -->
+                            <div x-show="tab === 'felder'">
+                                <p class="wd-hinweis">
+                                    Welche Eigenschaft woher kommt und wer führt: <strong>DB führt</strong> = Abweichung wird per QuickStatements korrigiert;
+                                    <strong>prüfen</strong> = beide Richtungen (→ Wikidata oder → DB); <strong>nur bei Anlage</strong> = wird nicht verglichen.
+                                    Modus <strong>ersetzen</strong> entfernt andere Werte, <strong>enthält</strong> lässt sie stehen,
+                                    <strong>Menge</strong> verwaltet nur Werte aus einer Menge (alle Stadtteillisten bzw. ein URL-Muster).
+                                    Speichern legt eine neue Version an.
+                                </p>
+                                <div x-show="feldTplLaden" aria-busy="true">Lade Templates …</div>
+                                <p x-show="!!feldTplFehler" style="color:var(--pico-del-color);" x-text="feldTplFehler"></p>
+                                <template x-for="tpl in templates" :key="tpl.name">
+                                    <article class="wd-tpl">
+                                        <header style="display:flex; gap:0.75rem; align-items:center; flex-wrap:wrap;">
+                                            <strong x-text="wdTemplateTitel(tpl.name)"></strong>
+                                            <span class="wd-hinweis" x-text="tpl.name + ' · Version ' + tpl.version"></span>
+                                            <span class="wd-spacer"></span>
+                                            <button type="button" class="outline secondary" x-show="tpl.zeilen !== null || tpl._roh && String(tpl.name).startsWith('wikidata_felder')"
+                                                    style="margin:0; padding:0.2rem 0.6rem; font-size:0.8rem;"
+                                                    @click="rohUmschalten(tpl)" x-text="tpl._roh ? 'Tabelle' : 'JSON roh'"></button>
+                                        </header>
+
+                                        <!-- Tabellen-Editor -->
+                                        <template x-if="tpl.zeilen && !tpl._roh">
+                                            <div class="wd-tabelle-scroll">
+                                                <table class="wd-tpl-tabelle">
+                                                    <thead><tr>
+                                                        <th></th><th>Feld</th><th>Schlüssel</th><th>Name</th><th>Typ</th><th>Wert (Vorlage)</th>
+                                                        <th>Qualifikatoren</th><th>Führend</th><th>Modus</th><th>Toleranz m</th><th>Übernahme → DB</th><th>Anlage</th><th></th>
+                                                    </tr></thead>
+                                                    <tbody>
+                                                        <template x-for="(z, i) in tpl.zeilen" :key="i">
+                                                            <tr>
+                                                                <td class="wd-nowrap">
+                                                                    <button type="button" class="wd-mini" @click="zeileVerschieben(tpl, i, -1)" :disabled="i === 0">↑</button>
+                                                                    <button type="button" class="wd-mini" @click="zeileVerschieben(tpl, i, 1)" :disabled="i === tpl.zeilen.length - 1">↓</button>
+                                                                </td>
+                                                                <td><input type="text" x-model="z.feld" style="width:5.5rem;"></td>
+                                                                <td><input type="text" x-model="z.schluessel" style="width:7rem;"></td>
+                                                                <td><input type="text" x-model="z.name"></td>
+                                                                <td>
+                                                                    <select x-model="z.typ">
+                                                                        <template x-for="t in TYPEN" :key="t"><option :value="t" x-text="t" :selected="z.typ === t"></option></template>
+                                                                    </select>
+                                                                    <input type="text" x-show="z.typ === 'monotext'" x-model="z.sprache" placeholder="de" style="width:3.5rem;">
+                                                                </td>
+                                                                <td>
+                                                                    <input type="text" x-model="z.wert" style="min-width:16rem;">
+                                                                    <select x-show="z.typ === 'monotext' || z.typ === 'string'" x-model="z.vergleich" title="Vergleich">
+                                                                        <option value="">exakt</option>
+                                                                        <option value="inschrift">wie Inschrift (Umbrüche, Zeichen, Groß/klein egal)</option>
+                                                                        <option value="adresse">Adresse enthalten (Zusätze wie „, Vorderseite“ erlaubt)</option>
+                                                                    </select>
+                                                                </td>
+                                                                <td>
+                                                                    <template x-for="(q, qi) in z.qualifikatoren" :key="qi">
+                                                                        <div class="wd-nowrap">
+                                                                            <input type="text" x-model="q.feld" placeholder="P585" style="width:4.5rem;">
+                                                                            <select x-model="q.typ">
+                                                                                <template x-for="t in QUAL_TYPEN" :key="t"><option :value="t" x-text="t" :selected="q.typ === t"></option></template>
+                                                                            </select>
+                                                                            <input type="text" x-model="q.wert" style="width:12rem;">
+                                                                            <button type="button" class="wd-mini" @click="z.qualifikatoren.splice(qi, 1)">✕</button>
+                                                                        </div>
+                                                                    </template>
+                                                                    <button type="button" class="wd-mini" @click="z.qualifikatoren.push({ feld: '', typ: 'string', wert: '' })">+ Qualifikator</button>
+                                                                </td>
+                                                                <td>
+                                                                    <select x-model="z.fuehrend">
+                                                                        <template x-for="o in FUEHREND" :key="o.v"><option :value="o.v" x-text="o.l" :selected="z.fuehrend === o.v"></option></template>
+                                                                    </select>
+                                                                </td>
+                                                                <td>
+                                                                    <select x-model="z.modus" :disabled="z.fuehrend === 'anlage'">
+                                                                        <template x-for="o in MODI" :key="o.v"><option :value="o.v" x-text="o.l" :selected="z.modus === o.v"></option></template>
+                                                                    </select>
+                                                                    <template x-if="z.modus === 'menge'">
+                                                                        <div>
+                                                                            <select x-model="z.menge">
+                                                                                <option value="">– Muster –</option>
+                                                                                <option value="listen">alle Stadtteillisten</option>
+                                                                            </select>
+                                                                            <input type="text" x-show="!z.menge" x-model="z.muster" placeholder="regulärer Ausdruck">
+                                                                        </div>
+                                                                    </template>
+                                                                </td>
+                                                                <td><input type="number" step="0.5" min="0" x-show="z.typ === 'koordinate'" x-model="z.toleranz_m" style="width:5rem;"></td>
+                                                                <td>
+                                                                    <select x-model="z.uebernahme">
+                                                                        <template x-for="u in UEBERNAHMEN" :key="u"><option :value="u" x-text="u || '–'" :selected="z.uebernahme === u"></option></template>
+                                                                    </select>
+                                                                </td>
+                                                                <td><input type="checkbox" x-model="z.anlage"></td>
+                                                                <td><button type="button" class="wd-mini" @click="zeileLoeschen(tpl, i)" title="Feld entfernen">🗑</button></td>
+                                                            </tr>
+                                                        </template>
+                                                    </tbody>
+                                                </table>
+                                                <button type="button" class="outline" style="margin-top:0.5rem;" @click="zeileHinzu(tpl)">+ Feld</button>
+                                            </div>
+                                        </template>
+
+                                        <!-- Rohtext (JSON bzw. SPARQL) -->
+                                        <template x-if="tpl._roh || tpl.zeilen === null">
+                                            <textarea rows="14" x-model="tpl.inhalt" class="wd-qs-text"></textarea>
+                                        </template>
+
+                                        <!-- Platzhalter -->
+                                        <details>
+                                            <summary class="wd-hinweis">Platzhalter</summary>
+                                            <template x-for="g in (wdPlatzhalter[tpl.name] || [])" :key="g.gruppe">
+                                                <div>
+                                                    <strong x-text="g.gruppe"></strong>
+                                                    <ul class="wd-platzhalter">
+                                                        <template x-for="p in g.items" :key="p.key">
+                                                            <li><code x-text="p.key"></code> <span x-text="p.info"></span></li>
+                                                        </template>
+                                                    </ul>
+                                                </div>
+                                            </template>
+                                        </details>
+
+                                        <footer style="display:flex; gap:0.75rem; align-items:center;">
+                                            <button type="button" style="margin:0;" :disabled="!!tpl._saving" :aria-busy="!!tpl._saving" @click="wdTemplateSpeichern(tpl)">Speichern</button>
+                                            <span x-show="!!tpl._ok" x-text="tpl._ok" style="color:var(--pico-ins-color);"></span>
+                                            <span x-show="!!tpl._fehler" x-text="tpl._fehler" style="color:var(--pico-del-color);"></span>
+                                        </footer>
+                                    </article>
+                                </template>
+                            </div>
+
+                            <!-- ══════════ Akzeptiert ══════════ -->
+                            <div x-show="tab === 'akzeptiert'">
+                                <p class="wd-hinweis">Bewusst akzeptierte Unterschiede. Ein Eintrag gilt nur, solange DB- und Wikidata-Wert unverändert sind.</p>
+                                <div x-show="akzLaden" aria-busy="true">Lade …</div>
+                                <p x-show="!!akzFehler" style="color:var(--pico-del-color);" x-text="akzFehler"></p>
+                                <table x-show="akzeptiert.length" class="wd-felder">
+                                    <thead><tr><th>Stein</th><th>Objekt</th><th>Feld</th><th>DB</th><th>Wikidata</th><th>Begründung</th><th>von / am</th><th></th></tr></thead>
+                                    <tbody>
+                                        <template x-for="a in akzeptiert" :key="a.id">
+                                            <tr>
+                                                <td>
+                                                    <template x-if="a.stolperstein_id">
+                                                        <a href="#" @click.prevent="steinOeffnen(a.stolperstein_id)" x-text="(a.name || 'S' + a.stolperstein_id)"></a>
+                                                    </template>
+                                                    <div class="wd-hinweis" x-text="a.adresse || ''"></div>
+                                                </td>
+                                                <td><a x-show="a.qid" :href="wikidataUrl(a.qid)" target="_blank" rel="noopener" x-text="a.qid"></a></td>
+                                                <td x-text="a.feld === '_kandidat' ? 'kein Kandidat' : a.feld === '_objekt' ? 'kein DB-Stein' : a.feld"></td>
+                                                <td class="wd-wert" x-text="a.wert_db || ''"></td>
+                                                <td class="wd-wert" x-text="a.wert_wikidata || ''"></td>
+                                                <td x-text="a.begruendung || ''"></td>
+                                                <td class="wd-hinweis" x-text="a.erstellt_von + ', ' + new Date(String(a.erstellt_am).replace(' ', 'T')).toLocaleDateString('de-DE')"></td>
+                                                <td><button type="button" class="wd-knopf outline secondary" :disabled="!!busy['aufheben|' + a.id]"
+                                                            @click="akzeptanzAufheben(a.id, () => { akzeptiert = akzeptiert.filter(x => x.id !== a.id); })">aufheben</button></td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                                <p class="wd-hinweis" x-show="!akzLaden && !akzeptiert.length">Keine akzeptierten Unterschiede.</p>
+                            </div>
                         </div>
+                        </template>
 
                     </div>
                 </template>
@@ -5147,6 +5603,19 @@
                                                     <span x-html="ICONS.wikidata"></span>
                                                 </button>
                                             </div>
+                                        </label>
+                                        <label>Wikidata-ID der Stolpersteinliste
+                                            <div style="display:flex; gap:0.5rem;">
+                                                <input type="text" x-model="editObj.wikidata_liste"
+                                                       placeholder="z. B. Q88065897" style="flex:1;">
+                                                <button type="button" class="btn-icon btn-wikidata"
+                                                        :disabled="!editObj.wikidata_liste"
+                                                        @click="openWikidata(editObj.wikidata_liste)"
+                                                        title="Wikidata öffnen">
+                                                    <span x-html="ICONS.wikidata"></span>
+                                                </button>
+                                            </div>
+                                            <small>Objekt der Wikipedia-Liste; der Wikidata-Abgleich setzt es an jedem Stein als „Teil von“ (P361).</small>
                                         </label>
                                     </div>
 

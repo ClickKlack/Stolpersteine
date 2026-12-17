@@ -398,6 +398,27 @@ class StolpersteinRepository
             ->execute([$osmId, $benutzer, $id]);
     }
 
+    /** Spalten, die der Wikidata-Abgleich setzen darf (Übernahme Wikidata → DB) */
+    public const WIKIDATA_SPALTEN = ['wikidata_id_stein', 'osm_id', 'verlegedatum'];
+
+    /** IDs anderer Steine mit dieser Wikidata-ID (Groß-/Kleinschreibung egal) */
+    public function findIdsByWikidataId(string $qid, int $ausser = 0): array
+    {
+        $stmt = $this->pdo->prepare('SELECT id FROM stolpersteine WHERE UPPER(TRIM(wikidata_id_stein)) = ? AND id <> ? ORDER BY id');
+        $stmt->execute([strtoupper($qid), $ausser]);
+        return array_map('intval', $stmt->fetchAll(\PDO::FETCH_COLUMN));
+    }
+
+    /** Setzt eine Spalte aus dem Wikidata-Abgleich (nur WIKIDATA_SPALTEN). */
+    public function setWikidataFeld(int $id, string $spalte, string|int|null $wert, string $benutzer): void
+    {
+        if (!in_array($spalte, self::WIKIDATA_SPALTEN, true)) {
+            throw new \InvalidArgumentException('Spalte nicht erlaubt: ' . $spalte);
+        }
+        $this->pdo->prepare("UPDATE stolpersteine SET $spalte = ?, geaendert_von = ? WHERE id = ?")
+            ->execute([$wert, $benutzer, $id]);
+    }
+
     /** Setzt nur die Inschrift (Übernahme aus der Foto-Erfassung). */
     public function updateInschrift(int $id, ?string $inschrift, string $benutzer): void
     {

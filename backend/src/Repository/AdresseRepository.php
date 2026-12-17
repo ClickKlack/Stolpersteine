@@ -297,7 +297,7 @@ class AdresseRepository
                           WHERE al2.stadtteil_id = st.id AND s2.status = \'freigegeben\') > 0';
         }
 
-        $sql = 'SELECT st.id, st.name, st.wikidata_id, st.wikipedia_stadtteil, st.wikipedia_stolpersteine,
+        $sql = 'SELECT st.id, st.name, st.wikidata_id, st.wikipedia_stadtteil, st.wikipedia_stolpersteine, st.wikidata_liste,
                        sta.id AS stadt_id, sta.name AS stadt_name,
                        (SELECT COUNT(*) FROM adress_lokationen WHERE stadtteil_id = st.id) AS anzahl_lokationen
                 FROM stadtteile st
@@ -316,7 +316,7 @@ class AdresseRepository
     public function findStadtteilById(int $id): ?array
     {
         $stmt = $this->pdo->prepare(
-            'SELECT st.id, st.name, st.wikidata_id, st.wikipedia_stadtteil, st.wikipedia_stolpersteine, st.stadt_id, sta.name AS stadt_name
+            'SELECT st.id, st.name, st.wikidata_id, st.wikipedia_stadtteil, st.wikipedia_stolpersteine, st.wikidata_liste, st.stadt_id, sta.name AS stadt_name
              FROM stadtteile st
              JOIN staedte sta ON sta.id = st.stadt_id
              WHERE st.id = ?'
@@ -326,12 +326,17 @@ class AdresseRepository
         return $row ?: null;
     }
 
-    public function updateStadtteil(int $id, string $name, int $stadtId, ?string $wikidataId, ?string $wikipediaStadtteil = null, ?string $wikipediaStolpersteine = null): bool
+    /** $wikidataListe: QID des Listenobjekts; false = unverändert lassen */
+    public function updateStadtteil(int $id, string $name, int $stadtId, ?string $wikidataId, ?string $wikipediaStadtteil = null, ?string $wikipediaStolpersteine = null, string|false|null $wikidataListe = false): bool
     {
-        $stmt = $this->pdo->prepare(
-            'UPDATE stadtteile SET name = ?, stadt_id = ?, wikidata_id = ?, wikipedia_stadtteil = ?, wikipedia_stolpersteine = ? WHERE id = ?'
-        );
-        $stmt->execute([$name, $stadtId, $wikidataId ?: null, $wikipediaStadtteil ?: null, $wikipediaStolpersteine ?: null, $id]);
+        $sql    = 'UPDATE stadtteile SET name = ?, stadt_id = ?, wikidata_id = ?, wikipedia_stadtteil = ?, wikipedia_stolpersteine = ?';
+        $params = [$name, $stadtId, $wikidataId ?: null, $wikipediaStadtteil ?: null, $wikipediaStolpersteine ?: null];
+        if ($wikidataListe !== false) {
+            $sql     .= ', wikidata_liste = ?';
+            $params[] = $wikidataListe ?: null;
+        }
+        $stmt = $this->pdo->prepare($sql . ' WHERE id = ?');
+        $stmt->execute([...$params, $id]);
         return $stmt->rowCount() > 0;
     }
 

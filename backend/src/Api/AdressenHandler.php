@@ -157,7 +157,8 @@ class AdressenHandler extends BaseHandler
                 $id, trim($body['name']), (int) $body['stadt_id'],
                 $body['wikidata_id'] ?? null,
                 !empty($body['wikipedia_stadtteil'])     ? trim($body['wikipedia_stadtteil'])     : null,
-                !empty($body['wikipedia_stolpersteine']) ? trim($body['wikipedia_stolpersteine']) : null
+                !empty($body['wikipedia_stolpersteine']) ? trim($body['wikipedia_stolpersteine']) : null,
+                $this->wikidataListe($body)
             );
             return $id;
         });
@@ -208,9 +209,23 @@ class AdressenHandler extends BaseHandler
             (int) $body['stadt_id'],
             $body['wikidata_id'] ?? null,
             !empty($body['wikipedia_stadtteil'])     ? trim($body['wikipedia_stadtteil'])     : null,
-            !empty($body['wikipedia_stolpersteine']) ? trim($body['wikipedia_stolpersteine']) : null
+            !empty($body['wikipedia_stolpersteine']) ? trim($body['wikipedia_stolpersteine']) : null,
+            $this->wikidataListe($body)
         ));
         Response::success($this->repo->findStadtteilById((int) $params['id']));
+    }
+
+    /** QID des Listenobjekts (Wikidata-Abgleich, P361): fehlt der Schlüssel → unverändert (false) */
+    private function wikidataListe(array $body): string|false|null
+    {
+        if (!array_key_exists('wikidata_liste', $body)) {
+            return false;
+        }
+        $q = strtoupper(trim((string) $body['wikidata_liste']));
+        if ($q !== '' && !preg_match('/^Q\d+$/', $q)) {
+            Response::error('Wikidata-Liste: QID im Format Q123 erwartet.', 422);
+        }
+        return $q !== '' ? $q : null;
     }
 
     // DELETE /adressen/alle-stadtteile/{id}

@@ -284,7 +284,9 @@ Spezialseite https://www.wikidata.org/wiki/Special:MergeItems (oder das Merge-Ga
 Das jüngere Objekt in das ältere führen, danach in der DB auf das verbleibende umstellen. Vorher immer
 die Inhalte beider Objekte vergleichen; Konflikte (z. B. verschiedene Sitelinks) muss man zuerst auflösen.
 
-## 7. Reihenfolge für den geplanten Abgleich
+## 7. Reihenfolge für den Abgleich
+
+Die Schritte laufen inzwischen in der Verwaltung (Abschnitt 8); die Handarbeit aus Abschnitt 5 und 6 bleibt für Sonderfälle.
 
 1. Frischer Stand: Wikidata-Daten aller Magdeburger Steine und Personen holen, DB per `prod-sql.sh read`.
 2. Redirects und gelöschte QIDs in der DB korrigieren (6.1).
@@ -294,3 +296,55 @@ die Inhalte beider Objekte vergleichen; Konflikte (z. B. verschiedene Sitelinks)
 6. Abweichende Inschriften, Bilder und Labels prüfen: was auf dem Stein steht, gilt (Foto als Beleg).
 7. Fehlende Stein-Objekte anlegen (4.2) und QIDs in die DB übernehmen.
 8. Abschließend erneut prüfen: keine geteilten QIDs, keine Redirects, Abstand DB ↔ Wikidata ≤ 5 m, `P547` = Personen-QID der DB.
+
+## 8. Abgleich in der Verwaltung (Export → Wikidata, nur Admin)
+
+**Stand laden.** „Neu von Wikidata laden“ holt per SPARQL (Template `wikidata_abfrage`: Stolpersteine und -schwellen
+in Magdeburg über `P131`/`P276` oder ohne `P131` im Umkreis von 15 km) plus alle QIDs der DB die Objekte und speichert sie
+zwischen. Danach rechnet der Abgleich aus dem Zwischenspeicher; Übernahmen in die DB wirken sofort.
+
+**Felder.** Unter „Felder“ steht der Feldplan als Tabelle (Template `wikidata_felder`, für Schwellen `wikidata_felder_schwelle`).
+Je Zeile: Eigenschaft, Soll-Wert mit Platzhaltern, Typ, Qualifikatoren, wer führt und wie verglichen wird:
+
+| Führend | Bedeutung |
+|---|---|
+| `db` | Abweichung → QuickStatements (DB → Wikidata) |
+| `pruefen` | beide Richtungen angeboten (Inschrift, Bild, OSM-ID) |
+| `anlage` | nur beim Anlegen (Beschreibung, Material) |
+
+| Modus | Bedeutung |
+|---|---|
+| `ersetzen` | andere Werte der Eigenschaft werden entfernt (`P131`, `P625`, `P669`, …) |
+| `enthaelt` | Wert muss vorhanden sein, andere bleiben (`P31`, `P361` Projekt, `P793`) |
+| `menge` | nur Werte aus einer bekannten Menge werden verwaltet (`P361` Stadtteillisten, `P973` Listen-URLs; Biografie-Links bleiben) |
+
+Ein Feld, dessen Platzhalter alle leer sind, wird weder gesetzt noch angemahnt. `P276` steht nicht im Plan und wird ignoriert.
+Die Anschrift `P6375` setzt die App beim Anlegen als reine Adresse („Straße Nr“, PLZ als Qualifikator `P281`); im Abgleich
+ist sie ein Prüffeld mit Vergleich `adresse`: gleich, wenn „Straße Nr“ im Wikidata-Text steht (Zusätze wie „, Vorderseite“
+erlaubt). Die Lagebeschreibung des Verlegeorts geht als reiner Text nach `P2795` (Wegbeschreibung, DB führend).
+
+**Labels, Beschreibungen, Aliasse** (de, en, fr; DB führend). Das Label ist der reine Name („Stolperstein für Dr. Max Kaufmann“,
+en „Stolperstein dedicated to …“, fr „Stolperstein à la mémoire de …“). Unterschieden wird über die Beschreibung mit Stadtteil wie in
+anderen Städten („Stolperstein in Magdeburg-Sudenburg“, en „…, Germany“, fr „Stolperstein à Magdebourg-Sudenburg, Allemagne“) –
+Wikidata verlangt, dass Label + Beschreibung je Sprache eindeutig sind. Liegen zwei Steine derselben Person im selben Stadtteil,
+hängt `[[STEIN.ORTSZUSATZ]]` die Straße (bei gleicher Straße mit Nr.) an. Beschreibungen stehen im Feldplan vor den Labels, damit
+QuickStatements sie zuerst setzt. Alias de „Stolperstein für Vorname Geburtsname“ (Modus `enthaelt`), nur mit Geburtsname.
+`P571` (Gründung) gehört nicht an Steine – Modus `entfernen`; das Verlegedatum steht in `P793`/`P585`.
+Das Verlegedatum (`P793`/`P585`) ist DB-führend; fehlt es in der DB, wird der Wikidata-Wert zur Übernahme angeboten.
+
+**Ergebnis je Stein.**
+- *Problem:* Redirect (Ziel übernehmbar), gelöscht, falscher `P31`, QID an mehreren Steinen.
+- *Unterschiede:* Feldtabelle Soll ↔ Ist. Haken setzt die QuickStatements in den Korb, „→ DB“ übernimmt den Wikidata-Wert,
+  „akzeptieren“ speichert den Unterschied mit Begründung. Die Akzeptanz gilt nur für genau diese beiden Werte; ändert sich
+  eine Seite, erscheint der Unterschied wieder („Akzeptanz veraltet“).
+- *Fehlt in Wikidata:* Kandidaten aus nicht zugeordneten Objekten (starke Merkmale: OSM-ID, `P547`, Name, Inschrift;
+  schwach: Abstand ≤ 30 m). „Sicher“ = mindestens zwei starke Merkmale → QID übernehmen, auch gesammelt. Sonst einzeln
+  prüfen oder Kandidat ablehnen. Nur ohne Kandidat und bei Status `freigegeben` gibt es einen `CREATE`-Block.
+- *Nur in Wikidata:* Objekte ohne Stein in der DB, mit Vorschlag; zuordnen oder akzeptieren (z. B. „gehört nicht zu Magdeburg“).
+
+**QuickStatements.** Der Korb rechts teilt die Zeilen in Blöcke (Größe einstellbar, die Zeilen eines Steins bleiben zusammen),
+mit Kopieren und Link nach quickstatements.toolforge.org. Ersetzungen entfernen erst den alten Wert in voller Genauigkeit.
+Nach dem Lauf neu laden: neu angelegte Objekte erscheinen als sichere Kandidaten und werden per „alle sicheren übernehmen“ verknüpft.
+
+**Stadtteillisten.** `stadtteile.wikidata_liste` (Adressen → Stadtteile) ist das Listenobjekt für `P361`; der Abgleich meldet,
+wenn dessen deutscher Sitelink nicht zur gepflegten Liste passt.

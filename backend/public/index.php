@@ -166,6 +166,13 @@ $router->add('GET', '/export/osm/datei',      'Stolpersteine\Api\ExportHandler',
 $router->add('POST', '/export/osm/ids',       'Stolpersteine\Api\ExportHandler', 'osmIdsUebernehmen');
 $router->add('GET', '/export/{format}',       'Stolpersteine\Api\ExportHandler', 'export');
 
+// Wikidata-Abgleich (nur Admin)
+$router->add('GET',    '/wikidata/abgleich',       'Stolpersteine\Api\WikidataHandler', 'abgleich');
+$router->add('POST',   '/wikidata/uebernehmen',    'Stolpersteine\Api\WikidataHandler', 'uebernehmen');
+$router->add('GET',    '/wikidata/akzeptiert',     'Stolpersteine\Api\WikidataHandler', 'akzeptiertListe');
+$router->add('POST',   '/wikidata/akzeptieren',    'Stolpersteine\Api\WikidataHandler', 'akzeptieren');
+$router->add('DELETE', '/wikidata/akzeptiert/{id}', 'Stolpersteine\Api\WikidataHandler', 'akzeptanzAufheben');
+
 // Templates
 // Änderungsprotokoll (nur Admin)
 $router->add('GET', '/audit',          'Stolpersteine\Api\AuditHandler', 'index');

@@ -129,6 +129,7 @@ CREATE TABLE IF NOT EXISTS stadtteile (
     wikidata_id             VARCHAR(50),
     wikipedia_stadtteil     VARCHAR(255)        COMMENT 'Titel des Wikipedia-Artikels über diesen Stadtteil',
     wikipedia_stolpersteine VARCHAR(255)        COMMENT 'Titel der Wikipedia-Stolperstein-Listenseite für diesen Stadtteil',
+    wikidata_liste          VARCHAR(50)         COMMENT 'Wikidata-QID der Stolpersteinliste des Stadtteils (P361 am Stein-Objekt)',
     stadt_id        INT             NOT NULL,
     PRIMARY KEY (id),
     CONSTRAINT fk_stadtteil_stadt FOREIGN KEY (stadt_id) REFERENCES staedte(id) ON UPDATE CASCADE,
@@ -429,7 +430,7 @@ CREATE TABLE IF NOT EXISTS templates (
     id          INT             NOT NULL AUTO_INCREMENT,
     name        VARCHAR(100)    NOT NULL,
     version     INT             NOT NULL DEFAULT 1,
-    zielsystem  ENUM('wikipedia', 'osm', 'json', 'csv') NOT NULL,
+    zielsystem  ENUM('wikipedia', 'osm', 'wikidata', 'json', 'csv') NOT NULL,
     inhalt      LONGTEXT        NOT NULL,
     aktiv       TINYINT(1)      NOT NULL DEFAULT 1,
     erstellt_am     DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -477,6 +478,28 @@ CREATE TABLE IF NOT EXISTS validierungen (
     PRIMARY KEY (id),
     CONSTRAINT fk_val_stein FOREIGN KEY (stolperstein_id) REFERENCES stolpersteine(id) ON DELETE CASCADE ON UPDATE CASCADE,
     INDEX idx_stein_system (stolperstein_id, system)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ------------------------------------------------------------
+-- Wikidata-Abgleich: bewusst akzeptierte Unterschiede
+-- (an die Werte beider Seiten gebunden; ändert sich einer, wird wieder gemeldet)
+-- ------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS wikidata_akzeptiert (
+    id                  INT             NOT NULL AUTO_INCREMENT,
+    stolperstein_id     INT             NULL COMMENT 'NULL bei Objekten, die nur in Wikidata stehen',
+    qid                 VARCHAR(50)     NOT NULL DEFAULT '' COMMENT 'leer bei Steinen ohne Objekt',
+    feld                VARCHAR(100)    NOT NULL COMMENT 'Schlüssel aus dem Feld-Template oder _objekt / _anlage',
+    wert_db             TEXT            NULL,
+    wert_wikidata       TEXT            NULL,
+    begruendung         VARCHAR(500)    NULL,
+    erstellt_am         DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    erstellt_von        VARCHAR(100)    NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_wd_akzeptiert (stolperstein_id, qid, feld),
+    INDEX idx_wd_akzeptiert_qid (qid),
+    CONSTRAINT fk_wd_akzeptiert_stein FOREIGN KEY (stolperstein_id) REFERENCES stolpersteine(id) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
