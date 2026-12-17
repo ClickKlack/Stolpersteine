@@ -4922,8 +4922,8 @@
                                                 <span class="wd-hinweis" x-text="Object.keys(auswahl).length + ' Feld(er), ' + Object.keys(anlageAuswahl).length + ' Neuanlage(n)'"></span>
                                             </header>
                                             <div class="wd-filter">
-                                                <label style="margin:0;">Zeilen je Block
-                                                    <input type="number" min="5" step="5" x-model.number="qsBlock" @change="qsBlockNr = 0" style="width:6rem; margin:0;">
+                                                <label style="margin:0;" title="Leer = alles in einem Block. Nur zum Staffeln nötig, z. B. um nach jedem Block das Ergebnis zu prüfen.">Zeilen je Block
+                                                    <input type="number" min="5" step="5" x-model="qsBlock" @change="qsBlockNr = 0" placeholder="alle" style="width:6rem; margin:0;">
                                                 </label>
                                                 <label style="margin:0;" x-show="qsBloecke().length > 1">Block
                                                     <select x-model.number="qsBlockNr" style="margin:0;">
@@ -4937,7 +4937,7 @@
                                             <div class="wd-aktionen">
                                                 <button type="button" @click="qsKopieren()">Kopieren</button>
                                                 <a x-show="qsLink()" :href="qsLink()" target="_blank" rel="noopener" role="button" class="outline">In QuickStatements öffnen ↗</a>
-                                                <a x-show="!qsLink()" href="https://quickstatements.toolforge.org/#/batch" target="_blank" rel="noopener">quickstatements.toolforge.org ↗ (Block zu groß für einen Link – einfügen)</a>
+                                                <a x-show="!qsLink()" href="https://quickstatements.toolforge.org/#/batch" target="_blank" rel="noopener">quickstatements.toolforge.org ↗ (zu viele Zeilen für einen Link – kopieren und dort einfügen)</a>
                                             </div>
                                             <small class="wd-hinweis">Zusammenfassung für den Lauf: <span x-text="qsZusammenfassung()"></span>.
                                                 Erst einen kleinen Block testen, danach „Neu von Wikidata laden“ und prüfen. Neue Objekte erscheinen danach als sichere Kandidaten.</small>

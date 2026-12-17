@@ -24,7 +24,7 @@ document.addEventListener('alpine:init', () => {
         anlageAuswahl: {},  // steinId → true (CREATE-Block)
         busy: {},
         limit: 100,
-        qsBlock: 100,
+        qsBlock: '',        // leer = alles in einem Block (QuickStatements verträgt beim Einfügen auch Tausende Zeilen)
         qsBlockNr: 0,
 
         // ── Akzeptiert ──
@@ -255,7 +255,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         qsBloecke() {
-            const max = Math.max(1, parseInt(this.qsBlock, 10) || 100);
+            const max = Math.max(1, parseInt(this.qsBlock, 10) || Infinity);
             const bloecke = [];
             let akt = [];
             for (const g of this.qsGruppen()) {

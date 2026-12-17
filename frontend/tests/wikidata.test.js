@@ -91,6 +91,7 @@ describe('Wikidata-Abgleich: QuickStatements', () => {
     it('teilt in Blöcke, ohne die Zeilen eines Steins zu trennen', () => {
         seite.ansicht = 'alle';
         seite.alleWaehlen();
+        expect(seite.qsBloecke().map(x => x.length)).toEqual([6], 'Vorgabe: alles in einem Block');
         seite.qsBlock = 3;
         expect(seite.qsBloecke().map(x => x.length)).toEqual([3, 3]);
         seite.qsBlock = 2;   // CREATE-Block (3 Zeilen) bleibt trotzdem ganz
