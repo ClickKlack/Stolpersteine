@@ -6,8 +6,10 @@
  */
 document.addEventListener('alpine:init', () => {
     Alpine.data('protokollPage', () => ({
+        ...protokollHilfen,
+
         filter: {
-            zeitraum: '7',      // 'heute' | '7' | '30' | '365' | 'alle' | 'eigen'
+            zeitraum: '7',      // 'heute' | '7' | '30' | '365' | 'alle' | 'eigen' | 'wikipedia' (seit letztem Upload der Stadtteilliste)
             von: '',            // nur bei 'eigen' (JJJJ-MM-TT, Ortszeit)
             bis: '',
             benutzer: [],
@@ -16,7 +18,13 @@ document.addEventListener('alpine:init', () => {
             technisch: false,
             id: '',
             q: '',
+            stadtteil: '',      // id als Text ('' = alle)
+            feld: '',
+            wert: '',
         },
+        stadtteile: [],
+        stichtage: null,        // GET /audit/wikipedia-stichtage (einmal je Seitenaufruf)
+        stichtageFehler: null,
         optionen: { benutzer: [], typen: [] },
         daten: null,            // { eintraege, gesamt, seite, pro_seite } – eintraege wachsen mit „Ältere laden“
         mehrLaden: false,
@@ -25,18 +33,33 @@ document.addEventListener('alpine:init', () => {
         offen: {},              // Eintrags-id → aufgeklappt
         gruppenOffen: {},       // Gruppenschlüssel → aufgeklappt
 
-        AKTIONEN: {
-            INSERT: 'Angelegt', UPDATE: 'Geändert', DELETE: 'Gelöscht', LIZENZ: 'Lizenz geladen',
-            SPIEGEL: 'Gespiegelt', URL_CHECK: 'Link geprüft', REFRESH_DATEINAME: 'Dateiname erneuert',
-            LOGIN: 'Anmeldung', LOGOUT: 'Abmeldung',
-        },
-
         async init() {
             try {
-                this.optionen = await api.get('/audit/optionen');
+                [this.optionen, this.stadtteile] = await Promise.all([api.get('/audit/optionen'), api.get('/adressen/alle-stadtteile')]);
             } catch (e) {
                 this.fehler = e.message || 'Filteroptionen konnten nicht geladen werden.';
             }
+            await this.suchen();
+        },
+
+        /** Letzter eigener Upload der Liste des gewählten Stadtteils (UTC) oder null */
+        get stichtag() {
+            if (!this.filter.stadtteil || !this.stichtage) return null;
+            const t = (this.stichtage.stadtteile || []).find(x => String(x.stadtteil_id) === String(this.filter.stadtteil));
+            return t?.zuletzt || null;
+        },
+
+        async stadtteilGewaehlt() {
+            if (this.filter.stadtteil && this.stichtage === null) {
+                try {
+                    this.stichtage = await api.get('/audit/wikipedia-stichtage');
+                    this.stichtageFehler = this.stichtage.fehler || null;
+                } catch (e) {
+                    this.stichtage = { stadtteile: [] };
+                    this.stichtageFehler = e.message || 'Wikipedia nicht erreichbar.';
+                }
+            }
+            if (this.filter.zeitraum === 'wikipedia' && !this.stichtag) this.filter.zeitraum = '7';
             await this.suchen();
         },
 
@@ -59,6 +82,7 @@ document.addEventListener('alpine:init', () => {
         zeitgrenzen(jetzt = new Date()) {
             const f = this.filter;
             if (f.zeitraum === 'alle') return { von: null, bis: null };
+            if (f.zeitraum === 'wikipedia') return { von: this.stichtag, bis: null };
             if (f.zeitraum === 'eigen') {
                 const datum = s => { const [j, m, t] = s.split('-').map(Number); return new Date(j, m - 1, t); };
                 const von = f.von ? this.utc(datum(f.von)) : null;
@@ -82,6 +106,9 @@ document.addEventListener('alpine:init', () => {
             if (f.technisch) p.set('technisch', '1');
             if (String(f.id).trim()) p.set('id', String(f.id).trim());
             if (f.q.trim()) p.set('q', f.q.trim());
+            if (f.stadtteil) p.set('stadtteil', String(f.stadtteil));
+            if (f.feld) p.set('feld', f.feld);
+            if (f.feld && f.wert.trim()) p.set('wert', f.wert.trim());
             p.set('seite', String(seite));
             p.set('pro_seite', '100');
             return '/audit?' + p.toString();
@@ -123,7 +150,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         zuruecksetzen() {
-            Object.assign(this.filter, { zeitraum: '7', von: '', bis: '', benutzer: [], typ: [], aktion: '', technisch: false, id: '', q: '' });
+            Object.assign(this.filter, { zeitraum: '7', von: '', bis: '', benutzer: [], typ: [], aktion: '', technisch: false, id: '', q: '', stadtteil: '', feld: '', wert: '' });
             this.suchen();
         },
 
@@ -170,8 +197,6 @@ document.addEventListener('alpine:init', () => {
             return aus;
         },
 
-        aktionLabel(a) { return this.AKTIONEN[a] || a; },
-
         /** Zeitspanne eines Blocks: '' wenn in derselben Minute, sonst „ab <ältester Zeitpunkt>“ */
         spanne(g) {
             const a = this.zeit(g.letzter.zeitpunkt), b = this.zeit(g.erster.zeitpunkt);
@@ -184,54 +209,6 @@ document.addEventListener('alpine:init', () => {
             for (const e of g.eintraege) for (const f of e.felder) n[f.label] = (n[f.label] || 0) + 1;
             const liste = Object.entries(n).sort((a, b) => b[1] - a[1]).map(([l]) => l);
             return liste.slice(0, 4).join(', ') + (liste.length > 4 ? ' …' : '');
-        },
-
-        zeit(z) {
-            if (!z) return '–';
-            return new Date(z.replace(' ', 'T') + 'Z').toLocaleString('de-DE', {
-                day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
-            });
-        },
-
-        /** Wert lesbar: leer, Ja/Nein, Listen/Objekte als JSON */
-        wert(v) {
-            if (v === null || v === undefined || v === '') return '(leer)';
-            if (typeof v === 'boolean') return v ? 'ja' : 'nein';
-            if (typeof v === 'object') return JSON.stringify(v, null, 1);
-            return String(v);
-        },
-
-        /** Kurzfassung der Änderung für die geschlossene Zeile */
-        kurz(e) {
-            if (e.felder.length) {
-                return e.felder.map(f => {
-                    const a = this.wert(f.alt), n = this.wert(f.neu);
-                    const kurzWert = a.length <= 30 && n.length <= 30 && !a.includes('\n') && !n.includes('\n');
-                    return kurzWert ? `${f.label}: ${a} → ${n}` : f.label;
-                }).join(' · ');
-            }
-            if (this.ohneAenderung(e)) return 'keine fachliche Änderung (nur Zeitstempel)';
-            return '';
-        },
-
-        /** Altbestand: Speichern ohne fachliche Änderung (seit Dezember 2026 nicht mehr protokolliert) */
-        ohneAenderung(e) {
-            return e.aktion === 'UPDATE' && !e.felder.length && !e.daten;
-        },
-
-        /** Wortweiser Unterschied langer Texte: [{ text, art: 'gleich' | 'weg' | 'neu' }] (ohne Diff-Bibliothek: null) */
-        wortDiff(alt, neu) {
-            if (typeof Diff === 'undefined' || typeof alt !== 'string' || typeof neu !== 'string') return null;
-            if (alt.length < 40 && neu.length < 40 && !alt.includes('\n') && !neu.includes('\n')) return null;
-            return Diff.diffWordsWithSpace(alt, neu).map(t => ({ text: t.value, art: t.added ? 'neu' : t.removed ? 'weg' : 'gleich' }));
-        },
-
-        /** Felder eines angelegten/gelöschten Datensatzes (ohne leere Werte) */
-        datenFelder(e) {
-            if (!e.daten || typeof e.daten !== 'object') return [];
-            return Object.entries(e.daten)
-                .filter(([, v]) => v !== null && v !== '')
-                .map(([k, v]) => ({ feld: k, wert: this.wert(v) }));
         },
 
         oeffnen(ziel) {

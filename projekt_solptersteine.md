@@ -647,6 +647,13 @@ Benutzer in einem Zeitraum getan? Wer hat was freigegeben? Was wurde gelöscht? 
    Aktion, Objekt-ID, Freitext in Werten, „Technisches zeigen“; Einträge mit sprechendem Namen und Sprung zum Objekt,
    aufgeklappt Feld-Diff (Wort-Diff bei langen Texten), Massenläufe ab 5 Einträgen gebündelt, 50 je Seite.
    Altbestand mit Vollzeilen wird bei der Anzeige auf die Änderungen reduziert. Editor → 403 (Test).
-3. Verlauf-Tab am Objekt, Feldhistorie, Feld- und Stadtteilfilter, Vorgabe „seit letztem Wikipedia-Upload“.
+3. ✅ **Verlauf am Objekt und weitere Filter:** Knopf „🕘 Verlauf“ im Kopf der Masken Stein, Person, Verlegeort
+   (nur Admins) öffnet einen gemeinsamen Dialog (`js/verlauf.js`, `GET /audit/objekt/{typ}/{id}?verbundene=1`,
+   „inkl. zugehöriger“: Stein → Personen, Person → Steine, Verlegeort → Steine, Fotos, Adresse). Uhr-Symbole an
+   Nachname, Vorname, Status, Inschrift, Hinweis, Hausnummer, Beschreibung zeigen die Wertefolge des Felds.
+   Protokollseite: Filter Stadtteil (Objekte, die heute dort liegen), Feld (+ neuer Wert) und Zeitraum
+   „seit letztem Wikipedia-Upload“ (`Service\WikipediaStichtage`: letzte eigene Bearbeitung der Stadtteilliste
+   per `list=usercontribs`; Benutzer aus config.php `wikipedia.benutzer`, sonst `commons.bot_user` vor dem „@“;
+   15 Minuten Cache). Gemeinsame Anzeige-Helfer in `js/protokoll-hilfen.js`.
 4. Feldwert wiederherstellen (über den normalen Speicherweg, erzeugt selbst einen Audit-Eintrag), CSV-Export.
    Wiederherstellen gelöschter Objekte erst danach (Fremdschlüssel).

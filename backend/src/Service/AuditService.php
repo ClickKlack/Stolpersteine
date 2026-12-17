@@ -72,6 +72,20 @@ final class AuditService
         'website_foto_id' => 'Website-Bild', 'aktiv_seit' => 'Aktiv seit', 'vorgaenger_id' => 'Vorgängerversion',
     ];
 
+    /** Felder für den Feldfilter der Protokollseite (fachlich wichtig) */
+    public const FILTERFELDER = [
+        ['feld' => 'inschrift', 'label' => 'Inschrift'], ['feld' => 'status', 'label' => 'Status'],
+        ['feld' => 'zustand', 'label' => 'Zustand'], ['feld' => 'hinweis', 'label' => 'Hinweis'],
+        ['feld' => 'nachname', 'label' => 'Nachname'], ['feld' => 'vorname', 'label' => 'Vorname'],
+        ['feld' => 'geburtsname', 'label' => 'Geburtsname'], ['feld' => 'titel', 'label' => 'Titel'],
+        ['feld' => 'geburtsdatum', 'label' => 'Geburtsdatum'], ['feld' => 'sterbedatum', 'label' => 'Sterbedatum'],
+        ['feld' => 'wikipedia_name', 'label' => 'Wikipedia-Artikel'], ['feld' => 'verlegeort_id', 'label' => 'Verlegeort (Stein)'],
+        ['feld' => 'person_id', 'label' => 'Person (Stein)'], ['feld' => 'adress_lokation_id', 'label' => 'Adresse (Verlegeort)'],
+        ['feld' => 'hausnummer_aktuell', 'label' => 'Hausnummer'], ['feld' => 'beschreibung', 'label' => 'Beschreibung'],
+        ['feld' => 'bemerkung_historisch', 'label' => 'Historische Bemerkung'], ['feld' => 'stadtteil_id', 'label' => 'Stadtteil (Adresse)'],
+        ['feld' => 'verlegedatum', 'label' => 'Verlegedatum'], ['feld' => 'wikimedia_commons', 'label' => 'Commons-Datei'],
+    ];
+
     private PDO $pdo;
 
     public function __construct()
@@ -116,6 +130,79 @@ final class AuditService
         ];
     }
 
+    /**
+     * Alle Einträge zu einem Objekt (neueste zuerst), wahlweise samt zugehöriger Objekte:
+     * Stein → Person(en); Person → ihre Steine; Verlegeort → Steine, Fotos, Adresse.
+     */
+    public function objektVerlauf(string $typ, int $id, bool $verbundene, int $limit = 500): array
+    {
+        $ziele = $this->objektTabellen($typ, $id, $verbundene);
+        $teile = [];
+        $bind  = [];
+        foreach ($ziele as $tabelle => $ids) {
+            $ids = array_values(array_unique(array_filter($ids)));
+            if ($ids === []) {
+                continue;
+            }
+            $teile[] = '(tabelle = ? AND datensatz_id IN (' . implode(',', array_fill(0, count($ids), '?')) . '))';
+            array_push($bind, $tabelle, ...$ids);
+        }
+        if ($teile === []) {
+            return ['eintraege' => [], 'gesamt' => 0];
+        }
+        $where = implode(' OR ', $teile);
+        $stmt  = $this->pdo->prepare("SELECT COUNT(*) FROM audit_log WHERE $where");
+        $stmt->execute($bind);
+        $gesamt = (int) $stmt->fetchColumn();
+        $stmt = $this->pdo->prepare(
+            "SELECT id, benutzer, aktion, tabelle, datensatz_id, altwert, neuwert, zeitpunkt
+             FROM audit_log WHERE $where ORDER BY id DESC LIMIT $limit"
+        );
+        $stmt->execute($bind);
+        return ['eintraege' => $this->aufbereiten($stmt->fetchAll(PDO::FETCH_ASSOC)), 'gesamt' => $gesamt];
+    }
+
+    /** @return array<string, list<int>> Tabelle → ids */
+    private function objektTabellen(string $typ, int $id, bool $verbundene): array
+    {
+        $spalte = function (string $sql, array $p): array {
+            $st = $this->pdo->prepare($sql);
+            $st->execute($p);
+            return array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+        };
+        switch ($typ) {
+            case 'stein':
+                $z = ['stolpersteine' => [$id], 'stolperstein_personen' => [$id]];
+                if ($verbundene) {
+                    $z['personen'] = $spalte('SELECT person_id FROM stolpersteine WHERE id = ? AND person_id IS NOT NULL
+                                              UNION SELECT person_id FROM stolperstein_personen WHERE stolperstein_id = ?', [$id, $id]);
+                }
+                return $z;
+            case 'person':
+                $z = ['personen' => [$id]];
+                if ($verbundene) {
+                    $steine = $spalte('SELECT id FROM stolpersteine WHERE person_id = ?
+                                       UNION SELECT stolperstein_id FROM stolperstein_personen WHERE person_id = ?', [$id, $id]);
+                    $z['stolpersteine'] = $steine;
+                    $z['stolperstein_personen'] = $steine;
+                }
+                return $z;
+            case 'verlegeort':
+                $z = ['verlegeorte' => [$id]];
+                if ($verbundene) {
+                    $steine = $spalte('SELECT id FROM stolpersteine WHERE verlegeort_id = ?', [$id]);
+                    $fotos  = $spalte('SELECT id FROM verlegeort_fotos WHERE verlegeort_id = ?', [$id]);
+                    $z['stolpersteine'] = $steine;
+                    $z['stolperstein_personen'] = $steine;
+                    $z['verlegeort_fotos'] = $fotos;
+                    $z['verlegeort_foto_zuschnitte'] = $fotos;
+                    $z['adress_lokationen'] = $spalte('SELECT adress_lokation_id FROM verlegeorte WHERE id = ? AND adress_lokation_id IS NOT NULL', [$id]);
+                }
+                return $z;
+        }
+        throw new \InvalidArgumentException('Unbekannter Objekttyp: ' . $typ);
+    }
+
     /** Auswahllisten für die Filter */
     public function optionen(): array
     {
@@ -128,6 +215,7 @@ final class AuditService
             'typen'    => array_map(static fn(string $k, array $t): array => ['wert' => $k, 'label' => $t['label']],
                 array_keys(self::TYPEN), self::TYPEN),
             'technische_aktionen' => self::TECHNISCHE_AKTIONEN,
+            'felder'   => self::FILTERFELDER,
         ];
     }
 
@@ -172,6 +260,36 @@ final class AuditService
         if (!empty($f['datensatz_id'])) {
             $where[] = 'datensatz_id = ?';
             $bind[]  = (int) $f['datensatz_id'];
+        }
+        if (!empty($f['feld'])) {
+            // Nur Einträge, in denen sich das Feld wirklich ändert (auch im Altbestand mit Vollzeilen)
+            $pfad    = '$.' . $f['feld'];
+            $where[] = "aktion = 'UPDATE' AND JSON_CONTAINS_PATH(neuwert, 'one', ?)
+                        AND NOT (JSON_UNQUOTE(JSON_EXTRACT(altwert, ?)) <=> JSON_UNQUOTE(JSON_EXTRACT(neuwert, ?)))";
+            array_push($bind, $pfad, $pfad, $pfad);
+            if (isset($f['wert']) && $f['wert'] !== '') {
+                $where[] = 'JSON_UNQUOTE(JSON_EXTRACT(neuwert, ?)) = ?';
+                array_push($bind, $pfad, $f['wert']);
+            }
+        }
+        if (!empty($f['stadtteil_id'])) {
+            // Objekte, die heute im Stadtteil liegen (Steine, Orte, Fotos, Personen an Steinen dort)
+            $steine = 'SELECT s.id FROM stolpersteine s JOIN verlegeorte v ON v.id = s.verlegeort_id
+                       JOIN adress_lokationen a ON a.id = v.adress_lokation_id WHERE a.stadtteil_id = ?';
+            $orte   = 'SELECT v.id FROM verlegeorte v JOIN adress_lokationen a ON a.id = v.adress_lokation_id WHERE a.stadtteil_id = ?';
+            $sqlStadtteil = "(
+                (tabelle IN ('stolpersteine', 'stolperstein_personen') AND datensatz_id IN ($steine))
+                OR (tabelle = 'verlegeorte' AND datensatz_id IN ($orte))
+                OR (tabelle IN ('verlegeort_fotos', 'verlegeort_foto_zuschnitte')
+                    AND datensatz_id IN (SELECT f.id FROM verlegeort_fotos f WHERE f.verlegeort_id IN ($orte)))
+                OR (tabelle = 'personen' AND datensatz_id IN (
+                    SELECT s.person_id FROM stolpersteine s WHERE s.person_id IS NOT NULL AND s.id IN ($steine)
+                    UNION SELECT sp.person_id FROM stolperstein_personen sp WHERE sp.stolperstein_id IN ($steine)))
+                OR (tabelle = 'adress_lokationen' AND datensatz_id IN (SELECT id FROM adress_lokationen WHERE stadtteil_id = ?))
+                OR (tabelle = 'stadtteile' AND datensatz_id = ?)
+            )";
+            $where[] = $sqlStadtteil;
+            array_push($bind, ...array_fill(0, substr_count($sqlStadtteil, '?'), (int) $f['stadtteil_id']));
         }
         if (isset($f['q']) && trim($f['q']) !== '') {
             $muster  = '%' . addcslashes(trim($f['q']), '%_\\') . '%';

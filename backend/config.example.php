@@ -49,6 +49,10 @@ return [
     // Commons-Upload (optional). Bot-Passwort anlegen unter
     // https://commons.wikimedia.org/wiki/Special:BotPasswords  (Rechte: „Neue Dateien hochladen“, „Vorhandene Seiten bearbeiten“, „Seiten erstellen, bearbeiten und verschieben“)
     // Zum Testen api_url auf https://commons.wikimedia.beta.wmflabs.org/w/api.php setzen (eigenes Konto dort nötig).
+    // Wikipedia (optional): Benutzername für „seit letztem Wikipedia-Upload“ im Änderungsprotokoll.
+    // Fehlt er, gilt der Kontoname aus commons.bot_user (Teil vor dem „@“).
+    // 'wikipedia' => ['benutzer' => 'Benutzername'],
+
     'commons' => [
         'api_url'         => 'https://commons.wikimedia.org/w/api.php',
         'bot_user'        => '',                          // "Benutzername@BotName"

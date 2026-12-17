@@ -170,6 +170,8 @@ $router->add('GET', '/export/{format}',       'Stolpersteine\Api\ExportHandler',
 // Änderungsprotokoll (nur Admin)
 $router->add('GET', '/audit',          'Stolpersteine\Api\AuditHandler', 'index');
 $router->add('GET', '/audit/optionen', 'Stolpersteine\Api\AuditHandler', 'optionen');
+$router->add('GET', '/audit/wikipedia-stichtage', 'Stolpersteine\Api\AuditHandler', 'wikipediaStichtage');
+$router->add('GET', '/audit/objekt/{typ}/{id}', 'Stolpersteine\Api\AuditHandler', 'objekt');
 
 $router->add('GET', '/templates',      'Stolpersteine\Api\TemplateHandler', 'index');
 $router->add('GET', '/templates/{id}', 'Stolpersteine\Api\TemplateHandler', 'show');
