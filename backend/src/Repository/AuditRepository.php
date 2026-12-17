@@ -14,7 +14,7 @@ use Stolpersteine\Config\Logger;
  * - INSERT/DELETE: die vollständige eigene Zeile (für Nachvollzug und Wiederherstellung).
  * - UPDATE: nur die geänderten Felder, jeweils alt und neu. Ein Speichern ohne fachliche Änderung
  *   (nur Zeitstempel o. Ä.) erzeugt keinen Eintrag.
- * - Zeilen aus Repositories (erkennbar am Schlüssel `id`) werden auf die echten Spalten der Tabelle
+ * - Bei INSERT/UPDATE/DELETE werden Zeilen aus Repositories (erkennbar am Schlüssel `id`) auf die echten Spalten der Tabelle
  *   beschränkt; mitgeladene Werte anderer Tabellen (Name der Person, Straße, Stadtteil …) fallen weg.
  *   Deren Änderungen protokolliert die jeweils eigene Tabelle.
  * - Geheimnisse (Passwort-Hash, Tokens) werden nie gespeichert.
@@ -53,7 +53,9 @@ class AuditRepository
         ?array  $altwert = null,
         ?array  $neuwert = null
     ): void {
-        $spalten = self::spaltenVon($tabelle);
+        // Nur echte Datensatzänderungen auf die Spalten beschränken; andere Aktionen (LIZENZ …)
+        // können `id` enthalten, sind aber Zusammenfassungen mit eigenen Feldern.
+        $spalten = in_array($aktion, ['INSERT', 'UPDATE', 'DELETE'], true) ? self::spaltenVon($tabelle) : null;
         $altwert = self::bereinigen($altwert, $spalten);
         $neuwert = self::bereinigen($neuwert, $spalten);
 
