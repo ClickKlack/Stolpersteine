@@ -60,7 +60,8 @@ final class WikidataTest extends TestCase
         $this->assertSame('+2022-09-26T00:00:00Z/11', W::qsDatum('2022-09-26'));
         $this->assertSame('+1942-11-00T00:00:00Z/10', W::qsDatum('1942-11'));
         $this->assertSame('+1942-00-00T00:00:00Z/9', W::qsDatum('1942'));
-        $this->assertSame('de:"Hier wohnte ″Max″"', W::qsSoll('monotext', 'de', 'Hier wohnte "Max"'));
+        $this->assertSame('de:"Hier wohnte "Max""', W::qsSoll('monotext', 'de', 'Hier wohnte "Max"'));
+        $this->assertSame('"Ruth Miriam ("Jackie") Lerner.jpg"', W::qsSoll('commons', '', 'Ruth Miriam ("Jackie") Lerner.jpg'), 'Dateiname unverändert');
         $this->assertSame('@52.1117244/11.5982734', W::qsSoll('koordinate', '', ['lat' => 52.1117244, 'lon' => 11.5982734]));
         // Entfernen: Wert so, wie die API ihn liefert
         $this->assertSame('@52.1117244/11.5982734', W::qsIst(['t' => 'coord', 'lat' => 52.1117244, 'lon' => 11.5982734]));

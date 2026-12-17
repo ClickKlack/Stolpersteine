@@ -898,9 +898,9 @@ class WikidataAbgleichService
 
     private static function qsText(string $t): string
     {
-        // QuickStatements kennt kein Escaping: Tabs/Umbrüche → Leerzeichen, " → ″
-        $t = preg_replace('/[\t\r\n]+/u', ' ', $t);
-        return '"' . str_replace('"', '″', $t) . '"';
+        // QuickStatements nimmt alles zwischen erstem und letztem " – innere " bleiben unverändert
+        // (sonst stimmen z. B. Commons-Dateinamen wie „… ("Jackie") ….jpg“ nicht mehr). Tabs/Umbrüche → Leerzeichen.
+        return '"' . preg_replace('/[\t\r\n]+/u', ' ', $t) . '"';
     }
 
     public static function qsDatum(string $iso): string
