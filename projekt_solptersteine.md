@@ -620,7 +620,7 @@ Benutzer in einem Zeitraum getan? Wer hat was freigegeben? Was wurde gelöscht? 
 **API/Backend:**
 - `GET /audit` (Filter wie oben, seitenweise), `GET /audit/objekt/{typ}/{id}?verbundene=1`,
   `GET /audit/feld/{typ}/{id}/{feld}`, später `POST /audit/{eintrag}/wiederherstellen`.
-- `AuditService`: Diff alt/neu (für Altbestand mit Vollzeilen), Anzeigename je Objekt, deutsche Feldnamen je Tabelle (nicht abgebildete Felder
+- `AuditService`: Anzeigename je Objekt, deutsche Feldnamen je Tabelle (nicht abgebildete Felder
   ausblenden), Kennzeichnung System-Benutzer. Feldfilter per `JSON_EXTRACT` (Datenmenge klein, keine neuen Indizes nötig).
 
 **Schritte:**
@@ -631,10 +631,11 @@ Benutzer in einem Zeitraum getan? Wer hat was freigegeben? Was wurde gelöscht? 
    Mitgeladene Werte anderer Tabellen (Personenname, Straße, Stadtteil am Stein) werden nicht mehr gespeichert,
    Passwörter/Tokens nie. Hintergrund (Produktion, Dezember 2026): 13,4 MB, davon nur 0,8 MB echte Änderungen;
    446 Einträge ohne jede Änderung.
-   **Offen:** Bestand einmalig bereinigen (nach Sicherung und Freigabe): Leer-Updates und `URL_CHECK`/
-   `REFRESH_DATEINAME` löschen, Vollzeilen-UPDATEs auf die Änderungen verkleinern, `OPTIMIZE TABLE`
-   (erwartet etwa 3 MB). `SPIEGEL`, `LIZENZ`, INSERT, DELETE, LOGIN bleiben. Keine zeitliche Löschfrist –
-   Änderungen an Namen, Inschriften usw. bleiben dauerhaft nachvollziehbar.
+   ✅ Bestand am 17.12.2026 einmalig bereinigt (nach Sicherung): Leer-Updates, `URL_CHECK` und
+   `REFRESH_DATEINAME` gelöscht, Vollzeilen auf Änderungen bzw. eigene Spalten verkleinert –
+   11.201 → 9.365 Einträge, 13,4 → 4,1 MB; Anzahl fachlicher Änderungen vorher/nachher identisch geprüft.
+   `SPIEGEL`, `LIZENZ`, LOGIN bleiben. Keine zeitliche Löschfrist – Änderungen an Namen, Inschriften usw.
+   bleiben dauerhaft nachvollziehbar.
 1. Lücken schließen: Änderungen an Adressen (Straßen, Adress-Lokationen, Stadtteile, PLZ) und Templates
    protokollieren – der Stadtteil entscheidet über die Wikipedia-Liste. Aktionen vereinheitlichen
    (`CREATE` → `INSERT` bei Quellen).
