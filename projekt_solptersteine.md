@@ -642,7 +642,11 @@ Benutzer in einem Zeitraum getan? Wer hat was freigegeben? Was wurde gelöscht? 
    Templates: nur schlanker Verweis je neuer Version (INSERT mit name, zielsystem, version, vorgaenger_id) –
    Inhalt und Verlauf stehen ohnehin versioniert in `templates`; Phase 11 zeigt den Diff aus der Tabelle.
    Quellen: `CREATE` → `INSERT`. Nicht erfasst: Adressen, die der Massenimport anlegt (`ImportService`).
-2. Zentrale Seite mit Diff, Filtern (Zeitraum, Benutzer, Typ, Aktion, Technisches aus) und Rechtetests.
+2. ✅ **Zentrale Seite „Protokoll“** (`#protokoll`, Menü nur für Admins; `GET /audit`, `GET /audit/optionen`,
+   `AuditHandler` + `Service\AuditService`): Filter Zeitraum (Ortszeit → UTC), Objekttyp, Benutzer (Menschen/Systeme),
+   Aktion, Objekt-ID, Freitext in Werten, „Technisches zeigen“; Einträge mit sprechendem Namen und Sprung zum Objekt,
+   aufgeklappt Feld-Diff (Wort-Diff bei langen Texten), Massenläufe ab 5 Einträgen gebündelt, 50 je Seite.
+   Altbestand mit Vollzeilen wird bei der Anzeige auf die Änderungen reduziert. Editor → 403 (Test).
 3. Verlauf-Tab am Objekt, Feldhistorie, Feld- und Stadtteilfilter, Vorgabe „seit letztem Wikipedia-Upload“.
 4. Feldwert wiederherstellen (über den normalen Speicherweg, erzeugt selbst einen Audit-Eintrag), CSV-Export.
    Wiederherstellen gelöschter Objekte erst danach (Fremdschlüssel).

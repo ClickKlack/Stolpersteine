@@ -145,7 +145,7 @@ class AuditRepository
     }
 
     /** @return list<string>|null Spalten der Tabelle, null wenn es keine solche Tabelle gibt */
-    private static function spaltenVon(string $tabelle): ?array
+    public static function spaltenVon(string $tabelle): ?array
     {
         if (!array_key_exists($tabelle, self::$spalten)) {
             $stmt = Database::connection()->prepare(

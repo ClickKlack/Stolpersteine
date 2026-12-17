@@ -167,6 +167,10 @@ $router->add('POST', '/export/osm/ids',       'Stolpersteine\Api\ExportHandler',
 $router->add('GET', '/export/{format}',       'Stolpersteine\Api\ExportHandler', 'export');
 
 // Templates
+// Änderungsprotokoll (nur Admin)
+$router->add('GET', '/audit',          'Stolpersteine\Api\AuditHandler', 'index');
+$router->add('GET', '/audit/optionen', 'Stolpersteine\Api\AuditHandler', 'optionen');
+
 $router->add('GET', '/templates',      'Stolpersteine\Api\TemplateHandler', 'index');
 $router->add('GET', '/templates/{id}', 'Stolpersteine\Api\TemplateHandler', 'show');
 $router->add('PUT', '/templates/{id}', 'Stolpersteine\Api\TemplateHandler', 'update');

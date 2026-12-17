@@ -151,7 +151,7 @@ document.addEventListener('alpine:init', () => {
         pfad: [],   // alle Teile nach der Seite, z. B. #erfassung/ort/218/163 → ['ort', '218', '163']
 
         // Alle bekannten Seiten
-        pages: ['dashboard', 'personen', 'stolpersteine', 'verlegeorte', 'erfassung', 'dokumente', 'import', 'export', 'adressen', 'benutzerverwaltung', 'speicher', 'profil', 'website'],
+        pages: ['dashboard', 'personen', 'stolpersteine', 'verlegeorte', 'erfassung', 'dokumente', 'import', 'export', 'adressen', 'benutzerverwaltung', 'speicher', 'protokoll', 'profil', 'website'],
 
         init() {
             this._sync();

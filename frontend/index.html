@@ -40,6 +40,7 @@
 <script src="js/pages/dokumente.js"></script>
 <script src="js/pages/benutzerverwaltung.js"></script>
 <script src="js/pages/speicher.js"></script>
+<script src="js/pages/protokoll.js"></script>
 <script src="js/pages/profil.js"></script>
 <script src="js/pages/website.js"></script>
 <script src="js/app.js"></script>
@@ -237,6 +238,7 @@
                         <li x-show="auth.isAdmin"><a href="#adressen" :class="{ active: router.is('adressen') }">Adressen</a></li>
                         <li x-show="auth.isAdmin"><a href="#benutzerverwaltung" :class="{ active: router.is('benutzerverwaltung') }">Benutzer</a></li>
                         <li x-show="auth.isAdmin"><a href="#speicher" :class="{ active: router.is('speicher') }">Speicher</a></li>
+                        <li x-show="auth.isAdmin"><a href="#protokoll" :class="{ active: router.is('protokoll') }">Protokoll</a></li>
                     </ul>
 
                     <!-- Benutzer-Menü -->
@@ -5831,6 +5833,178 @@
                             </article>
                         </div>
 
+                    </div>
+                </template>
+
+                <!-- Änderungsprotokoll (nur Admin) -->
+                <template x-if="router.is('protokoll') && auth.isAdmin">
+                    <div x-data="protokollPage" class="pr">
+
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:1rem;">
+                            <h2 style="margin:0;">Änderungsprotokoll</h2>
+                            <small class="pr-leise" x-show="daten" x-text="daten ? daten.eintraege.length.toLocaleString('de-DE') + ' von ' + daten.gesamt.toLocaleString('de-DE') + ' Einträgen geladen' : ''"></small>
+                        </div>
+
+                        <!-- Filter -->
+                        <article class="pr-filter">
+                            <div class="pr-filterzeile">
+                                <label>Zeitraum
+                                    <select x-model="filter.zeitraum" @change="filter.zeitraum !== 'eigen' && suchen()">
+                                        <option value="heute">Heute</option>
+                                        <option value="7">Letzte 7 Tage</option>
+                                        <option value="30">Letzte 30 Tage</option>
+                                        <option value="365">Letztes Jahr</option>
+                                        <option value="alle">Gesamter Zeitraum</option>
+                                        <option value="eigen">Von … bis …</option>
+                                    </select>
+                                </label>
+                                <template x-if="filter.zeitraum === 'eigen'">
+                                    <div class="pr-filterzeile" style="margin:0;">
+                                        <label>von <input type="date" x-model="filter.von" @change="suchen()"></label>
+                                        <label>bis <input type="date" x-model="filter.bis" @change="suchen()"></label>
+                                    </div>
+                                </template>
+                                <label>Aktion
+                                    <select x-model="filter.aktion" @change="suchen()">
+                                        <option value="">Alle fachlichen</option>
+                                        <option value="INSERT">Angelegt</option>
+                                        <option value="UPDATE">Geändert</option>
+                                        <option value="DELETE">Gelöscht</option>
+                                    </select>
+                                </label>
+                                <label>Objekt-ID
+                                    <input type="number" min="1" x-model="filter.id" @change="suchen()" style="width:7rem;">
+                                </label>
+                                <label style="flex:1; min-width:12rem;">Suche in Werten
+                                    <input type="search" x-model="filter.q" @keydown.enter="suchen()" @search="suchen()" placeholder="z. B. Name, Inschrift …">
+                                </label>
+                            </div>
+                            <div class="pr-chips">
+                                <span class="pr-leise">Objekt:</span>
+                                <template x-for="t in optionen.typen" :key="t.wert">
+                                    <button type="button" class="pr-chip" :class="{ aktiv: filter.typ.includes(t.wert) }"
+                                            @click="umschalten('typ', t.wert)" x-text="t.label"></button>
+                                </template>
+                            </div>
+                            <div class="pr-chips">
+                                <span class="pr-leise">Benutzer:</span>
+                                <template x-for="b in menschen" :key="b.name">
+                                    <button type="button" class="pr-chip" :class="{ aktiv: filter.benutzer.includes(b.name) }"
+                                            @click="umschalten('benutzer', b.name)" x-text="b.name"></button>
+                                </template>
+                                <span class="pr-leise" x-show="systeme.length" style="margin-left:0.5rem;">Systeme:</span>
+                                <template x-for="b in systeme" :key="b.name">
+                                    <button type="button" class="pr-chip pr-chip-system" :class="{ aktiv: filter.benutzer.includes(b.name) }"
+                                            @click="umschalten('benutzer', b.name)" x-text="b.name"></button>
+                                </template>
+                            </div>
+                            <div class="pr-filterzeile" style="justify-content:space-between; margin-bottom:0;">
+                                <label class="pr-leise" style="margin:0; flex-direction:row; align-items:center;">
+                                    <input type="checkbox" role="switch" x-model="filter.technisch" @change="suchen()" :disabled="!!filter.aktion">
+                                    Technische Einträge zeigen (Link-Prüfung, Spiegel, Lizenzen, Anmeldungen)
+                                </label>
+                                <button type="button" class="outline secondary" style="width:auto; margin:0;" @click="zuruecksetzen()">Filter zurücksetzen</button>
+                            </div>
+                        </article>
+
+                        <template x-if="fehler"><p style="color:var(--pico-del-color);" x-text="fehler"></p></template>
+                        <p x-show="laden" aria-busy="true">Lade Änderungsprotokoll …</p>
+
+                        <template x-if="daten && !laden && daten.eintraege.length === 0">
+                            <p class="pr-leise">Keine Einträge für diese Filter.</p>
+                        </template>
+
+                        <!-- Liste -->
+                        <div class="pr-liste" x-show="daten && !laden && daten.eintraege.length">
+                            <template x-for="z in anzeige" :key="z.key">
+                                <div>
+                                    <!-- Gruppe (Massenlauf) -->
+                                    <template x-if="z.art === 'gruppe'">
+                                        <div class="pr-zeile pr-gruppe" @click="gruppenOffen[z.key] = !gruppenOffen[z.key]">
+                                            <span class="pr-zeit" x-text="zeit(z.erster.zeitpunkt)"></span>
+                                            <span class="pr-benutzer" :class="{ 'pr-system': z.erster.system }" x-text="z.erster.benutzer"></span>
+                                            <span class="pr-aktion" :class="'pr-aktion-' + z.erster.aktion" x-text="aktionLabel(z.erster.aktion)"></span>
+                                            <span class="pr-objekt">
+                                                <strong x-text="z.anzahl + ' × ' + z.erster.typ_label"></strong>
+                                                <span class="pr-leise" x-show="spanne(z)" x-text="spanne(z)"></span>
+                                                <span class="pr-kurz" x-text="blockFelder(z)"></span>
+                                            </span>
+                                            <span class="pr-pfeil" x-text="gruppenOffen[z.key] ? '▾' : '▸'"></span>
+                                        </div>
+                                    </template>
+
+                                    <!-- Einzelner Eintrag -->
+                                    <template x-if="z.art === 'eintrag'">
+                                        <div class="pr-eintrag" :class="{ 'pr-eingerueckt': z.eingerueckt }">
+                                            <div class="pr-zeile" @click="offen[z.eintrag.id] = !offen[z.eintrag.id]">
+                                                <span class="pr-zeit" x-text="zeit(z.eintrag.zeitpunkt)"></span>
+                                                <span class="pr-benutzer" :class="{ 'pr-system': z.eintrag.system }" x-text="z.eintrag.benutzer"></span>
+                                                <span class="pr-aktion" :class="'pr-aktion-' + z.eintrag.aktion" x-text="aktionLabel(z.eintrag.aktion)"></span>
+                                                <span class="pr-objekt">
+                                                    <span class="pr-leise" x-text="z.eintrag.typ_label"></span>
+                                                    <template x-if="z.eintrag.objekt">
+                                                        <a href="#" @click.prevent.stop="oeffnen(z.eintrag.objekt.ziel)"
+                                                           :class="{ 'pr-ohne-ziel': !z.eintrag.objekt.ziel }"
+                                                           x-text="z.eintrag.objekt.name + (z.eintrag.objekt.vorhanden ? '' : ' (gelöscht)')"></a>
+                                                    </template>
+                                                    <span class="pr-leise" x-show="z.eintrag.datensatz_id" x-text="'#' + z.eintrag.datensatz_id"></span>
+                                                    <span class="pr-kurz" x-text="kurz(z.eintrag)"></span>
+                                                </span>
+                                                <span class="pr-pfeil" x-text="offen[z.eintrag.id] ? '▾' : '▸'"></span>
+                                            </div>
+
+                                            <template x-if="!!offen[z.eintrag.id]">
+                                                <div class="pr-details">
+                                                    <template x-if="z.eintrag.felder.length">
+                                                        <table class="pr-diff">
+                                                            <thead><tr><th>Feld</th><th>Vorher</th><th>Nachher</th></tr></thead>
+                                                            <tbody>
+                                                                <template x-for="f in z.eintrag.felder" :key="f.feld">
+                                                                    <tr>
+                                                                        <td :title="f.feld" x-text="f.label"></td>
+                                                                        <template x-if="wortDiff(f.alt, f.neu)">
+                                                                            <td colspan="2" class="pr-wert">
+                                                                                <template x-for="(t, i) in wortDiff(f.alt, f.neu)" :key="i">
+                                                                                    <span :class="'pr-' + t.art" x-text="t.text"></span>
+                                                                                </template>
+                                                                            </td>
+                                                                        </template>
+                                                                        <template x-if="!wortDiff(f.alt, f.neu)">
+                                                                            <td class="pr-wert pr-weg-wert" x-text="wert(f.alt)"></td>
+                                                                        </template>
+                                                                        <template x-if="!wortDiff(f.alt, f.neu)">
+                                                                            <td class="pr-wert pr-neu-wert" x-text="wert(f.neu)"></td>
+                                                                        </template>
+                                                                    </tr>
+                                                                </template>
+                                                            </tbody>
+                                                        </table>
+                                                    </template>
+                                                    <template x-if="!z.eintrag.felder.length && datenFelder(z.eintrag).length">
+                                                        <dl class="pr-daten">
+                                                            <template x-for="d in datenFelder(z.eintrag)" :key="d.feld">
+                                                                <div><dt x-text="d.feld"></dt><dd class="pr-wert" x-text="d.wert"></dd></div>
+                                                            </template>
+                                                        </dl>
+                                                    </template>
+                                                    <p class="pr-leise" x-show="ohneAenderung(z.eintrag)" style="margin-bottom:0.4rem;">
+                                                        Gespeichert ohne fachliche Änderung – nur Zeitstempel/Bearbeiter wurden aktualisiert
+                                                        (ältere Einträge; solche Speichervorgänge werden nicht mehr protokolliert).
+                                                    </p>
+                                                    <small class="pr-leise" x-text="'Eintrag #' + z.eintrag.id + (z.eintrag.tabelle ? ' · Tabelle ' + z.eintrag.tabelle : '')"></small>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </template>
+                                </div>
+                            </template>
+                        </div>
+
+                        <!-- Ältere laden -->
+                        <div class="pr-seiten" x-show="daten && !laden && weitere > 0">
+                            <button type="button" class="outline" :aria-busy="mehrLaden" :disabled="mehrLaden" @click="aeltereLaden()"
+                                    x-text="'Ältere laden (' + Math.min(weitere, daten ? daten.pro_seite : 0) + ' von noch ' + weitere.toLocaleString('de-DE') + ')'"></button>
+                        </div>
                     </div>
                 </template>
 
