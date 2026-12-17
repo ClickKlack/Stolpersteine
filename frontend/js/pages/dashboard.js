@@ -21,11 +21,28 @@ document.addEventListener('alpine:init', () => {
             return total > 0 ? Math.round((n / total) * 100) : 0;
         },
 
+        // Feste Segment-Reihenfolge: "in Ordnung" (grün) immer links, dann von
+        // "in Arbeit" über "neu" bis zu den Problemfällen. Die API liefert die
+        // Schlüssel je nach Tabelle/Stadtteil in wechselnder Reihenfolge.
+        SEGMENT_REIHENFOLGE: [
+            'ok', 'freigegeben', 'verfuegbar',
+            'umleitung', 'validierung', 'ungeprueft', 'neu',
+            'unleserlich', 'beschaedigt', 'kein_stein',
+            'archiviert', 'ohne_url',
+            'fehlerhaft', 'stein_fehlend', 'fehler',
+            'stein', 'schwelle',
+        ],
+
         // Balken-Segmente aus einem { key: count }-Objekt erzeugen
         segmente(obj, total) {
             if (!obj) return [];
+            const rang = k => {
+                const i = this.SEGMENT_REIHENFOLGE.indexOf(k);
+                return i < 0 ? this.SEGMENT_REIHENFOLGE.length : i;
+            };
             return Object.entries(obj)
                 .filter(([, n]) => n > 0)
+                .sort(([a], [b]) => rang(a) - rang(b))
                 .map(([key, n]) => ({ key, n, pct: this.pct(n, total) }));
         },
 
