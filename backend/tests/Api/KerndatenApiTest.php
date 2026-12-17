@@ -31,6 +31,12 @@ final class KerndatenApiTest extends ApiTestCase
         $this->assertNotNull($audit);
         $this->assertSame('Neu', json_decode($audit['altwert'], true)['nachname']);
         $this->assertSame('Neumann', json_decode($audit['neuwert'], true)['nachname']);
+        $this->assertEqualsCanonicalizing(['nachname', 'status', 'titel'], array_keys(json_decode($audit['neuwert'], true)),
+            'UPDATE speichert nur die geänderten fachlichen Felder');
+
+        // Erneutes Speichern ohne Änderung erzeugt keinen Eintrag
+        $this->daten($c->put('/personen/' . $p['id'], ['vorname' => 'Erna', 'nachname' => 'Neumann', 'status' => 'ok']));
+        $this->assertSame(1, (int) $this->wert("SELECT COUNT(*) FROM audit_log WHERE tabelle = 'personen' AND aktion = 'UPDATE' AND datensatz_id = ?", [$p['id']]));
 
         $this->assertSame(404, $c->get('/personen/999999')['status']);
     }
@@ -65,6 +71,23 @@ final class KerndatenApiTest extends ApiTestCase
         $this->assertSame('neu', $s['status']);
         $this->assertStringContainsString('Suchbar', (string) $this->wert('SELECT personen_anteil FROM suchindex WHERE stolperstein_id = ?', [$s['id']]));
         $this->assertSame(1, (int) $this->wert("SELECT COUNT(*) FROM audit_log WHERE tabelle = 'stolpersteine' AND aktion = 'INSERT' AND datensatz_id = ?", [$s['id']]));
+
+        // INSERT: vollständige eigene Zeile, aber keine mitgeladenen Werte anderer Tabellen
+        $insert = json_decode((string) $this->wert("SELECT neuwert FROM audit_log WHERE tabelle = 'stolpersteine' AND aktion = 'INSERT' AND datensatz_id = ?", [$s['id']]), true);
+        $this->assertSame("HIER WOHNTE\nX SUCHBAR", $insert['inschrift']);
+        $this->assertArrayHasKey('geaendert_am', $insert);
+        foreach (['nachname', 'vorname', 'strasse_aktuell', 'stadtteil', 'personen'] as $fremd) {
+            $this->assertArrayNotHasKey($fremd, $insert);
+        }
+
+        // UPDATE: nur die Inschrift; unverändertes Speichern bleibt ohne Eintrag
+        $body = ['person_id' => $person, 'verlegeort_id' => $ort, 'inschrift' => "HIER WOHNTE\nX SUCHBAR\nJG. 1900"];
+        $this->daten($c->put('/stolpersteine/' . $s['id'], $body));
+        $this->daten($c->put('/stolpersteine/' . $s['id'], $body));
+        $updates = $this->zeilen("SELECT altwert, neuwert FROM audit_log WHERE tabelle = 'stolpersteine' AND aktion = 'UPDATE' AND datensatz_id = ?", [$s['id']]);
+        $this->assertCount(1, $updates);
+        $this->assertSame(['inschrift' => "HIER WOHNTE\nX SUCHBAR"], json_decode($updates[0]['altwert'], true));
+        $this->assertSame(['inschrift' => "HIER WOHNTE\nX SUCHBAR\nJG. 1900"], json_decode($updates[0]['neuwert'], true));
     }
 
     public function testFreigabeNurWennPersonUndOrtOk(): void

@@ -386,7 +386,8 @@ Ergebnisse werden in `validierungen` gespeichert.
 
 ### 6.3 Rollen & Rechte
 - **editor**: Datenpflege (CRUD), Exporte
-- **admin**: zusätzlich Löschen, Sync, Benutzerverwaltung, Template-Verwaltung
+- **admin**: zusätzlich Löschen, Sync, Benutzerverwaltung, Template-Verwaltung, Änderungsprotokoll (Audit-Log)
+- Das Audit-Log sehen **ausschließlich Admins** – Editoren weder in der Oberfläche noch über die API (siehe Phase 11)
 
 ### 6.4 Technische Entscheidungen
 - Zeitzone: `SET time_zone = '+00:00'` bei jedem DB-Connect → alle DATETIME-Felder in UTC
@@ -580,3 +581,64 @@ Ausstehend: –
   Zeilenumbrüche statt `<br />` (Export wandelt um). Syntaxprüfung beim Tippen und Linkprüfung (Artikel,
   Weiterleitung, Begriffsklärung, Abschnitt, „Straße verlinkt der Export ohnehin“) unter Beschreibung,
   historischer Bemerkung, Hinweis und den Lemma-Feldern; Gesamtprüfung unter Export → Wikipedia → Linkprüfung.
+
+### Phase 11: Änderungsprotokoll (Audit-Log sichtbar machen)
+
+Ziel: Der Datenverantwortliche kann nachvollziehen, wer wann was geändert hat – zentral über alle Objekte und
+direkt am einzelnen Objekt. Grundlage ist `audit_log` (INSERT/DELETE mit voller Zeile, UPDATE mit den
+geänderten Feldern alt/neu – siehe Schritt 0).
+
+**Berechtigung – explizit nur Admins:**
+- Alle Audit-Endpunkte rufen `Auth::requireAdmin()` auf (Prüfung auf `rolle === 'admin'`, nicht „nicht editor“).
+- Editoren sehen weder Menüpunkt, Verlauf-Tab noch Feldhistorie; das Ausblenden im Frontend ist nur Komfort,
+  geschützt wird im Backend. Je Endpunkt ein Test: Editor → 403.
+- Audit-Daten tauchen in keiner anderen Antwort auf (Dashboard, Suche, öffentliche API, Website).
+- Sensible Felder (`passwort_hash`, Tokens) werden in der Anzeige grundsätzlich unterdrückt.
+- Zugriffe werden über `Logger::get()` protokolliert (Lesen debug, Wiederherstellen info).
+
+**Leitfragen:** Was hat sich seit Datum X geändert (z. B. freigegebene Steine eines Stadtteils seit dem letzten
+Wikipedia-Upload)? Wer hat ein Feld (Inschrift, Status) wann geändert und was stand vorher da? Was hat ein
+Benutzer in einem Zeitraum getan? Wer hat was freigegeben? Was wurde gelöscht? Was haben Skripte/Migrationen geändert?
+
+**Zentrale Seite „Änderungsprotokoll“ (Admin-Menü):**
+- Filter: Zeitraum (Vorgaben + „seit Datum“), Benutzer (gruppiert Menschen / Systeme wie `migration-*`,
+  `korrektur*`, `claude`, `wiederherstellung`), Objekttyp (fachliche Namen statt Tabellen), Aktion,
+  **Feld** (optional mit Zielwert, z. B. `status → freigegeben`), Stadtteil, Freitext in alt/neu, Datensatz-ID.
+- Voreinstellung: letzte 7 Tage, nur fachliche Änderungen. Technische Aktionen (`URL_CHECK`, `SPIEGEL`,
+  `LIZENZ`, `REFRESH_DATEINAME`, `LOGIN`/`LOGOUT`, zusammen gut ein Viertel der Einträge) standardmäßig ausgeblendet.
+- Zeile: Zeit, Benutzer, Objekt mit sprechendem Namen und Link, Kurzdiff der geänderten Felder.
+  Aufgeklappt: nur geänderte Felder alt ↔ neu, bei langen Texten Wort-Diff; `geaendert_am/_von` ausgeblendet.
+- Massenläufe (gleicher Benutzer, viele Objekte, kurzer Zeitraum) als einklappbarer Block.
+- Gelöschte Objekte: Name aus dem Altwert, deutlich markiert.
+
+**Am Objekt (Stein, Person, Verlegeort):**
+- Tab „Verlauf“ mit allen Einträgen des Objekts, Schalter „inkl. zugehöriger“
+  (Stein: Personenzuordnung, Fotos, Zuschnitte; Verlegeort: seine Steine und Fotos).
+- Feldhistorie: Uhr-Symbol an wichtigen Feldern (Inschrift, Status, Name, Adresse) → Wertefolge mit Zeit und Benutzer.
+- Link „Im Protokoll öffnen“ → zentrale Seite mit vorbelegtem Filter.
+
+**API/Backend:**
+- `GET /audit` (Filter wie oben, seitenweise), `GET /audit/objekt/{typ}/{id}?verbundene=1`,
+  `GET /audit/feld/{typ}/{id}/{feld}`, später `POST /audit/{eintrag}/wiederherstellen`.
+- `AuditService`: Diff alt/neu (für Altbestand mit Vollzeilen), Anzeigename je Objekt, deutsche Feldnamen je Tabelle (nicht abgebildete Felder
+  ausblenden), Kennzeichnung System-Benutzer. Feldfilter per `JSON_EXTRACT` (Datenmenge klein, keine neuen Indizes nötig).
+
+**Schritte:**
+0. ✅ **Sparsam protokollieren** (`AuditRepository::log`, gilt für alle Aufrufer; ebenso `prod-sql-runner.php`):
+   INSERT/DELETE speichern die vollständige eigene Zeile, UPDATE nur die geänderten fachlichen Felder (alt/neu).
+   Speichern ohne fachliche Änderung erzeugt keinen Eintrag; technische Felder (`geaendert_*`, `erstellt_*`,
+   `zuletzt_benutzt_am`, `suchindex_aktualisiert_am`, `commons_geprueft_am`, `url_geprueft_am`) zählen nicht.
+   Mitgeladene Werte anderer Tabellen (Personenname, Straße, Stadtteil am Stein) werden nicht mehr gespeichert,
+   Passwörter/Tokens nie. Hintergrund (Produktion, Dezember 2026): 13,4 MB, davon nur 0,8 MB echte Änderungen;
+   446 Einträge ohne jede Änderung.
+   **Offen:** Bestand einmalig bereinigen (nach Sicherung und Freigabe): Leer-Updates und `URL_CHECK`/
+   `REFRESH_DATEINAME` löschen, Vollzeilen-UPDATEs auf die Änderungen verkleinern, `OPTIMIZE TABLE`
+   (erwartet etwa 3 MB). `SPIEGEL`, `LIZENZ`, INSERT, DELETE, LOGIN bleiben. Keine zeitliche Löschfrist –
+   Änderungen an Namen, Inschriften usw. bleiben dauerhaft nachvollziehbar.
+1. Lücken schließen: Änderungen an Adressen (Straßen, Adress-Lokationen, Stadtteile, PLZ) und Templates
+   protokollieren – der Stadtteil entscheidet über die Wikipedia-Liste. Aktionen vereinheitlichen
+   (`CREATE` → `INSERT` bei Quellen).
+2. Zentrale Seite mit Diff, Filtern (Zeitraum, Benutzer, Typ, Aktion, Technisches aus) und Rechtetests.
+3. Verlauf-Tab am Objekt, Feldhistorie, Feld- und Stadtteilfilter, Vorgabe „seit letztem Wikipedia-Upload“.
+4. Feldwert wiederherstellen (über den normalen Speicherweg, erzeugt selbst einen Audit-Eintrag), CSV-Export.
+   Wiederherstellen gelöschter Objekte erst danach (Fremdschlüssel).
