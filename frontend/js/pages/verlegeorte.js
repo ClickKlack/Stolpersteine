@@ -123,7 +123,7 @@ document.addEventListener('alpine:init', () => {
             this.error   = null;
             try {
                 const params = new URLSearchParams();
-                if (this.filter.adresse)   params.set('strasse',   this.filter.adresse);
+                if (this.filter.adresse)   params.set('q',         this.filter.adresse);
                 if (this.filter.stadtteil) params.set('stadtteil', this.filter.stadtteil);
                 if (this.filter.status)    params.set('status',    this.filter.status);
                 const qs = params.toString() ? '?' + params.toString() : '';

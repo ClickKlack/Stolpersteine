@@ -124,6 +124,22 @@ final class KerndatenApiTest extends ApiTestCase
         $this->assertSame('freigegeben', $this->wert('SELECT status FROM stolpersteine WHERE id = ?', [$fremd]));
     }
 
+    public function testVerlegeortSucheKombiniertStrasseHausnummerBeschreibung(): void
+    {
+        $lok = Fabrik::lokation(['strasse_id' => Fabrik::strasse(['name' => 'Otto-von-Guericke-Straße'])]);
+        $kirche = Fabrik::verlegeort(['adress_lokation_id' => $lok, 'hausnummer_aktuell' => '12', 'beschreibung' => 'vor der Kirche']);
+        $schule = Fabrik::verlegeort(['adress_lokation_id' => $lok, 'hausnummer_aktuell' => '7b', 'bemerkung_historisch' => 'ehemals Schule']);
+        Fabrik::verlegeort(['adress_lokation_id' => $lok, 'hausnummer_aktuell' => '17']);
+        Fabrik::verlegeort(['beschreibung' => 'Kirche an anderer Straße']);
+
+        $c = $this->editor();
+        $ids = fn(string $q) => array_column($this->daten($c->get('/verlegeorte?q=' . rawurlencode($q))), 'id');
+        $this->assertCount(3, $ids('Guericke'));
+        $this->assertSame([$kirche], $ids('Guericke Kirche'));
+        $this->assertSame([$schule], $ids('guericke 7'));
+        $this->assertSame([$schule], $ids('Guericke Schule'));
+    }
+
     public function testVerlegeortLoeschen(): void
     {
         $mitStein = Fabrik::verlegeort();

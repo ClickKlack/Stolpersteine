@@ -50,7 +50,7 @@ class VerlegeortRepository
             $params[] = '%' . $filter['strasse'] . '%';
         }
 
-        // Kombinierte Suche über Straße, Hausnummer und Beschreibung (Hinweis),
+        // Kombinierte Suche über Straße, Hausnummer, Beschreibung und historische Bemerkung,
         // z. B. "Jakobstraße 7b", "jakobstr. 7" oder "Jakobstraße Kirche".
         // Jedes Suchwort muss in mindestens einem der Felder vorkommen.
         if (!empty($filter['q'])) {
@@ -58,11 +58,12 @@ class VerlegeortRepository
                 $like = '%' . $wort . '%';
                 if (preg_match('/^\d/u', $wort)) {
                     // Hausnummer: als Präfix, damit "7" auch "7b" findet, "7b" aber nicht "17b"
-                    $where[]  = "(REPLACE(v.hausnummer_aktuell, ' ', '') LIKE ? OR s.name LIKE ? OR v.beschreibung LIKE ?)";
-                    array_push($params, $wort . '%', $like, $like);
+                    $where[]  = "(REPLACE(v.hausnummer_aktuell, ' ', '') LIKE ? OR s.name LIKE ?"
+                              . ' OR v.beschreibung LIKE ? OR v.bemerkung_historisch LIKE ?)';
+                    array_push($params, $wort . '%', $like, $like, $like);
                 } else {
-                    $where[]  = '(s.name LIKE ? OR v.beschreibung LIKE ?)';
-                    array_push($params, $like, $like);
+                    $where[]  = '(s.name LIKE ? OR v.beschreibung LIKE ? OR v.bemerkung_historisch LIKE ?)';
+                    array_push($params, $like, $like, $like);
                 }
             }
         }
