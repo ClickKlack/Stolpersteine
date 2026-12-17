@@ -40,6 +40,8 @@
 <script src="js/pages/dokumente.js"></script>
 <script src="js/pages/benutzerverwaltung.js"></script>
 <script src="js/pages/speicher.js"></script>
+<script src="js/protokoll-hilfen.js"></script>
+<script src="js/verlauf.js"></script>
 <script src="js/pages/protokoll.js"></script>
 <script src="js/pages/profil.js"></script>
 <script src="js/pages/website.js"></script>
@@ -499,14 +501,19 @@
                         <!-- Modal: Anlegen / Bearbeiten -->
                         <dialog :open="modalOpen" @keydown.escape.window="if(modalOpen) schliessenAnfragen()">
                             <article>
-                                <header>
+                                <header class="vl-kopf">
                                     <h3 x-text="modalMode === 'create' ? 'Neue Person' : 'Person bearbeiten · ID ' + editId"></h3>
+                                    <button type="button" class="outline secondary vl-knopf" x-show="$store.auth.isAdmin && modalMode === 'edit'"
+                                            @click="$store.verlauf.oeffnen({ typ: 'person', id: editId, titel: [form.vorname, form.nachname].filter(Boolean).join(' ') })"
+                                            title="Änderungen aus dem Protokoll (nur Admins)">🕘 Verlauf</button>
                                 </header>
 
                                 <form @submit.prevent="save()">
                                     <div class="grid" style="grid-template-columns: 2fr 1fr 2fr;">
                                         <label>
-                                            Nachname *
+                                            <span>Nachname * <button type="button" class="vl-uhr" x-show="$store.auth.isAdmin && modalMode === 'edit'" tabindex="-1"
+                                                    @click.prevent.stop="$store.verlauf.oeffnen({ typ: 'person', id: editId, titel: [form.vorname, form.nachname].filter(Boolean).join(' '), feld: 'nachname', feldLabel: 'Nachname' })"
+                                                    title="Verlauf von „Nachname“" aria-label="Verlauf von Nachname">🕘</button></span>
                                             <input id="p-nachname" type="text" x-model="form.nachname" required :disabled="saving">
                                         </label>
                                         <label>
@@ -515,7 +522,9 @@
                                                    title="Akademischer Titel – nicht in den Vornamen schreiben">
                                         </label>
                                         <label>
-                                            Vorname
+                                            <span>Vorname <button type="button" class="vl-uhr" x-show="$store.auth.isAdmin && modalMode === 'edit'" tabindex="-1"
+                                                    @click.prevent.stop="$store.verlauf.oeffnen({ typ: 'person', id: editId, titel: [form.vorname, form.nachname].filter(Boolean).join(' '), feld: 'vorname', feldLabel: 'Vorname' })"
+                                                    title="Verlauf von „Vorname“" aria-label="Verlauf von Vorname">🕘</button></span>
                                             <input type="text" x-model="form.vorname" :disabled="saving">
                                         </label>
                                     </div>
@@ -985,8 +994,11 @@
                         <!-- Modal: Anlegen / Bearbeiten -->
                         <dialog :open="modalOpen" @keydown.escape.window="if(modalOpen) schliessenAnfragen()">
                             <article>
-                                <header>
+                                <header class="vl-kopf">
                                     <h3 x-text="(form.typ === 'schwelle' ? (modalMode === 'create' ? 'Neue Stolperschwelle' : 'Stolperschwelle bearbeiten') : (modalMode === 'create' ? 'Neuer Stolperstein' : 'Stolperstein bearbeiten')) + (modalMode === 'edit' ? ' · ID ' + editId : '')"></h3>
+                                    <button type="button" class="outline secondary vl-knopf" x-show="$store.auth.isAdmin && modalMode === 'edit'"
+                                            @click="$store.verlauf.oeffnen({ typ: 'stein', id: editId, titel: 'Stein #' + editId })"
+                                            title="Änderungen aus dem Protokoll (nur Admins)">🕘 Verlauf</button>
                                 </header>
 
                                 <form @submit.prevent="save()">
@@ -1338,7 +1350,9 @@
                                             <input type="date" x-model="form.verlegedatum" :disabled="saving">
                                         </label>
                                         <label style="margin:0;">
-                                            Status
+                                            <span>Status <button type="button" class="vl-uhr" x-show="$store.auth.isAdmin && modalMode === 'edit'" tabindex="-1"
+                                                    @click.prevent.stop="$store.verlauf.oeffnen({ typ: 'stein', id: editId, titel: 'Stein #' + editId, feld: 'status', feldLabel: 'Status' })"
+                                                    title="Verlauf von „Status“" aria-label="Verlauf von Status">🕘</button></span>
                                             <select x-model="form.status" :disabled="saving">
                                                 <option value="neu">Neu</option>
                                                 <option value="validierung">In Validierung</option>
@@ -1363,6 +1377,9 @@
                                     <div style="margin-top:var(--pico-spacing);">
                                         <div style="display:flex; align-items:center; gap:0.5rem; margin-bottom:0.25rem;">
                                             <span style="font-size:1rem;">Inschrift</span>
+                                            <button type="button" class="vl-uhr" x-show="$store.auth.isAdmin && modalMode === 'edit'" tabindex="-1"
+                                                    @click.prevent.stop="$store.verlauf.oeffnen({ typ: 'stein', id: editId, titel: 'Stein #' + editId, feld: 'inschrift', feldLabel: 'Inschrift' })"
+                                                    title="Verlauf von „Inschrift“" aria-label="Verlauf von Inschrift">🕘</button>
                                             <button type="button" class="btn-icon btn-outlined"
                                                     style="font-size:0.75rem; padding:0.1rem 0.4rem;"
                                                     :disabled="!form.inschrift || saving"
@@ -1377,7 +1394,9 @@
                                     <!-- Öffentlicher Hinweis (v. a. für Gedenkeinträge ohne Stein) -->
                                     <label style="margin-top:var(--pico-spacing);"
                                            x-data="wikiPruefer(() => form.hinweis, v => form.hinweis = v)" @focusout="pruefen(true)">
-                                        Hinweis (öffentlich)
+                                        <span>Hinweis (öffentlich) <button type="button" class="vl-uhr" x-show="$store.auth.isAdmin && modalMode === 'edit'" tabindex="-1"
+                                                    @click.prevent.stop="$store.verlauf.oeffnen({ typ: 'stein', id: editId, titel: 'Stein #' + editId, feld: 'hinweis', feldLabel: 'Hinweis' })"
+                                                    title="Verlauf von „Hinweis“" aria-label="Verlauf von Hinweis">🕘</button></span>
                                         <textarea x-model="form.hinweis" rows="2" :disabled="saving"
                                                   placeholder="z. B. Kein Stein in Magdeburg, da hier nie gelebt."></textarea>
                                         <small x-show="form.typ === 'schwelle'">Zusatz zur Schwelle; die Geschichte gehört in die Beschreibung oben.</small>
@@ -1841,8 +1860,11 @@
                         <!-- Modal: Anlegen / Bearbeiten -->
                         <dialog :open="modalOpen" @keydown.escape.window="if(modalOpen) schliessenAnfragen()">
                             <article>
-                                <header>
+                                <header class="vl-kopf">
                                     <h3 x-text="modalMode === 'create' ? 'Neuer Verlegeort' : 'Verlegeort bearbeiten · ID ' + editId"></h3>
+                                    <button type="button" class="outline secondary vl-knopf" x-show="$store.auth.isAdmin && modalMode === 'edit'"
+                                            @click="$store.verlauf.oeffnen({ typ: 'verlegeort', id: editId, titel: (adresse ? [adresse.strasse_name, form.hausnummer_aktuell].filter(Boolean).join(' ') : 'Verlegeort #' + editId) })"
+                                            title="Änderungen aus dem Protokoll (nur Admins)">🕘 Verlauf</button>
                                 </header>
 
                                 <form @submit.prevent="save()">
@@ -2015,7 +2037,9 @@
 
                                         <!-- Hausnummer (immer sichtbar) -->
                                         <label style="margin-top:0.6rem; margin-bottom:0;">
-                                            Hausnummer
+                                            <span>Hausnummer <button type="button" class="vl-uhr" x-show="$store.auth.isAdmin && modalMode === 'edit'" tabindex="-1"
+                                                    @click.prevent.stop="$store.verlauf.oeffnen({ typ: 'verlegeort', id: editId, titel: (adresse ? [adresse.strasse_name, form.hausnummer_aktuell].filter(Boolean).join(' ') : 'Verlegeort #' + editId), feld: 'hausnummer_aktuell', feldLabel: 'Hausnummer' })"
+                                                    title="Verlauf von „Hausnummer“" aria-label="Verlauf von Hausnummer">🕘</button></span>
                                             <input type="text" x-model="form.hausnummer_aktuell" :disabled="saving" style="margin:0;">
                                         </label>
                                     </fieldset>
@@ -2040,7 +2064,9 @@
                                     </fieldset>
 
                                     <label x-data="wikiPruefer(() => form.beschreibung, v => form.beschreibung = v)" @focusout="pruefen(true)">
-                                        Beschreibung
+                                        <span>Beschreibung <button type="button" class="vl-uhr" x-show="$store.auth.isAdmin && modalMode === 'edit'" tabindex="-1"
+                                                    @click.prevent.stop="$store.verlauf.oeffnen({ typ: 'verlegeort', id: editId, titel: (adresse ? [adresse.strasse_name, form.hausnummer_aktuell].filter(Boolean).join(' ') : 'Verlegeort #' + editId), feld: 'beschreibung', feldLabel: 'Beschreibung' })"
+                                                    title="Verlauf von „Beschreibung“" aria-label="Verlauf von Beschreibung">🕘</button></span>
                                         <textarea x-model="form.beschreibung" rows="2" :disabled="saving" placeholder="z.B. vor dem Eingang, linke Seite …"></textarea>
                                         <small>Geht in die Wikipedia-Liste. Wikilinks [[…]] erlaubt, Umbrüche mit Enter; Straßen mit Lemma verlinkt der Export selbst.</small>
                                         <div class="wp-pruefung">
@@ -5842,7 +5868,7 @@
 
                         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:1rem;">
                             <h2 style="margin:0;">Änderungsprotokoll</h2>
-                            <small class="pr-leise" x-show="daten" x-text="daten ? daten.eintraege.length.toLocaleString('de-DE') + ' von ' + daten.gesamt.toLocaleString('de-DE') + ' Einträgen geladen' : ''"></small>
+                            <small class="pr-leise" x-show="daten" x-text="daten ? daten.eintraege.length.toLocaleString('de-DE') + ' von ' + daten.gesamt.toLocaleString('de-DE') + ' Einträgen geladen' + (anzeige.length < daten.eintraege.length ? ' · gleichartige zu Blöcken gebündelt' : '') : ''"></small>
                         </div>
 
                         <!-- Filter -->
@@ -5856,6 +5882,8 @@
                                         <option value="365">Letztes Jahr</option>
                                         <option value="alle">Gesamter Zeitraum</option>
                                         <option value="eigen">Von … bis …</option>
+                                        <option value="wikipedia" :disabled="!stichtag" :hidden="!stichtag"
+                                                x-text="stichtag ? 'Seit Wikipedia-Upload (' + zeit(stichtag) + ')' : 'Seit Wikipedia-Upload (Stadtteil wählen)'"></option>
                                     </select>
                                 </label>
                                 <template x-if="filter.zeitraum === 'eigen'">
@@ -5872,6 +5900,32 @@
                                         <option value="DELETE">Gelöscht</option>
                                     </select>
                                 </label>
+                                <label>Stadtteil
+                                    <select x-model="filter.stadtteil" @change="stadtteilGewaehlt()">
+                                        <option value="">Alle</option>
+                                        <template x-for="t in stadtteile" :key="t.id">
+                                            <option :value="String(t.id)" x-text="t.name"></option>
+                                        </template>
+                                    </select>
+                                </label>
+                                <label>Feld
+                                    <select x-model="filter.feld" @change="filter.wert = ''; suchen()">
+                                        <option value="">Alle</option>
+                                        <template x-for="f in optionen.felder || []" :key="f.feld">
+                                            <option :value="f.feld" x-text="f.label"></option>
+                                        </template>
+                                    </select>
+                                </label>
+                                <template x-if="stichtag && filter.zeitraum !== 'wikipedia'">
+                                    <button type="button" class="outline pr-stichtag" @click="filter.zeitraum = 'wikipedia'; suchen()"
+                                            :title="'Letzte eigene Bearbeitung der Wikipedia-Liste dieses Stadtteils: ' + zeit(stichtag)"
+                                            x-text="'Seit Wikipedia-Upload ' + zeit(stichtag)"></button>
+                                </template>
+                                <template x-if="filter.feld">
+                                    <label>neuer Wert
+                                        <input type="text" x-model="filter.wert" @keydown.enter="suchen()" @change="suchen()" placeholder="beliebig" style="width:9rem;">
+                                    </label>
+                                </template>
                                 <label>Objekt-ID
                                     <input type="number" min="1" x-model="filter.id" @change="suchen()" style="width:7rem;">
                                 </label>
@@ -5908,6 +5962,9 @@
                         </article>
 
                         <template x-if="fehler"><p style="color:var(--pico-del-color);" x-text="fehler"></p></template>
+                        <template x-if="filter.stadtteil && stichtageFehler">
+                            <p class="pr-leise" x-text="'Wikipedia-Stichtag nicht verfügbar: ' + stichtageFehler"></p>
+                        </template>
                         <p x-show="laden" aria-busy="true">Lade Änderungsprotokoll …</p>
 
                         <template x-if="daten && !laden && daten.eintraege.length === 0">
@@ -5928,6 +5985,7 @@
                                                 <strong x-text="z.anzahl + ' × ' + z.erster.typ_label"></strong>
                                                 <span class="pr-leise" x-show="spanne(z)" x-text="spanne(z)"></span>
                                                 <span class="pr-kurz" x-text="blockFelder(z)"></span>
+                                                <span class="pr-aufklappen" x-text="gruppenOffen[z.key] ? 'zuklappen' : 'alle ' + z.anzahl + ' zeigen'"></span>
                                             </span>
                                             <span class="pr-pfeil" x-text="gruppenOffen[z.key] ? '▾' : '▸'"></span>
                                         </div>
@@ -6923,6 +6981,118 @@
                     <span class="ca-hinweis">Übernehmen verknüpft die Commons-Datei; das lokale Foto bleibt erhalten. Hochladen nur nach Bestätigung.</span>
                     <button type="button" class="outline" @click="$store.commonsAbgleich.schliessen()" style="margin:0;">Schließen</button>
                 </footer>
+            </article>
+        </dialog>
+    </template>
+
+    <!-- ----------------------------------------------------------------
+         VERLAUF-DIALOG (nur Admin): Änderungen eines Objekts / Feldhistorie
+         ---------------------------------------------------------------- -->
+    <template x-if="$store.auth.isAdmin && $store.verlauf.offen">
+        <dialog open class="vl-dialog" @keydown.escape.window.capture.stop="$store.verlauf.schliessen()" @click.self="$store.verlauf.schliessen()">
+            <article class="vl-artikel" x-data="{ v: $store.verlauf }">
+                <header style="display:flex; justify-content:space-between; align-items:center; gap:1rem;">
+                    <div>
+                        <strong x-text="v.feld ? 'Verlauf: ' + v.feldLabel : 'Verlauf'"></strong>
+                        <div class="pr-leise" style="font-size:0.85rem;" x-text="v.titel"></div>
+                    </div>
+                    <button type="button" class="btn-icon btn-outlined" aria-label="Schließen" @click="v.schliessen()">✕</button>
+                </header>
+
+                <p x-show="v.laden" aria-busy="true">Lade Verlauf …</p>
+                <template x-if="v.fehler"><p style="color:var(--pico-del-color);" x-text="v.fehler"></p></template>
+
+                <!-- Feldhistorie -->
+                <template x-if="v.feld && v.daten && !v.laden">
+                    <div>
+                        <template x-if="v.werte.length === 0">
+                            <p class="pr-leise">Für dieses Feld sind keine Änderungen protokolliert.</p>
+                        </template>
+                        <ol class="vl-werte">
+                            <template x-for="(w, i) in v.werte" :key="i">
+                                <li>
+                                    <div class="pr-leise" style="font-size:0.8rem;"
+                                         x-text="w.art === 'vorher' ? 'Wert vor der ersten protokollierten Änderung'
+                                                 : (w.art === 'angelegt' ? 'Angelegt ' : 'Geändert ') + v.zeit(w.zeitpunkt) + ' · ' + w.benutzer
+                                                   + (i === 0 ? ' · aktuell' : '')"></div>
+                                    <div class="pr-wert" x-text="v.wert(w.wert)"></div>
+                                </li>
+                            </template>
+                        </ol>
+                        <button type="button" class="outline secondary" style="width:auto;" @click="v.alleAenderungen()">Alle Änderungen dieses Objekts</button>
+                    </div>
+                </template>
+
+                <!-- Alle Änderungen -->
+                <template x-if="!v.feld && v.daten && !v.laden">
+                    <div>
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+                            <small class="pr-leise" x-text="v.daten.gesamt + ' Einträge' + (v.daten.gesamt > v.daten.eintraege.length ? ' (neueste ' + v.daten.eintraege.length + ')' : '')"></small>
+                            <label class="pr-leise" style="margin:0; font-size:0.85rem;">
+                                <input type="checkbox" role="switch" :checked="v.verbundene" @change="v.verbundeneUmschalten()">
+                                inkl. zugehöriger <span x-text="{ stein: '(Personen)', person: '(Steine)', verlegeort: '(Steine, Fotos, Adresse)' }[v.typ]"></span>
+                            </label>
+                        </div>
+                        <template x-if="v.daten.eintraege.length === 0">
+                            <p class="pr-leise">Keine Einträge im Protokoll.</p>
+                        </template>
+                        <div class="pr-liste">
+                            <template x-for="e in v.daten.eintraege" :key="e.id">
+                                <div class="pr-eintrag">
+                                    <div class="pr-zeile vl-zeile" @click="v.aufgeklappt[e.id] = !v.aufgeklappt[e.id]">
+                                        <span class="pr-zeit" x-text="v.zeit(e.zeitpunkt)"></span>
+                                        <span class="pr-benutzer" :class="{ 'pr-system': e.system }" x-text="e.benutzer"></span>
+                                        <span class="pr-aktion" :class="'pr-aktion-' + e.aktion" x-text="v.aktionLabel(e.aktion)"></span>
+                                        <span class="pr-objekt">
+                                            <template x-if="v.fremd(e)">
+                                                <span class="pr-leise" x-text="e.typ_label + ': ' + (e.objekt ? e.objekt.name : '#' + e.datensatz_id)"></span>
+                                            </template>
+                                            <span class="pr-kurz" x-text="v.kurz(e)"></span>
+                                        </span>
+                                        <span class="pr-pfeil" x-text="v.aufgeklappt[e.id] ? '▾' : '▸'"></span>
+                                    </div>
+                                    <template x-if="!!v.aufgeklappt[e.id]">
+                                        <div class="pr-details">
+                                            <template x-if="e.felder.length">
+                                                <table class="pr-diff">
+                                                    <thead><tr><th>Feld</th><th>Vorher</th><th>Nachher</th></tr></thead>
+                                                    <tbody>
+                                                        <template x-for="f in e.felder" :key="f.feld">
+                                                            <tr>
+                                                                <td :title="f.feld" x-text="f.label"></td>
+                                                                <template x-if="v.wortDiff(f.alt, f.neu)">
+                                                                    <td colspan="2" class="pr-wert">
+                                                                        <template x-for="(t, i) in v.wortDiff(f.alt, f.neu)" :key="i">
+                                                                            <span :class="'pr-' + t.art" x-text="t.text"></span>
+                                                                        </template>
+                                                                    </td>
+                                                                </template>
+                                                                <template x-if="!v.wortDiff(f.alt, f.neu)">
+                                                                    <td class="pr-wert pr-weg-wert" x-text="v.wert(f.alt)"></td>
+                                                                </template>
+                                                                <template x-if="!v.wortDiff(f.alt, f.neu)">
+                                                                    <td class="pr-wert pr-neu-wert" x-text="v.wert(f.neu)"></td>
+                                                                </template>
+                                                            </tr>
+                                                        </template>
+                                                    </tbody>
+                                                </table>
+                                            </template>
+                                            <template x-if="!e.felder.length && v.datenFelder(e).length">
+                                                <dl class="pr-daten">
+                                                    <template x-for="d in v.datenFelder(e)" :key="d.feld">
+                                                        <div><dt x-text="d.feld"></dt><dd class="pr-wert" x-text="d.wert"></dd></div>
+                                                    </template>
+                                                </dl>
+                                            </template>
+                                            <small class="pr-leise" x-text="'Eintrag #' + e.id"></small>
+                                        </div>
+                                    </template>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </template>
             </article>
         </dialog>
     </template>

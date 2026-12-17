@@ -86,6 +86,61 @@ final class AuditApiTest extends ApiTestCase
         $this->assertFalse($system['anna']);
     }
 
+    public function testObjektverlaufNurAdminUndMitZugehoerigen(): void
+    {
+        $ort    = Fabrik::verlegeort();
+        $person = Fabrik::person();
+        $stein  = Fabrik::stein(['person_id' => $person, 'verlegeort_id' => $ort]);
+        AuditRepository::log('anna', 'UPDATE', 'stolpersteine', $stein, ['inschrift' => 'A'], ['inschrift' => 'B']);
+        AuditRepository::log('anna', 'UPDATE', 'personen', $person, ['vorname' => 'A'], ['vorname' => 'B']);
+        AuditRepository::log('anna', 'UPDATE', 'verlegeorte', $ort, ['beschreibung' => 'A'], ['beschreibung' => 'B']);
+        AuditRepository::log('anna', 'UPDATE', 'personen', $person + 1000, ['vorname' => 'X'], ['vorname' => 'Y']);
+
+        $this->assertSame(403, $this->editor()->get("/audit/objekt/stein/$stein")['status']);
+        $this->assertSame(422, $this->admin()->get("/audit/objekt/dokument/1")['status']);
+        $admin = $this->admin();
+        $tabellen = fn(string $pfad): array => array_column($this->daten($admin->get($pfad))['eintraege'], 'tabelle');
+        $this->assertSame(['stolpersteine'], $tabellen("/audit/objekt/stein/$stein"));
+        $this->assertSame(['personen', 'stolpersteine'], $tabellen("/audit/objekt/stein/$stein?verbundene=1"));
+        $this->assertSame(['personen', 'stolpersteine'], $tabellen("/audit/objekt/person/$person?verbundene=1"), 'neueste zuerst');
+        $this->assertSame(['verlegeorte', 'stolpersteine'], $tabellen("/audit/objekt/verlegeort/$ort?verbundene=1"));
+    }
+
+    public function testFeldUndStadtteilFilter(): void
+    {
+        $alt  = Fabrik::stadtteil(['name' => 'Altstadt']);
+        $bu   = Fabrik::stadtteil(['name' => 'Buckau']);
+        $ortA = Fabrik::verlegeort(['adress_lokation_id' => Fabrik::lokation(['stadtteil_id' => $alt])]);
+        $ortB = Fabrik::verlegeort(['adress_lokation_id' => Fabrik::lokation(['stadtteil_id' => $bu])]);
+        $pA   = Fabrik::person();
+        $sA   = Fabrik::stein(['verlegeort_id' => $ortA, 'person_id' => $pA]);
+        $sB   = Fabrik::stein(['verlegeort_id' => $ortB]);
+        AuditRepository::log('anna', 'UPDATE', 'stolpersteine', $sA, ['status' => 'validierung'], ['status' => 'freigegeben']);
+        AuditRepository::log('anna', 'UPDATE', 'stolpersteine', $sB, ['status' => 'neu'], ['status' => 'validierung']);
+        AuditRepository::log('anna', 'UPDATE', 'stolpersteine', $sB, ['inschrift' => 'A'], ['inschrift' => 'B']);
+        AuditRepository::log('anna', 'UPDATE', 'personen', $pA, ['vorname' => 'A'], ['vorname' => 'B']);
+        // Altbestand: Vollzeile, Status unverändert
+        $this->pdo->prepare("INSERT INTO audit_log (benutzer, aktion, tabelle, datensatz_id, altwert, neuwert) VALUES ('alt', 'UPDATE', 'stolpersteine', ?, ?, ?)")
+            ->execute([$sA, json_encode(['id' => $sA, 'status' => 'neu', 'pos_x' => 1]), json_encode(['id' => $sA, 'status' => 'neu', 'pos_x' => 2])]);
+
+        $admin = $this->admin();
+        $treffer = fn(string $q): array => array_map(
+            static fn(array $e): string => $e['tabelle'] . '#' . $e['datensatz_id'],
+            $this->daten($admin->get('/audit' . $q))['eintraege']
+        );
+        $this->assertSame(["stolpersteine#$sB", "stolpersteine#$sA"], $treffer('?feld=status'));
+        $this->assertSame(["stolpersteine#$sA"], $treffer('?feld=status&wert=freigegeben'));
+        $this->assertSame(["stolpersteine#$sA", "personen#$pA", "stolpersteine#$sA"], $treffer("?stadtteil=$alt"), 'neueste zuerst');
+        $this->assertSame(["stolpersteine#$sA"], $treffer("?stadtteil=$alt&feld=status"));
+        $this->assertSame(422, $admin->get('/audit?feld=status;DROP')['status']);
+        $this->assertNotEmpty($this->daten($admin->get('/audit/optionen'))['felder']);
+    }
+
+    public function testWikipediaStichtageNurAdmin(): void
+    {
+        $this->assertSame(403, $this->editor()->get('/audit/wikipedia-stichtage')['status']);
+    }
+
     public function testSeitenweise(): void
     {
         for ($i = 1; $i <= 12; $i++) {
