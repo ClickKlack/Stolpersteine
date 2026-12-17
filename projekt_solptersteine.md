@@ -636,9 +636,12 @@ Benutzer in einem Zeitraum getan? Wer hat was freigegeben? Was wurde gelöscht? 
    11.201 → 9.365 Einträge, 13,4 → 4,1 MB; Anzahl fachlicher Änderungen vorher/nachher identisch geprüft.
    `SPIEGEL`, `LIZENZ`, LOGIN bleiben. Keine zeitliche Löschfrist – Änderungen an Namen, Inschriften usw.
    bleiben dauerhaft nachvollziehbar.
-1. Lücken schließen: Änderungen an Adressen (Straßen, Adress-Lokationen, Stadtteile, PLZ) und Templates
-   protokollieren – der Stadtteil entscheidet über die Wikipedia-Liste. Aktionen vereinheitlichen
-   (`CREATE` → `INSERT` bei Quellen).
+1. ✅ **Lücken geschlossen:** Adressdaten (Städte, Stadtteile, Straßen, PLZ, Adress-Lokationen) über
+   `Service\AdressProtokoll` – Stand der kleinen Tabellen vor/nach jedem Schreibvorgang, Unterschiede als
+   INSERT/UPDATE/DELETE; erfasst auch implizites Anlegen über die Verlegeort-Maske und nachgetragene Wikidata-IDs.
+   Templates: nur schlanker Verweis je neuer Version (INSERT mit name, zielsystem, version, vorgaenger_id) –
+   Inhalt und Verlauf stehen ohnehin versioniert in `templates`; Phase 11 zeigt den Diff aus der Tabelle.
+   Quellen: `CREATE` → `INSERT`. Nicht erfasst: Adressen, die der Massenimport anlegt (`ImportService`).
 2. Zentrale Seite mit Diff, Filtern (Zeitraum, Benutzer, Typ, Aktion, Technisches aus) und Rechtetests.
 3. Verlauf-Tab am Objekt, Feldhistorie, Feld- und Stadtteilfilter, Vorgabe „seit letztem Wikipedia-Upload“.
 4. Feldwert wiederherstellen (über den normalen Speicherweg, erzeugt selbst einen Audit-Eintrag), CSV-Export.

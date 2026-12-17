@@ -169,7 +169,7 @@ class WebsiteHandler extends BaseHandler
             throw $e;
         }
         $id = (int) $this->pdo->lastInsertId();
-        AuditRepository::log($user['benutzername'], 'CREATE', 'quellen', $id, null, $daten);
+        AuditRepository::log($user['benutzername'], 'INSERT', 'quellen', $id, null, $daten);
         Logger::get()->info('Quelle angelegt', ['id' => $id, 'domain' => $daten['domain']]);
         Response::created(['id' => $id] + $daten);
     }

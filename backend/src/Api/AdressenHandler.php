@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Stolpersteine\Api;
 
 use Stolpersteine\Auth\Auth;
+use Stolpersteine\Config\Logger;
 use Stolpersteine\Repository\AdresseRepository;
+use Stolpersteine\Service\AdressProtokoll;
 
 class AdressenHandler extends BaseHandler
 {
@@ -47,7 +49,7 @@ class AdressenHandler extends BaseHandler
     // POST /adressen/lokationen
     public function createLokation(array $params): void
     {
-        Auth::required();
+        $user = Auth::required();
         $body = $this->jsonBody();
 
         if (empty($body['strasse_name'])) {
@@ -57,7 +59,7 @@ class AdressenHandler extends BaseHandler
             Response::error('stadt_name ist erforderlich.', 422);
         }
 
-        $lokation = $this->repo->resolveOrCreate($body);
+        $lokation = $this->schreiben($user, fn() => $this->repo->resolveOrCreate($body));
         Response::success($lokation);
     }
 
@@ -75,14 +77,14 @@ class AdressenHandler extends BaseHandler
     // POST /adressen/staedte
     public function createStadt(array $params): void
     {
-        Auth::requireAdmin();
+        $user = Auth::requireAdmin();
         $body = $this->jsonBody();
 
         if (empty($body['name'])) {
             Response::error('name ist erforderlich.', 422);
         }
 
-        $id = $this->repo->findOrCreateStadt(trim($body['name']), $body['wikidata_id'] ?? null);
+        $id = $this->schreiben($user, fn() => $this->repo->findOrCreateStadt(trim($body['name']), $body['wikidata_id'] ?? null));
         Response::success($this->repo->findStadtById($id));
     }
 
@@ -100,31 +102,32 @@ class AdressenHandler extends BaseHandler
     // PUT /adressen/staedte/{id}
     public function updateStadt(array $params): void
     {
-        Auth::requireAdmin();
+        $user = Auth::requireAdmin();
         $body = $this->jsonBody();
 
         if (empty($body['name'])) {
             Response::error('name ist erforderlich.', 422);
         }
 
-        $this->repo->updateStadt(
+        $this->schreiben($user, fn() => $this->repo->updateStadt(
             (int) $params['id'],
             trim($body['name']),
             $body['wikidata_id'] ?? null
-        );
+        ));
         Response::success($this->repo->findStadtById((int) $params['id']));
     }
 
     // DELETE /adressen/staedte/{id}
     public function deleteStadt(array $params): void
     {
-        Auth::requireAdmin();
+        $user = Auth::requireAdmin();
         try {
-            $this->repo->deleteStadt((int) $params['id']);
-            Response::success(['deleted' => true]);
+            $this->schreiben($user, fn() => $this->repo->deleteStadt((int) $params['id']));
         } catch (\RuntimeException $e) {
+            Logger::get()->warning('Löschen abgelehnt', ['art' => 'Stadt', 'id' => (int) $params['id'], 'grund' => $e->getMessage(), 'von' => $user['benutzername']]);
             Response::error($e->getMessage(), 409);
         }
+        Response::success(['deleted' => true]);
     }
 
     // -------------------------------------------------------------------------
@@ -134,7 +137,7 @@ class AdressenHandler extends BaseHandler
     // POST /adressen/alle-stadtteile
     public function createStadtteil(array $params): void
     {
-        Auth::requireAdmin();
+        $user = Auth::requireAdmin();
         $body = $this->jsonBody();
 
         if (empty($body['name'])) {
@@ -144,17 +147,20 @@ class AdressenHandler extends BaseHandler
             Response::error('stadt_id ist erforderlich.', 422);
         }
 
-        $id = $this->repo->findOrCreateStadtteil(
-            trim($body['name']),
-            (int) $body['stadt_id'],
-            $body['wikidata_id'] ?? null
-        );
-        $this->repo->updateStadtteil(
-            $id, trim($body['name']), (int) $body['stadt_id'],
-            $body['wikidata_id'] ?? null,
-            !empty($body['wikipedia_stadtteil'])     ? trim($body['wikipedia_stadtteil'])     : null,
-            !empty($body['wikipedia_stolpersteine']) ? trim($body['wikipedia_stolpersteine']) : null
-        );
+        $id = $this->schreiben($user, function () use ($body): int {
+            $id = $this->repo->findOrCreateStadtteil(
+                trim($body['name']),
+                (int) $body['stadt_id'],
+                $body['wikidata_id'] ?? null
+            );
+            $this->repo->updateStadtteil(
+                $id, trim($body['name']), (int) $body['stadt_id'],
+                $body['wikidata_id'] ?? null,
+                !empty($body['wikipedia_stadtteil'])     ? trim($body['wikipedia_stadtteil'])     : null,
+                !empty($body['wikipedia_stolpersteine']) ? trim($body['wikipedia_stolpersteine']) : null
+            );
+            return $id;
+        });
         Response::success($this->repo->findStadtteilById($id));
     }
 
@@ -186,7 +192,7 @@ class AdressenHandler extends BaseHandler
     // PUT /adressen/alle-stadtteile/{id}
     public function updateStadtteil(array $params): void
     {
-        Auth::requireAdmin();
+        $user = Auth::requireAdmin();
         $body = $this->jsonBody();
 
         if (empty($body['name'])) {
@@ -196,27 +202,28 @@ class AdressenHandler extends BaseHandler
             Response::error('stadt_id ist erforderlich.', 422);
         }
 
-        $this->repo->updateStadtteil(
+        $this->schreiben($user, fn() => $this->repo->updateStadtteil(
             (int) $params['id'],
             trim($body['name']),
             (int) $body['stadt_id'],
             $body['wikidata_id'] ?? null,
             !empty($body['wikipedia_stadtteil'])     ? trim($body['wikipedia_stadtteil'])     : null,
             !empty($body['wikipedia_stolpersteine']) ? trim($body['wikipedia_stolpersteine']) : null
-        );
+        ));
         Response::success($this->repo->findStadtteilById((int) $params['id']));
     }
 
     // DELETE /adressen/alle-stadtteile/{id}
     public function deleteStadtteil(array $params): void
     {
-        Auth::requireAdmin();
+        $user = Auth::requireAdmin();
         try {
-            $this->repo->deleteStadtteil((int) $params['id']);
-            Response::success(['deleted' => true]);
+            $this->schreiben($user, fn() => $this->repo->deleteStadtteil((int) $params['id']));
         } catch (\RuntimeException $e) {
+            Logger::get()->warning('Löschen abgelehnt', ['art' => 'Stadtteil', 'id' => (int) $params['id'], 'grund' => $e->getMessage(), 'von' => $user['benutzername']]);
             Response::error($e->getMessage(), 409);
         }
+        Response::success(['deleted' => true]);
     }
 
     // -------------------------------------------------------------------------
@@ -226,7 +233,7 @@ class AdressenHandler extends BaseHandler
     // POST /adressen/alle-strassen
     public function createStrasse(array $params): void
     {
-        Auth::requireAdmin();
+        $user = Auth::requireAdmin();
         $body = $this->jsonBody();
 
         if (empty($body['name'])) {
@@ -236,12 +243,12 @@ class AdressenHandler extends BaseHandler
             Response::error('stadt_id ist erforderlich.', 422);
         }
 
-        $id = $this->repo->findOrCreateStrasse(
+        $id = $this->schreiben($user, fn() => $this->repo->findOrCreateStrasse(
             trim($body['name']),
             (int) $body['stadt_id'],
             $body['wikidata_id'] ?? null,
             !empty($body['wikipedia_name']) ? trim($body['wikipedia_name']) : null
-        );
+        ));
         Response::success($this->repo->findStrasseById($id));
     }
 
@@ -273,7 +280,7 @@ class AdressenHandler extends BaseHandler
     // PUT /adressen/alle-strassen/{id}
     public function updateStrasse(array $params): void
     {
-        Auth::requireAdmin();
+        $user = Auth::requireAdmin();
         $body = $this->jsonBody();
 
         if (empty($body['name'])) {
@@ -283,26 +290,27 @@ class AdressenHandler extends BaseHandler
             Response::error('stadt_id ist erforderlich.', 422);
         }
 
-        $this->repo->updateStrasse(
+        $this->schreiben($user, fn() => $this->repo->updateStrasse(
             (int) $params['id'],
             trim($body['name']),
             (int) $body['stadt_id'],
             $body['wikidata_id'] ?? null,
             !empty($body['wikipedia_name']) ? trim($body['wikipedia_name']) : null
-        );
+        ));
         Response::success($this->repo->findStrasseById((int) $params['id']));
     }
 
     // DELETE /adressen/alle-strassen/{id}
     public function deleteStrasse(array $params): void
     {
-        Auth::requireAdmin();
+        $user = Auth::requireAdmin();
         try {
-            $this->repo->deleteStrasse((int) $params['id']);
-            Response::success(['deleted' => true]);
+            $this->schreiben($user, fn() => $this->repo->deleteStrasse((int) $params['id']));
         } catch (\RuntimeException $e) {
+            Logger::get()->warning('Löschen abgelehnt', ['art' => 'Strasse', 'id' => (int) $params['id'], 'grund' => $e->getMessage(), 'von' => $user['benutzername']]);
             Response::error($e->getMessage(), 409);
         }
+        Response::success(['deleted' => true]);
     }
 
     // -------------------------------------------------------------------------
@@ -312,7 +320,7 @@ class AdressenHandler extends BaseHandler
     // POST /adressen/alle-plz
     public function createPlz(array $params): void
     {
-        Auth::requireAdmin();
+        $user = Auth::requireAdmin();
         $body = $this->jsonBody();
 
         if (empty($body['plz'])) {
@@ -322,7 +330,7 @@ class AdressenHandler extends BaseHandler
             Response::error('stadt_id ist erforderlich.', 422);
         }
 
-        $id = $this->repo->findOrCreatePlz(trim($body['plz']), (int) $body['stadt_id']);
+        $id = $this->schreiben($user, fn() => $this->repo->findOrCreatePlz(trim($body['plz']), (int) $body['stadt_id']));
         Response::success($this->repo->findPlzById($id));
     }
 
@@ -351,7 +359,7 @@ class AdressenHandler extends BaseHandler
     // PUT /adressen/alle-plz/{id}
     public function updatePlz(array $params): void
     {
-        Auth::requireAdmin();
+        $user = Auth::requireAdmin();
         $body = $this->jsonBody();
 
         if (empty($body['plz'])) {
@@ -361,24 +369,25 @@ class AdressenHandler extends BaseHandler
             Response::error('stadt_id ist erforderlich.', 422);
         }
 
-        $this->repo->updatePlz(
+        $this->schreiben($user, fn() => $this->repo->updatePlz(
             (int) $params['id'],
             trim($body['plz']),
             (int) $body['stadt_id']
-        );
+        ));
         Response::success($this->repo->findPlzById((int) $params['id']));
     }
 
     // DELETE /adressen/alle-plz/{id}
     public function deletePlz(array $params): void
     {
-        Auth::requireAdmin();
+        $user = Auth::requireAdmin();
         try {
-            $this->repo->deletePlz((int) $params['id']);
-            Response::success(['deleted' => true]);
+            $this->schreiben($user, fn() => $this->repo->deletePlz((int) $params['id']));
         } catch (\RuntimeException $e) {
+            Logger::get()->warning('Löschen abgelehnt', ['art' => 'Plz', 'id' => (int) $params['id'], 'grund' => $e->getMessage(), 'von' => $user['benutzername']]);
             Response::error($e->getMessage(), 409);
         }
+        Response::success(['deleted' => true]);
     }
 
     // -------------------------------------------------------------------------
@@ -388,37 +397,37 @@ class AdressenHandler extends BaseHandler
     // POST /adressen/alle-lokationen
     public function createLokationDirect(array $params): void
     {
-        Auth::requireAdmin();
+        $user = Auth::requireAdmin();
         $body = $this->jsonBody();
 
         if (empty($body['strasse_id'])) {
             Response::error('strasse_id ist erforderlich.', 422);
         }
 
-        $id = $this->repo->findOrCreateLokation(
+        $id = $this->schreiben($user, fn() => $this->repo->findOrCreateLokation(
             (int) $body['strasse_id'],
             !empty($body['stadtteil_id']) ? (int) $body['stadtteil_id'] : null,
             !empty($body['plz_id'])       ? (int) $body['plz_id']       : null
-        );
+        ));
         Response::success($this->repo->getLokation($id));
     }
 
     // PUT /adressen/alle-lokationen/{id}
     public function updateLokation(array $params): void
     {
-        Auth::requireAdmin();
+        $user = Auth::requireAdmin();
         $body = $this->jsonBody();
 
         if (empty($body['strasse_id'])) {
             Response::error('strasse_id ist erforderlich.', 422);
         }
 
-        $this->repo->updateLokation(
+        $this->schreiben($user, fn() => $this->repo->updateLokation(
             (int) $params['id'],
             (int) $body['strasse_id'],
             !empty($body['stadtteil_id']) ? (int) $body['stadtteil_id'] : null,
             !empty($body['plz_id'])       ? (int) $body['plz_id']       : null
-        );
+        ));
         Response::success($this->repo->getLokation((int) $params['id']));
     }
 
@@ -438,12 +447,19 @@ class AdressenHandler extends BaseHandler
     // DELETE /adressen/alle-lokationen/{id}
     public function deleteLokation(array $params): void
     {
-        Auth::requireAdmin();
+        $user = Auth::requireAdmin();
         try {
-            $this->repo->deleteLokation((int) $params['id']);
-            Response::success(['deleted' => true]);
+            $this->schreiben($user, fn() => $this->repo->deleteLokation((int) $params['id']));
         } catch (\RuntimeException $e) {
+            Logger::get()->warning('Löschen abgelehnt', ['art' => 'Lokation', 'id' => (int) $params['id'], 'grund' => $e->getMessage(), 'von' => $user['benutzername']]);
             Response::error($e->getMessage(), 409);
         }
+        Response::success(['deleted' => true]);
+    }
+
+    /** Schreibvorgang mit Audit-Log aller betroffenen Adressdaten */
+    private function schreiben(array $user, callable $aktion): mixed
+    {
+        return AdressProtokoll::ausfuehren($user['benutzername'], $aktion);
     }
 }

@@ -24,6 +24,18 @@ final class VerwaltungApiTest extends ApiTestCase
         $this->assertSame((int) $alt['version'] + 1, (int) $neu['version']);
         $aktiv = $this->pdo->query("SELECT id FROM templates WHERE zielsystem = 'wikipedia' AND name = 'zeile' AND aktiv = 1")->fetchAll(\PDO::FETCH_COLUMN);
         $this->assertSame([(int) $neu['id']], array_map('intval', $aktiv), 'genau eine aktive Version');
+
+        // Audit: schlanker Verweis auf die neue Version (Inhalt steht versioniert in templates);
+        // unveränderter Inhalt erzeugt keinen Eintrag
+        $insert = $this->zeile("SELECT neuwert FROM audit_log WHERE tabelle = 'templates' AND aktion = 'INSERT' AND datensatz_id = ?", [$neu['id']]);
+        $this->assertSame(
+            ['name' => 'zeile', 'zielsystem' => 'wikipedia', 'version' => (int) $neu['version'], 'vorgaenger_id' => (int) $alt['id']],
+            json_decode($insert['neuwert'], true)
+        );
+        $this->assertSame(1, (int) $this->wert("SELECT COUNT(*) FROM audit_log WHERE tabelle = 'templates'"));
+        $vorher = (int) $this->wert("SELECT COUNT(*) FROM audit_log WHERE tabelle = 'templates'");
+        $this->daten($admin->put('/templates/' . $neu['id'], ['inhalt' => '{{Zeile [[PERSON.NACHNAME]]}}']));
+        $this->assertSame($vorher, (int) $this->wert("SELECT COUNT(*) FROM audit_log WHERE tabelle = 'templates'"));
     }
 
     public function testKonfiguration(): void

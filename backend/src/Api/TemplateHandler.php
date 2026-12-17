@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Stolpersteine\Api;
 
 use Stolpersteine\Auth\Auth;
+use Stolpersteine\Config\Logger;
+use Stolpersteine\Repository\AuditRepository;
 use Stolpersteine\Repository\TemplateRepository;
 
 class TemplateHandler extends BaseHandler
@@ -56,8 +58,24 @@ class TemplateHandler extends BaseHandler
         if (!$row) {
             Response::error('Template nicht gefunden.', 404);
         }
-        $user  = Auth::user();
-        $neueId = $this->repo->update((int) $params['id'], $body['inhalt'], $user['benutzername'] ?? 'system');
-        Response::success($this->repo->findById($neueId));
+        $user   = Auth::user();
+        $von    = $user['benutzername'] ?? 'system';
+        $neueId = $this->repo->update((int) $params['id'], $body['inhalt'], $von);
+        $neu    = $this->repo->findById($neueId);
+
+        if ($neueId !== (int) $params['id']) {
+            // Schlanker Verweis: Inhalt und Vorgänger stehen versioniert in `templates`
+            AuditRepository::log($von, 'INSERT', 'templates', $neueId, null, [
+                'name'          => $row['name'],
+                'zielsystem'    => $row['zielsystem'],
+                'version'       => (int) $neu['version'],
+                'vorgaenger_id' => (int) $params['id'],
+            ]);
+            Logger::get()->info('Template geändert', [
+                'name' => $row['name'], 'zielsystem' => $row['zielsystem'], 'version' => $neu['version'],
+                'neue_id' => $neueId, 'von' => $von,
+            ]);
+        }
+        Response::success($neu);
     }
 }
