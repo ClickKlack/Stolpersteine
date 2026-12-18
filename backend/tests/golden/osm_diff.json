@@ -213,6 +213,16 @@
                     "fremd": false
                 },
                 {
+                    "tag": "subject:wikipedia",
+                    "lokal": "de:Max Cohn (Mediziner)",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false,
+                    "ignoriert": false,
+                    "fremd": false
+                },
+                {
                     "tag": "website",
                     "lokal": "https://www.example.org/stolpersteine/Cohn_Max.pdf",
                     "osm": null,
@@ -254,6 +264,7 @@
                 "sorting_name",
                 "start_date",
                 "subject:wikidata",
+                "subject:wikipedia",
                 "website",
                 "wikidata",
                 "wikimedia_commons"
