@@ -6,6 +6,7 @@ namespace Stolpersteine\Tests\Unit\Service;
 
 use PHPUnit\Framework\TestCase;
 use Stolpersteine\Service\CommonsBeschreibungService;
+use Stolpersteine\Service\ExportService;
 use Stolpersteine\Service\FotoService;
 use Stolpersteine\Service\ZuordnungService;
 
@@ -76,5 +77,27 @@ final class HilfsfunktionenTest extends TestCase
         $this->assertSame('jpg', CommonsBeschreibungService::endung('x.jpeg'));
         $this->assertSame('png', CommonsBeschreibungService::endung('x.PNG'));
         $this->assertSame('jpg', CommonsBeschreibungService::endung(null));
+    }
+
+    /** Wikipedia-Export: Dateiname wie auf der Commons-Dateiseite */
+    public function testExportCommonsDateiname(): void
+    {
+        $this->assertSame('Stolperstein Magdeburg Max Cohn.jpg', ExportService::commonsDateiname('Stolperstein_Magdeburg_Max_Cohn.jpg'));
+        $this->assertSame('Stolpersteine Magdeburg Wilhelm Krüger.jpg', ExportService::commonsDateiname('Stolpersteine_Magdeburg_Wilhelm_Kr%C3%BCger.jpg'));
+        $this->assertSame('Stolperstein Magdeburg.jpg', ExportService::commonsDateiname(' File:stolperstein_Magdeburg.jpg '));
+        $this->assertSame('Übersicht a b.jpg', ExportService::commonsDateiname('Datei:übersicht__a _b.jpg'));
+        $this->assertSame('Stolperstein - MD - Halberstädter Strasse 8.jpg', ExportService::commonsDateiname('Stolperstein - MD - Halberstädter Strasse 8.jpg'));
+        $this->assertSame('100% Stein.jpg', ExportService::commonsDateiname('100%_Stein.jpg'));
+        $this->assertSame('', ExportService::commonsDateiname(''));
+    }
+
+    /** Sortierschlüssel für Kategorien nach Hilfe:Kategorien */
+    public function testSortierschluessel(): void
+    {
+        $this->assertSame('Bruckfeld', ExportService::sortierschluessel('Brückfeld'));
+        $this->assertSame('Leipziger Strasse', ExportService::sortierschluessel('Leipziger Straße'));
+        $this->assertSame('Westerhusen', ExportService::sortierschluessel('Westerhüsen'));
+        $this->assertSame('Magdeburg-Alte Neustadt', ExportService::sortierschluessel('Magdeburg-Alte Neustadt'));
+        $this->assertSame('Oeuvre Cafe', ExportService::sortierschluessel('Oeuvre Café'));
     }
 }

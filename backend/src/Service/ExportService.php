@@ -91,6 +91,7 @@ class ExportService
         $wpStadtteil = $stadtteil['wikipedia_stadtteil'] ?? '';
         $seitenVars = [
             '[[SEITE.STADTTEIL]]'                   => $stadtteil['name'],
+            '[[SEITE.STADTTEIL_SORTIERUNG]]'        => self::sortierschluessel($stadtteil['name']),
             '[[SEITE.STADTTEIL_WIKIDATA]]'          => $stadtteil['wikidata_id']              ?? '',
             '[[SEITE.STADTTEIL_WIKIPEDIA]]'         => $wpStadtteil,
             '[[SEITE.STADTTEIL_WIKIPEDIA_LINK]]'    => $wpStadtteil !== ''
@@ -111,7 +112,7 @@ class ExportService
                 : '',
             '[[SEITE.SCHWELLEN]]'                   => $schwellenWikitext,
             '[[SEITE.SCHWELLEN_KATEGORIE]]'         => $schwellen !== []
-                ? "\n[[Kategorie:Stolperschwellen in Deutschland|" . ($stadtteil['stadt'] ?? 'Magdeburg') . '-' . $stadtteil['name'] . ']]'
+                ? "\n[[Kategorie:Stolperschwellen in Deutschland|" . self::sortierschluessel(($stadtteil['stadt'] ?? 'Magdeburg') . '-' . $stadtteil['name']) . ']]'
                 : '',
         ];
         $inhalt   = $this->wendeBedingungAn($seitenTemplate['inhalt'], 'WENN_MEHRERE', count($steine) > 1);
@@ -1622,6 +1623,38 @@ class ExportService
     }
 
     /**
+     * Sortierschlüssel für Kategorien nach Hilfe:Kategorien (de.wikipedia): nur Grundbuchstaben,
+     * ä/ö/ü → a/o/u, ß → ss, andere diakritische Zeichen entfernt („Brückfeld“ → „Bruckfeld“).
+     */
+    public static function sortierschluessel(string $text): string
+    {
+        $text = strtr($text, ['ä' => 'a', 'ö' => 'o', 'ü' => 'u', 'Ä' => 'A', 'Ö' => 'O', 'Ü' => 'U', 'ß' => 'ss', 'ẞ' => 'SS']);
+        $zerlegt = \Normalizer::normalize($text, \Normalizer::FORM_D);
+        return $zerlegt === false ? $text : (string) preg_replace('/\p{Mn}+/u', '', $zerlegt);
+    }
+
+    /**
+     * Commons-Dateiname in der Schreibweise der Dateiseite (für den Wikipedia-Export):
+     * ohne „File:“/„Datei:“, Prozentkodierung aufgelöst, „_“ → Leerzeichen, erster Buchstabe groß.
+     * MediaWiki behandelt „_“ und Leerzeichen gleich, die Umwandlung verliert also nichts.
+     */
+    public static function commonsDateiname(string $datei): string
+    {
+        $datei = trim(preg_replace('/^(File|Datei):/i', '', trim($datei)));
+        if (preg_match('/%[0-9A-Fa-f]{2}/', $datei)) {
+            $dekodiert = rawurldecode($datei);
+            if (mb_check_encoding($dekodiert, 'UTF-8')) {
+                $datei = $dekodiert;
+            }
+        }
+        $datei = trim(preg_replace('/[_\s]+/u', ' ', $datei));
+        if ($datei === '') {
+            return '';
+        }
+        return mb_strtoupper(mb_substr($datei, 0, 1, 'UTF-8'), 'UTF-8') . mb_substr($datei, 1, null, 'UTF-8');
+    }
+
+    /**
      * Link auf die Commons-Dateiseite, kodiert wie MediaWiki (wfUrlencode):
      * Leerzeichen → „_“, Sonderzeichen prozentkodiert, ( ) , : ; usw. bleiben stehen.
      */
@@ -1821,6 +1854,7 @@ class ExportService
             '[[STEIN.LON]]'               => $stein['lon'] !== null ? rtrim(rtrim((string)$stein['lon'], '0'), '.') : '',
             '[[STEIN.WIKIMEDIA_COMMONS]]' => $stein['wikimedia_commons']    ?? '',
             '[[STEIN.WIKIMEDIA_COMMONS_URL]]' => self::commonsDateiUrl($stein['wikimedia_commons'] ?? ''),
+            '[[STEIN.COMMONS_DATEI]]'     => self::commonsDateiname($stein['wikimedia_commons'] ?? ''),
             '[[STEIN.FOTO_AUTOR]]'        => $stein['foto_lizenz_autor']    ?? '',
             '[[STEIN.FOTO_LIZENZ]]'       => $stein['foto_lizenz_name']     ?? '',
             '[[STEIN.FOTO_LIZENZ_URL]]'   => $stein['foto_lizenz_url']      ?? '',

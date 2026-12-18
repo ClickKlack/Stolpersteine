@@ -61,6 +61,7 @@ document.addEventListener('alpine:init', () => {
             seite: [
                 { gruppe: 'Seite', items: [
                     { key: '[[SEITE.STADTTEIL]]',                info: 'Name des Stadtteils' },
+                    { key: '[[SEITE.STADTTEIL_SORTIERUNG]]',     info: 'Name des Stadtteils als Sortierschlüssel für Kategorien (ä/ö/ü → a/o/u, ß → ss, z. B. „Bruckfeld“)' },
                     { key: '[[SEITE.STADTTEIL_WIKIDATA]]',       info: 'Wikidata-ID des Stadtteils' },
                     { key: '[[SEITE.STADTTEIL_WIKIPEDIA]]',      info: 'Wikipedia-Artikel des Stadtteils (Seitentitel)' },
                     { key: '[[SEITE.STADTTEIL_WIKIPEDIA_LINK]]', info: 'Wikipedia-Link des Stadtteils: [[Titel|Name]] oder [[Titel]] wenn identisch' },
@@ -99,7 +100,8 @@ document.addEventListener('alpine:init', () => {
                     { key: '[[STEIN.VERLEGEDATUM]]',    info: 'Verlegedatum (DD.MM.YYYY)' },
                     { key: '[[STEIN.LAT]]',             info: 'Breitengrad' },
                     { key: '[[STEIN.LON]]',             info: 'Längengrad' },
-                    { key: '[[STEIN.WIKIMEDIA_COMMONS]]', info: 'Commons-Dateiname (leer → Bilderwunsch der Vorlage)' },
+                    { key: '[[STEIN.COMMONS_DATEI]]',     info: 'Commons-Dateiname wie auf der Dateiseite (Leerzeichen statt „_“, Umlaute statt %-Kodierung; leer → Bilderwunsch der Vorlage)' },
+                    { key: '[[STEIN.WIKIMEDIA_COMMONS]]', info: 'Commons-Dateiname wie gespeichert (leer → Bilderwunsch der Vorlage)' },
                 ]},
             ],
             uebersicht: [
@@ -188,7 +190,8 @@ document.addEventListener('alpine:init', () => {
                     { key: '[[STEIN.HINWEIS]]',           info: 'Öffentlicher Hinweis zum Eintrag (z. B. „Kein Stein in Magdeburg …“); Wikitext nur im Wikipedia-Export, sonst als reiner Text' },
                     { key: '[[STEIN.LAT]]',               info: 'Breitengrad' },
                     { key: '[[STEIN.LON]]',               info: 'Längengrad' },
-                    { key: '[[STEIN.WIKIMEDIA_COMMONS]]', info: 'Wikimedia-Commons-Dateiname' },
+                    { key: '[[STEIN.COMMONS_DATEI]]',     info: 'Commons-Dateiname wie auf der Dateiseite (Leerzeichen statt „_“, Umlaute statt %-Kodierung, ohne „File:“)' },
+                    { key: '[[STEIN.WIKIMEDIA_COMMONS]]', info: 'Wikimedia-Commons-Dateiname wie gespeichert' },
                     { key: '[[STEIN.FOTO_AUTOR]]',        info: 'Foto-Autor' },
                     { key: '[[STEIN.FOTO_LIZENZ]]',       info: 'Foto-Lizenzname' },
                     { key: '[[STEIN.FOTO_LIZENZ_URL]]',   info: 'Foto-Lizenz-URL' },

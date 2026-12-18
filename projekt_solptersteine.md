@@ -363,7 +363,7 @@ Ergebnisse werden in `validierungen` gespeichert.
 - `[[STEIN.INSCHRIFT]]` – Inschrift Großschrift
 - `[[STEIN.VERLEGEDATUM]]` – Format DD.MM.YYYY
 - `[[STEIN.LAT]]`, `[[STEIN.LON]]`
-- `[[STEIN.WIKIMEDIA_COMMONS]]`, `[[STEIN.FOTO_AUTOR]]`, `[[STEIN.FOTO_LIZENZ]]`, `[[STEIN.FOTO_LIZENZ_URL]]`
+- `[[STEIN.WIKIMEDIA_COMMONS]]`, `[[STEIN.COMMONS_DATEI]]` (Dateiname wie auf der Commons-Dateiseite, für den Wikipedia-Export), `[[STEIN.FOTO_AUTOR]]`, `[[STEIN.FOTO_LIZENZ]]`, `[[STEIN.FOTO_LIZENZ_URL]]`
 - `[[STEIN.WIKIDATA_ID]]`, `[[STEIN.OSM_ID]]`, `[[STEIN.STATUS]]`, `[[STEIN.ZUSTAND]]`
 
 ---

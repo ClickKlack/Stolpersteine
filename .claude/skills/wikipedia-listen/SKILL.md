@@ -61,6 +61,24 @@ Jeden Befund einordnen:
   eintragen (`Nachname<TAB>Vorname wie in der DB<TAB>Begründung, Datum`), dann meldet die Prüfung sie nicht mehr.
   Zur Klärung die Biografie heranziehen: gespiegeltes PDF über `dokumente.spiegel_pfad` in
   `storage/spiegel/`, Text mit `pdftotext -layout`.
+- **Hinweis „verweist auf eine Wikipedia“**: Wikipedia-URL oder Interwiki-Link `[[:xx:…]]` in einem Feld
+  (meist aus `personen.biografie_kurz` oder `wikipedia_name`). Wartungsautoren entfernen das
+  („Wikipedia ist keine Quelle für Wikipedia“, „keine iw im Fließtext“) → in der DB ändern, z. B. in die
+  nicht exportierte Bemerkung verschieben; Personenartikel nur als deutsches Lemma (Rotlink erlaubt).
+
+### Massenhaft „FEHLT“ oder leere Namen („neue Zeile: ()“)
+
+Dann ist meist das Format der Live-Seite anders, nicht der Inhalt: Wartungsbearbeitung (Zusammenfassung
+oft nur „m“) über alle Listen. Erst prüfen, ob der Parser (`parse()` in `scripts/wiki-vergleich.py`) das
+Format versteht, und die fremde Bearbeitung normalisiert vergleichen (Parameter als Dict, `_` im Bildnamen =
+Leerzeichen, Leerraum ignorieren). Nur echte Inhaltsänderungen in die DB übernehmen.
+
+Der Export folgt bewusst den Wartungskonventionen, damit ein Upload sie nicht zurückdreht (Migration 037):
+Block-Format `{{Stolpersteinliste Tabellenzeile |Anker = …` / `|Bild = …` am Zeilenanfang, Bildname wie auf der
+Commons-Dateiseite (`[[STEIN.COMMONS_DATEI]]`), `{{Internetquelle |url=…}}`, Sortierschlüssel der Kategorien
+ohne Umlaute/ß nach Hilfe:Kategorien (`[[SEITE.STADTTEIL_SORTIERUNG]]`, „Bruckfeld“). Ändert eine
+Wartungsbearbeitung weitere Konventionen, im Export nachziehen statt beim Upload zurückdrehen.
+Harmlos und kein Grund zum Upload: fehlendes leeres `Anker` oder Leerzeichen am Zeilenende in alten Live-Ständen.
 
 ## 3. Ergebnis für den Nutzer
 
