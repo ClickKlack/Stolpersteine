@@ -315,13 +315,17 @@ Je Zeile: Eigenschaft, Soll-Wert mit Platzhaltern, Typ, Qualifikatoren, wer füh
 | Modus | Bedeutung |
 |---|---|
 | `ersetzen` | andere Werte der Eigenschaft werden entfernt (`P131`, `P625`, `P669`, …) |
-| `enthaelt` | Wert muss vorhanden sein, andere bleiben (`P31`, `P361` Projekt, `P793`) |
+| `enthaelt` | Wert muss vorhanden sein, andere bleiben (`P31`, `P361` Projekt, `P793`, `P973` Biografie) |
 | `menge` | nur Werte aus einer bekannten Menge werden verwaltet (`P361` Stadtteillisten, `P973` Listen-URLs; Biografie-Links bleiben) |
 
 Ein Feld, dessen Platzhalter alle leer sind, wird weder gesetzt noch angemahnt. `P276` steht nicht im Plan und wird ignoriert.
 Die Anschrift `P6375` setzt die App beim Anlegen als reine Adresse („Straße Nr“, PLZ als Qualifikator `P281`); im Abgleich
 ist sie ein Prüffeld mit Vergleich `adresse`: gleich, wenn „Straße Nr“ im Wikidata-Text steht (Zusätze wie „, Vorderseite“
 erlaubt). Die Lagebeschreibung des Verlegeorts geht als reiner Text nach `P2795` (Wegbeschreibung, DB führend).
+Die Biografie der Person (`personen.biografie_dokument_id`, Platzhalter `[[DOK.URL]]`, meist das PDF der Stadt) steht als
+`P973` mit Sprache `P407` Deutsch (Feld `P973_biografie`, Modus `enthaelt`, seit Migration 035). Dokumente der Stadt gelten
+unabhängig von der URL-Schreibweise als gleich (`/PDF/…?ObjSvrID=37&ObjID=41474` = `loadDocument.phtml?FID=37.41474.1`);
+weitere `P973`-Werte (z. B. Gedenkbuch des Bundesarchivs) bleiben stehen.
 
 **Labels, Beschreibungen, Aliasse** (de, en, fr; DB führend). Das Label ist der reine Name („Stolperstein für Dr. Max Kaufmann“,
 en „Stolperstein dedicated to …“, fr „Stolperstein à la mémoire de …“). Unterschieden wird über die Beschreibung mit Stadtteil wie in

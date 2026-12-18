@@ -8,8 +8,8 @@ namespace Stolpersteine\Tests\Support;
  * Fester Datensatz für den Wikidata-Abgleich: Steine in der DB und ein passender, zwischengespeicherter
  * Wikidata-Stand (Format von WikidataClient::kompakt). Jeder Fall kommt einmal vor:
  *
- *  ok          Stein, dessen Objekt in allen Feldern passt
- *  diff        Koordinate 500 m daneben, Label anders, anderes Bild, Wikipedia-URL fehlt, alte Stadtteilliste,
+ *  ok          Stein, dessen Objekt in allen Feldern passt (Biografie-PDF in anderer URL-Schreibweise)
+ *  diff        Koordinate 500 m daneben, Label anders, anderes Bild, Wikipedia-URL und Biografie-PDF fehlen, alte Stadtteilliste,
  *              OSM-Knoten nur in Wikidata, Verlegedatum nur in Wikidata
  *  akzeptiert  wie ok, aber anderes Bild – der Unterschied ist akzeptiert
  *  redirect    QID ist eine Weiterleitung
@@ -43,9 +43,10 @@ final class WikidataBeispiel
 
         $ids = [];
         $stein = function (string $k, string $vor, string $nach, array $d, ?string $personQid = null) use (&$ids): void {
+            $bio = isset($d['_bio']) ? Fabrik::dokument(['titel' => $nach . '.PDF', 'typ' => 'pdf', 'quelle_url' => $d['_bio']]) : null;
             $p = Fabrik::person(['vorname' => $vor, 'nachname' => $nach, 'wikidata_id_person' => $personQid,
-                'geburtsname' => $d['_geburtsname'] ?? null]);
-            unset($d['_geburtsname']);
+                'geburtsname' => $d['_geburtsname'] ?? null, 'biografie_dokument_id' => $bio]);
+            unset($d['_geburtsname'], $d['_bio']);
             $ids['p_' . $k] = $p;
             $ids[$k] = Fabrik::stein($d + ['person_id' => $p]);
         };
@@ -54,9 +55,11 @@ final class WikidataBeispiel
             'verlegeort_id' => $ort('10', 52.1300000, 11.6300000), 'wikidata_id_stein' => 'Q100',
             'inschrift' => "HIER WOHNTE\nMAX COHN\nJG. 1890", 'verlegedatum' => '2022-09-26',
             'wikimedia_commons' => 'Stolperstein Max Cohn.jpg', 'osm_id' => 111,
+            '_bio' => 'https://www.magdeburg.de/PDF/Cohn_Max.PDF?ObjSvrID=37&ObjID=41474&ObjLa=1&Ext=PDF',
         ], 'Q500');
         $stein('diff', 'Rosa', 'Blum', [
             'verlegeort_id' => $ort('11', 52.1310000, 11.6310000), 'wikidata_id_stein' => 'Q101', '_geburtsname' => 'Rose',
+            '_bio' => 'https://www.magdeburg.de/PDF/Blum_Rosa.PDF?ObjSvrID=698&ObjID=25141&ObjLa=1&Ext=PDF',
             'inschrift' => "HIER WOHNTE\nROSA BLUM", 'wikimedia_commons' => 'Stolperstein_Rosa_Blum.jpg',
         ]);
         $stein('akzeptiert', 'Kurt', 'Abel', [
@@ -73,6 +76,7 @@ final class WikidataBeispiel
         ]);
         $stein('neu', 'Paul', 'Brandt', [
             'verlegeort_id' => $ort('16', 52.1360000, 11.6360000, "vor dem [[Hundertwasserhaus Magdeburg|Hundertwasserhaus]]\nlinks vom Eingang"), 'inschrift' => "HIER WOHNTE\nPAUL BRANDT", 'verlegedatum' => '2026-10-20',
+            '_bio' => 'https://www.magdeburg.de/PDF/Brandt_Paul.PDF?ObjSvrID=698&ObjID=30000&ObjLa=1&Ext=PDF',
         ]);
         $stein('entwurf', 'Vera', 'Neu', ['verlegeort_id' => $ort('17', 52.137, 11.637), 'status' => 'neu', 'inschrift' => 'HIER WOHNTE VERA NEU']);
         $ids['schwelle'] = Fabrik::schwelle(['bezeichnung' => 'Landgericht Magdeburg', 'verlegeort_id' => $ort('18', 52.138, 11.638)]);
@@ -95,6 +99,9 @@ final class WikidataBeispiel
                 'P18'    => [self::text('Stolperstein_Max_Cohn.jpg')],
                 'P11693' => [self::text('111')],
                 'P547'   => [self::item('Q500')],
+                // Biografie in anderer Schreibweise derselben Datei, mit Sprache Deutsch → gleich
+                'P973'   => [self::text('https://de.wikipedia.org/wiki/Liste_der_Stolpersteine_in_Magdeburg-Altstadt'),
+                             self::text('https://www.magdeburg.de/loadDocument.phtml?FID=37.41474.1&Ext=PDF') + ['q' => ['P407' => [self::item('Q188')]]]],
                 'P793'   => [self::item('Q3010369', ['P585' => [self::zeit('+2022-09-26T00:00:00Z', 11)]])],
             ]),
             'Q101' => self::stein('Q101', 'Rosa Blum', 'Hier wohnte Rosa Blum', 52.1355, 11.6310, '11', [

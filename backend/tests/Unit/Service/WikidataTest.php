@@ -30,6 +30,11 @@ final class WikidataTest extends TestCase
         $this->assertSame('Stolperstein Max Cohn.jpg', W::commons('https://commons.wikimedia.org/wiki/File:Stolperstein_Max_Cohn.jpg'));
         $this->assertSame(W::url('https://de.wikipedia.org/wiki/Liste_der_Stolpersteine_in_Magdeburg-Br%C3%BCckfeld'),
             W::url('http://de.wikipedia.org/wiki/Liste der Stolpersteine in Magdeburg-Brückfeld'));
+        // Stadt-PDFs: zwei Schreibweisen derselben Datei
+        $this->assertSame(W::url('https://www.magdeburg.de/PDF/Wei%C3%9Fler_Friedrich.PDF?ObjSvrID=698&ObjID=25141&ObjLa=1&Ext=PDF'),
+            W::url('https://www.magdeburg.de/loadDocument.phtml?FID=698.25141.1&Ext=PDF'));
+        $this->assertNotSame(W::url('https://www.magdeburg.de/PDF/X.PDF?ObjSvrID=698&ObjID=25141&ObjLa=1&Ext=PDF'),
+            W::url('https://www.magdeburg.de/PDF/X.PDF?ObjSvrID=698&ObjID=26491&ObjLa=1&Ext=PDF'));
     }
 
     public function testAdresseEnthalten(): void

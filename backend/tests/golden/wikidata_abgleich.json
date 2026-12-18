@@ -31,6 +31,7 @@
         "P571": 1,
         "P625": 1,
         "P793": 1,
+        "P973_biografie": 1,
         "P973_liste": 1
     },
     "felder": {
@@ -123,6 +124,13 @@
                 "schluessel": "P973_liste",
                 "feld": "P973",
                 "name": "beschrieben in URL: Wikipedia-Liste",
+                "typ": "url",
+                "fuehrend": "db"
+            },
+            {
+                "schluessel": "P973_biografie",
+                "feld": "P973",
+                "name": "beschrieben in URL: Biografie der Stadt",
                 "typ": "url",
                 "fuehrend": "db"
             },
@@ -474,6 +482,11 @@
                     "soll": "https://de.wikipedia.org/wiki/Liste_der_Stolpersteine_in_Magdeburg-Altstadt"
                 },
                 {
+                    "s": "P973_biografie",
+                    "status": "leer",
+                    "soll": ""
+                },
+                {
                     "s": "P170",
                     "status": "gleich",
                     "soll": "Q195796"
@@ -667,6 +680,17 @@
                     ]
                 },
                 {
+                    "s": "P973_biografie",
+                    "status": "fehlt",
+                    "soll": "https://www.magdeburg.de/PDF/Blum_Rosa.PDF?ObjSvrID=698&ObjID=25141&ObjLa=1&Ext=PDF (P407: Q188)",
+                    "ist": [
+                        "https://www.magdeburg.de/biografie-blum.pdf"
+                    ],
+                    "qs": [
+                        "Q101|P973|\"https://www.magdeburg.de/PDF/Blum_Rosa.PDF?ObjSvrID=698&ObjID=25141&ObjLa=1&Ext=PDF\"|P407|Q188"
+                    ]
+                },
+                {
                     "s": "P170",
                     "status": "gleich",
                     "soll": "Q195796"
@@ -811,6 +835,7 @@
                 "LAST|P361|Q314003",
                 "LAST|P361|Q88065897",
                 "LAST|P973|\"https://de.wikipedia.org/wiki/Liste_der_Stolpersteine_in_Magdeburg-Altstadt\"",
+                "LAST|P973|\"https://www.magdeburg.de/PDF/Brandt_Paul.PDF?ObjSvrID=698&ObjID=30000&ObjLa=1&Ext=PDF\"|P407|Q188",
                 "LAST|P170|Q195796",
                 "LAST|P186|Q39782",
                 "LAST|P1476|de:\"Stolperstein für Paul Brandt\"",
@@ -913,6 +938,11 @@
                     "s": "P973_liste",
                     "status": "gleich",
                     "soll": "https://de.wikipedia.org/wiki/Liste_der_Stolpersteine_in_Magdeburg-Altstadt"
+                },
+                {
+                    "s": "P973_biografie",
+                    "status": "leer",
+                    "soll": ""
                 },
                 {
                     "s": "P170",
@@ -1095,6 +1125,11 @@
                     "soll": "https://de.wikipedia.org/wiki/Liste_der_Stolpersteine_in_Magdeburg-Altstadt"
                 },
                 {
+                    "s": "P973_biografie",
+                    "status": "leer",
+                    "soll": ""
+                },
+                {
                     "s": "P170",
                     "status": "gleich",
                     "soll": "Q195796"
@@ -1266,6 +1301,11 @@
                     "s": "P973_liste",
                     "status": "gleich",
                     "soll": "https://de.wikipedia.org/wiki/Liste_der_Stolpersteine_in_Magdeburg-Altstadt"
+                },
+                {
+                    "s": "P973_biografie",
+                    "status": "gleich",
+                    "soll": "https://www.magdeburg.de/PDF/Cohn_Max.PDF?ObjSvrID=37&ObjID=41474&ObjLa=1&Ext=PDF (P407: Q188)"
                 },
                 {
                     "s": "P170",
@@ -1448,6 +1488,11 @@
                     "s": "P973_liste",
                     "status": "gleich",
                     "soll": "https://de.wikipedia.org/wiki/Liste_der_Stolpersteine_in_Magdeburg-Altstadt"
+                },
+                {
+                    "s": "P973_biografie",
+                    "status": "leer",
+                    "soll": ""
                 },
                 {
                     "s": "P170",

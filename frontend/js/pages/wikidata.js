@@ -627,6 +627,7 @@ document.addEventListener('alpine:init', () => {
                     { key: '[[PERSON.VORNAME]]',     info: 'Vorname' },
                     { key: '[[PERSON.NACHNAME]]',    info: 'Nachname' },
                     { key: '[[PERSON.NAME_GEBURT]]', info: 'Titel Vorname Geburtsname (Alias Ade); leer ohne Geburtsname = Feld entfällt' },
+                    { key: '[[DOK.URL]]',            info: 'Quell-URL des Biografie-Dokuments der Person, z. B. PDF der Stadt (P973); leer = Feld entfällt' },
                 ]},
                 { gruppe: 'Ort', items: [
                     { key: '[[ORT.STRASSE]]',                 info: 'Straßenname (P6375 Anschrift)' },

@@ -1292,6 +1292,14 @@ class WikidataAbgleichService
     public static function url(string $t): string
     {
         $t = rawurldecode(trim($t));
+        // Dokumente der Stadt Magdeburg: /PDF/Name.PDF?ObjSvrID=37&ObjID=41474… und
+        // loadDocument.phtml?FID=37.41474.1 sind dieselbe Datei → Server- und Objektnummer zählen
+        if (preg_match('~^https?://(www\.)?magdeburg\.de/~i', $t)) {
+            if (preg_match('~[?&]FID=(\d+)\.(\d+)~i', $t, $m)
+                || (preg_match('~[?&]ObjSvrID=(\d+)~i', $t, $s) && preg_match('~[?&]ObjID=(\d+)~i', $t, $o) && ($m = [0, $s[1], $o[1]]))) {
+                return 'https://www.magdeburg.de/dokument/' . $m[1] . '.' . $m[2];
+            }
+        }
         $t = (string) preg_replace('~^http://~i', 'https://', $t);
         return str_replace(' ', '_', $t);
     }

@@ -115,6 +115,11 @@ final class WikidataAbgleichTest extends DbTestCase
         // Wikipedia-URL fehlt, Biografie-PDF bleibt unberührt
         $this->assertSame(['Q101|P973|"https://de.wikipedia.org/wiki/Liste_der_Stolpersteine_in_Magdeburg-Altstadt"'],
             $this->feld($d, 'P973_liste')['qs']);
+        // Biografie der Stadt fehlt: ergänzen (mit Sprache), fremdes PDF bleibt stehen
+        $this->assertSame(['Q101|P973|"https://www.magdeburg.de/PDF/Blum_Rosa.PDF?ObjSvrID=698&ObjID=25141&ObjLa=1&Ext=PDF"|P407|Q188'],
+            $this->feld($d, 'P973_biografie')['qs']);
+        // „ok“: dieselbe Datei als loadDocument.phtml?FID=37.41474.1 gilt als vorhanden
+        $this->assertSame('gleich', $this->feld($ok, 'P973_biografie')['status']);
         // Bild: „prüfen“ – beide Richtungen; Unterstriche gelten als Leerzeichen
         $p18 = $this->feld($d, 'P18');
         $this->assertSame('abweichend', $p18['status']);
@@ -156,6 +161,7 @@ final class WikidataAbgleichTest extends DbTestCase
         $this->assertSame('CREATE', $neu['anlage_qs'][0]);
         $this->assertContains('LAST|P793|Q3010369|P585|+2026-10-20T00:00:00Z/11', $neu['anlage_qs']);
         $this->assertContains('LAST|P361|' . WikidataBeispiel::LISTE_ALTSTADT, $neu['anlage_qs']);
+        $this->assertContains('LAST|P973|"https://www.magdeburg.de/PDF/Brandt_Paul.PDF?ObjSvrID=698&ObjID=30000&ObjLa=1&Ext=PDF"|P407|Q188', $neu['anlage_qs']);
         $this->assertNull($this->stein($r, 'entwurf')['anlage_qs'], 'nicht freigegeben → keine Anlage');
         $this->assertContains('LAST|P31|Q43638585', $this->stein($r, 'schwelle')['anlage_qs']);
 
