@@ -199,21 +199,26 @@ document.addEventListener('alpine:init', () => {
         },
 
         /**
-         * Tag-Zeilen eines Steins: nur Unterschiede (bzw. das gewählte Attribut) oder alle.
-         * Tags, die die Datei entfernt (fremd + „entfernen“), stehen immer dabei – auch beim Attributfilter.
-         * Mit Attributfilter: nur die gewählten Attribute.
+         * Tag-Zeilen eines Steins: alles, was die .osm-Datei an diesem Knoten ändert (Position, abweichende
+         * Tags, bei „entfernen“ auch fremde Tags) – oder mit „nur Unterschiede“ aus alle Tags.
+         * Der Attributfilter wählt nur die Steine aus; seine Attribute werden hervorgehoben (tagGefiltert).
          */
         sichtbareTags(s) {
             const diffs = s.tag_diffs || [];
             if (!this.nurUnterschiede) return diffs;
             const pos = this.attribute(s).includes('position');
             return diffs.filter(d => {
-                const alle = !this.attributFilter.length;
-                if (d.tag === 'lat' || d.tag === 'lon') return pos && (alle || this.attributGewaehlt('position'));
+                if (d.tag === 'lat' || d.tag === 'lon') return pos;
                 if (d.gleich || d.ignoriert) return false;
-                if (d.fremd) return this.fremdeTags === 'entfernen' || this.attributGewaehlt(d.tag);
-                return alle || this.attributGewaehlt(d.tag);
+                if (d.fremd) return this.fremdeTags === 'entfernen';
+                return true;
             });
+        },
+
+        /** Gehört die Zeile zu einem Attribut aus dem Filter? */
+        tagGefiltert(d) {
+            if (!this.attributFilter.length) return false;
+            return this.attributGewaehlt(d.tag === 'lat' || d.tag === 'lon' ? 'position' : d.tag);
         },
 
         /** Was mit einem Tag in der Datei passiert */
@@ -224,10 +229,11 @@ document.addEventListener('alpine:init', () => {
         },
 
         tagKlasse(d) {
-            if (d.ignoriert || (d.fremd && this.fremdeTags === 'behalten')) return 'wd-leer';
-            if (d.gleich) return '';
-            if (d.fremd) return 'wd-abweichend';
-            return d.in_osm ? 'wd-abweichend' : 'wd-fehlt';
+            const markiert = this.tagGefiltert(d) ? ' osm-gefiltert' : '';
+            if (d.ignoriert || (d.fremd && this.fremdeTags === 'behalten')) return 'wd-leer' + markiert;
+            if (d.gleich) return markiert.trim();
+            if (d.fremd) return 'wd-abweichend' + markiert;
+            return (d.in_osm ? 'wd-abweichend' : 'wd-fehlt') + markiert;
         },
 
         abstandText(s) {

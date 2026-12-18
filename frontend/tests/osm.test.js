@@ -94,27 +94,34 @@ describe('OSM-Abgleich: Filter', () => {
         expect(seite.gefilterteSteine().map(s => s.lokal_id)).toEqual([5]);
     });
 
-    it('zeigt beim Attributfilter nur dieses Tag', () => {
-        seite.attributUmschalten('wikidata');
-        expect(seite.sichtbareTags(seite.daten.steine[0]).map(d => d.tag)).toEqual(['wikidata']);
-        seite.nurUnterschiede = false;
-        expect(seite.sichtbareTags(seite.daten.steine[0])).toHaveLength(4);
-    });
-
-    it('zeigt bei mehreren Attributen alle gewählten Tags und behält Gewähltes in der Liste', () => {
+    it('zeigt alle Änderungen des Knotens, der Attributfilter wählt nur Steine und markiert', () => {
         const stein = seite.daten.steine[0];
         stein.geaenderte_attribute = ['wikidata', 'name'];
         stein.tag_diffs[2] = diff('name', 'Dr. Max Cohn', 'Max Cohn');
         seite.attributUmschalten('wikidata');
-        seite.attributUmschalten('name');
         expect(seite.sichtbareTags(stein).map(d => d.tag)).toEqual(['name', 'wikidata']);
+        expect(seite.tagKlasse(stein.tag_diffs[3])).toBe('wd-abweichend osm-gefiltert');
+        expect(seite.tagKlasse(stein.tag_diffs[2])).toBe('wd-abweichend');
+        seite.nurUnterschiede = false;
+        expect(seite.sichtbareTags(stein)).toHaveLength(4);
+    });
+
+    it('markiert bei „position“ die Koordinaten', () => {
+        seite.attributUmschalten('position');
+        expect(seite.tagGefiltert(diff('lat', '1', '2'))).toBe(true);
+        expect(seite.tagGefiltert(diff('wikidata', 'Q1', 'Q2'))).toBe(false);
+    });
+
+    it('behält gewählte Attribute in der Liste', () => {
+        seite.attributUmschalten('wikidata');
+        seite.attributUmschalten('name');
         seite.stadtteilFilter = '9';
         expect(seite.attributOptionen().map(o => o.a)).toEqual(['name', 'wikidata']);
         seite.attributeLeeren();
         expect(seite.attributText()).toBe('Alle Attribute');
     });
 
-    it('zeigt Tags, die entfernt werden, auch beim Attributfilter', () => {
+    it('zeigt Tags, die entfernt werden, nur beim Entfernen', () => {
         const stein = seite.daten.steine[0];
         stein.tag_diffs.push(diff('wikipedia', null, 'de:Max Cohn', { fremd: true }));
         stein.fremde_attribute = ['wikipedia'];
