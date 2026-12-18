@@ -73,14 +73,19 @@ describe('OSM-Abgleich: Filter', () => {
         seite.ansichtWaehlen('neu');
         expect(seite.gefilterteSteine().map(s => s.lokal_id)).toEqual([3, 4]);
 
-        seite.attributWaehlen('wikidata');
+        seite.attributUmschalten('wikidata');
         expect(seite.ansicht).toBe('geaendert');
         expect(seite.gefilterteSteine().map(s => s.lokal_id)).toEqual([1]);
-        seite.attributWaehlen('position');
+        seite.attributUmschalten('wikidata');
+        seite.attributUmschalten('position');
         expect(seite.gefilterteSteine()).toEqual([]);
+        seite.attributUmschalten('wikidata');
+        expect(seite.attributFilter).toEqual(['position', 'wikidata']);
+        expect(seite.attributText()).toBe('Position (lat/lon), wikidata');
+        expect(seite.gefilterteSteine().map(s => s.lokal_id)).toEqual([1]);
 
         seite.ansichtWaehlen('fehlend');
-        expect(seite.attributFilter).toBe('');
+        expect(seite.attributFilter).toEqual([]);
         seite.ansichtWaehlen('alle');
         seite.stadtteilFilter = '9';
         expect(seite.gefilterteSteine().map(s => s.lokal_id)).toEqual([2]);
@@ -90,17 +95,30 @@ describe('OSM-Abgleich: Filter', () => {
     });
 
     it('zeigt beim Attributfilter nur dieses Tag', () => {
-        seite.attributWaehlen('wikidata');
+        seite.attributUmschalten('wikidata');
         expect(seite.sichtbareTags(seite.daten.steine[0]).map(d => d.tag)).toEqual(['wikidata']);
         seite.nurUnterschiede = false;
         expect(seite.sichtbareTags(seite.daten.steine[0])).toHaveLength(4);
+    });
+
+    it('zeigt bei mehreren Attributen alle gewählten Tags und behält Gewähltes in der Liste', () => {
+        const stein = seite.daten.steine[0];
+        stein.geaenderte_attribute = ['wikidata', 'name'];
+        stein.tag_diffs[2] = diff('name', 'Dr. Max Cohn', 'Max Cohn');
+        seite.attributUmschalten('wikidata');
+        seite.attributUmschalten('name');
+        expect(seite.sichtbareTags(stein).map(d => d.tag)).toEqual(['name', 'wikidata']);
+        seite.stadtteilFilter = '9';
+        expect(seite.attributOptionen().map(o => o.a)).toEqual(['name', 'wikidata']);
+        seite.attributeLeeren();
+        expect(seite.attributText()).toBe('Alle Attribute');
     });
 
     it('zeigt Tags, die entfernt werden, auch beim Attributfilter', () => {
         const stein = seite.daten.steine[0];
         stein.tag_diffs.push(diff('wikipedia', null, 'de:Max Cohn', { fremd: true }));
         stein.fremde_attribute = ['wikipedia'];
-        seite.attributWaehlen('wikidata');
+        seite.attributUmschalten('wikidata');
         expect(seite.sichtbareTags(stein).map(d => d.tag)).toEqual(['wikidata']);
         seite.fremdeTagsSetzen('entfernen');
         expect(seite.sichtbareTags(stein).map(d => d.tag)).toEqual(['wikidata', 'wikipedia']);

@@ -4305,14 +4305,24 @@
                                                     <option :value="st.id" x-text="st.name"></option>
                                                 </template>
                                             </select>
-                                            <select :value="attributFilter" @change="attributWaehlen($event.target.value)" style="margin:0;"
-                                                    x-show="ansicht === 'geaendert' || ansicht === 'alle'"
-                                                    title="Nur Steine, bei denen dieses Attribut abweicht">
-                                                <option value="">Alle Attribute</option>
-                                                <template x-for="o in attributOptionen()" :key="o.a">
-                                                    <option :value="o.a" x-text="o.label + ' (' + o.n + ')'" :selected="attributFilter === o.a"></option>
-                                                </template>
-                                            </select>
+                                            <details class="dropdown osm-attribute" x-show="ansicht === 'geaendert' || ansicht === 'alle'"
+                                                     title="Nur Steine, die bei mindestens einem der gewählten Attribute abweichen">
+                                                <summary x-text="attributText()"></summary>
+                                                <ul>
+                                                    <li x-show="attributFilter.length">
+                                                        <a href="#" @click.prevent="attributeLeeren()">Alle Attribute (Auswahl aufheben)</a>
+                                                    </li>
+                                                    <template x-for="o in attributOptionen()" :key="o.a">
+                                                        <li>
+                                                            <label>
+                                                                <input type="checkbox" :checked="attributGewaehlt(o.a)" @change="attributUmschalten(o.a)">
+                                                                <span x-text="o.label + ' (' + o.n + ')'"></span>
+                                                            </label>
+                                                        </li>
+                                                    </template>
+                                                    <li x-show="!attributOptionen().length"><small class="wd-hinweis">Keine geänderten Attribute.</small></li>
+                                                </ul>
+                                            </details>
                                             <input type="search" x-model.debounce.300ms="suche" placeholder="Name, Adresse, OSM-ID, S123" style="margin:0;">
                                             <label style="margin:0; white-space:nowrap; font-size:0.85rem;">
                                                 <input type="checkbox" x-model="nurUnterschiede"> nur Unterschiede zeigen
@@ -4363,7 +4373,7 @@
                                                     <a x-show="s.osm_id" :href="'https://www.openstreetmap.org/node/' + s.osm_id" target="_blank" rel="noopener" @click.stop x-text="'OSM ' + s.osm_id"></a>
                                                 </header>
 
-                                                <div x-show="!!aufgeklappt[s.lokal_id] || (!!attributFilter && nurUnterschiede)" class="wd-inhalt">
+                                                <div x-show="!!aufgeklappt[s.lokal_id] || (attributFilter.length > 0 && nurUnterschiede)" class="wd-inhalt">
                                                     <div class="wd-links">
                                                         <a href="#" @click.prevent="steinOeffnen(s.lokal_id)" x-text="'Stein S' + s.lokal_id + ' bearbeiten'"></a>
                                                         <span class="wd-hinweis" x-show="s.osm_id_lokal" x-text="'OSM-ID in der DB: ' + s.osm_id_lokal"></span>

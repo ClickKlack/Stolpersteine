@@ -13,7 +13,7 @@ document.addEventListener('alpine:init', () => {
         neuLaden: false,
         fehler: null,
         ansicht: 'geaendert',
-        attributFilter: '',
+        attributFilter: [],       // gewählte Attribute (Stein weicht bei mindestens einem ab)
         stadtteilFilter: '',
         suche: '',
         nurUnterschiede: true,
@@ -130,20 +130,42 @@ document.addEventListener('alpine:init', () => {
                 if (this.kategorie(s) !== 'geaendert') continue;
                 for (const a of this.attribute(s)) n[a] = (n[a] || 0) + 1;
             }
+            // gewählte Attribute bleiben in der Liste, auch wenn sie (z. B. im Stadtteil) gerade nicht vorkommen
+            for (const a of this.attributFilter) if (!(a in n)) n[a] = 0;
             return Object.entries(n)
-                .map(([a, anzahl]) => ({ a, n: anzahl, label: a === 'position' ? 'Position (lat/lon)' : a }))
+                .map(([a, anzahl]) => ({ a, n: anzahl, label: this.attributLabel(a) }))
                 .sort((x, y) => y.n - x.n || x.a.localeCompare(y.a));
         },
 
-        /** Ein Attribut gibt es nur bei geänderten Steinen: Ansicht mitziehen */
-        attributWaehlen(a) {
-            this.attributFilter = a;
-            if (a) this.ansicht = 'geaendert';
+        attributLabel(a) {
+            return a === 'position' ? 'Position (lat/lon)' : a;
+        },
+
+        attributGewaehlt(a) {
+            return this.attributFilter.includes(a);
+        },
+
+        /** Attribut an- bzw. abwählen; Attribute gibt es nur bei geänderten Steinen: Ansicht mitziehen */
+        attributUmschalten(a) {
+            this.attributFilter = this.attributGewaehlt(a)
+                ? this.attributFilter.filter(x => x !== a)
+                : [...this.attributFilter, a];
+            if (this.attributFilter.length && this.ansicht !== 'alle') this.ansicht = 'geaendert';
+        },
+
+        attributeLeeren() {
+            this.attributFilter = [];
+        },
+
+        attributText() {
+            const f = this.attributFilter;
+            if (!f.length) return 'Alle Attribute';
+            return f.length <= 2 ? f.map(a => this.attributLabel(a)).join(', ') : f.length + ' Attribute';
         },
 
         ansichtWaehlen(v) {
             this.ansicht = v;
-            if (v !== 'geaendert' && v !== 'alle') this.attributFilter = '';
+            if (v !== 'geaendert' && v !== 'alle') this.attributFilter = [];
         },
 
         trifftSuche(text) {
@@ -156,7 +178,7 @@ document.addEventListener('alpine:init', () => {
             return this.daten.steine.filter(s => {
                 if (!this.imStadtteil(s)) return false;
                 if (this.ansicht !== 'alle' && this.kategorie(s) !== this.ansicht) return false;
-                if (this.attributFilter && !this.attribute(s).includes(this.attributFilter)) return false;
+                if (this.attributFilter.length && !this.attribute(s).some(a => this.attributGewaehlt(a))) return false;
                 return this.trifftSuche(s.person + ' ' + s.adresse + ' ' + (s.osm_id || '') + ' ' + (s.osm_id_lokal || '') + ' S' + s.lokal_id);
             });
         },
@@ -179,16 +201,18 @@ document.addEventListener('alpine:init', () => {
         /**
          * Tag-Zeilen eines Steins: nur Unterschiede (bzw. das gewählte Attribut) oder alle.
          * Tags, die die Datei entfernt (fremd + „entfernen“), stehen immer dabei – auch beim Attributfilter.
+         * Mit Attributfilter: nur die gewählten Attribute.
          */
         sichtbareTags(s) {
             const diffs = s.tag_diffs || [];
             if (!this.nurUnterschiede) return diffs;
             const pos = this.attribute(s).includes('position');
             return diffs.filter(d => {
-                if (d.tag === 'lat' || d.tag === 'lon') return pos && (!this.attributFilter || this.attributFilter === 'position');
+                const alle = !this.attributFilter.length;
+                if (d.tag === 'lat' || d.tag === 'lon') return pos && (alle || this.attributGewaehlt('position'));
                 if (d.gleich || d.ignoriert) return false;
-                if (d.fremd) return this.fremdeTags === 'entfernen' || this.attributFilter === d.tag;
-                return !this.attributFilter || this.attributFilter === d.tag;
+                if (d.fremd) return this.fremdeTags === 'entfernen' || this.attributGewaehlt(d.tag);
+                return alle || this.attributGewaehlt(d.tag);
             });
         },
 
