@@ -33,7 +33,7 @@ final class RoutenRauchTest extends ApiTestCase
             '/suche?q=Cohn',
             '/wikipedia/pruefen-bestand',
             '/export/wikipedia?stadtteil_id={altstadt}', '/export/wikipedia/diff?stadtteil_id={altstadt}',
-            '/export/osm?stadtteil_id={altstadt}', '/export/osm/diff?stadtteil_id={altstadt}',
+            '/export/osm?stadtteil_id={altstadt}', '/export/osm/diff',
             '/templates', '/templates/1',
             '/adressen/strassen?q=Breit', '/adressen/stadtteile', '/adressen/staedte', '/adressen/staedte/{stadt}',
             '/adressen/alle-stadtteile', '/adressen/alle-stadtteile/{altstadt}', '/adressen/alle-strassen',
@@ -50,7 +50,7 @@ final class RoutenRauchTest extends ApiTestCase
         foreach ([
             '/verlegeort-fotos/{foto_breiter_weg}/vergleich', '/stolpersteine/{s_cohn_max}/foto/vergleich',
             '/commons-abgleich/stein/{s_cohn_max}', '/commons-upload/stein/{s_cohn_max}',
-            '/export/osm/diff?stadtteil_id={altstadt}',
+            '/export/osm/diff',
         ] as $netz) {
             $faelle[$netz] = [$netz, [502]];
         }

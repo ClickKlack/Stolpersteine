@@ -20,12 +20,37 @@ final class ExportGoldenMasterTest extends DbTestCase
 
     private array $id;
     private ExportServiceOhneNetz $export;
+    private string $osmStand;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->id     = Beispieldaten::anlegen();
-        $this->export = new ExportServiceOhneNetz();
+        $this->id       = Beispieldaten::anlegen();
+        $this->osmStand = sys_get_temp_dir() . '/osm-stand-' . bin2hex(random_bytes(4)) . '.json';
+        $this->export   = new ExportServiceOhneNetz($this->osmStand);
+    }
+
+    protected function tearDown(): void
+    {
+        @unlink($this->osmStand);
+        parent::tearDown();
+    }
+
+    /** Gespeicherten OSM-Stand schreiben (wie nach „Neu von OpenStreetMap laden“) */
+    private function standSchreiben(array $knoten, string $geladen = '2026-12-18T10:00:00+01:00'): void
+    {
+        file_put_contents($this->osmStand, json_encode(['geladen_am' => $geladen, 'abfrage' => 'test', 'knoten' => $knoten]));
+    }
+
+    /** Eintrag eines Steins aus dem OSM-Abgleich */
+    private static function steinImAbgleich(array $r, int $id): ?array
+    {
+        foreach ($r['steine'] as $s) {
+            if ($s['lokal_id'] === $id) {
+                return $s;
+            }
+        }
+        return null;
     }
 
     public function testWikipediaStadtteilliste(): void
@@ -95,13 +120,14 @@ final class ExportGoldenMasterTest extends DbTestCase
             'id' => 900000001, 'version' => 7, 'lat' => 52.1301, 'lon' => 11.6391,
             'tags' => ['historic' => 'memorial', 'memorial' => 'stolperstein', 'name' => 'Max Cohn'],
         ];
-        $xml = $this->export->osmDatei(null);
-        $this->assertStringContainsString("<node id='900000001' action='modify' version='7'", $xml);
+        $r = $this->export->osmDatei();
+        $this->assertStringContainsString("<node id='900000001' action='modify' version='7'", $r['xml']);
         $this->assertSame(['osm:900000001'], $this->export->aufrufe);
-        $this->assertGolden('osm_datei.osm', $xml);
+        $this->assertSame(0, $r['veraltet'], 'Ohne gespeicherten Stand nichts zu vergleichen');
+        $this->assertGolden('osm_datei.osm', $r['xml']);
     }
 
-    public function testOsmIgnorierteTagsBleibenErhalten(): void
+    public function testOsmIgnorierteUndFremdeTags(): void
     {
         $export = $this->export->osmExport(null);
         foreach ($export['steine'] as $s) {
@@ -113,33 +139,145 @@ final class ExportGoldenMasterTest extends DbTestCase
             'tags' => ['historic' => 'memorial', 'memorial' => 'stolperstein', 'name' => 'Max Cohn',
                        'object:street' => 'Fremde Straße', 'memorial:addr' => 'Irgendwo 1', 'fixme' => 'weg damit'],
         ];
-        $xml = $this->export->osmDatei(null);
-        $this->assertStringContainsString("<tag k='object:street' v='Fremde Straße'/>", $xml);
-        $this->assertStringContainsString("<tag k='memorial:addr' v='Irgendwo 1'/>", $xml);
-        $this->assertStringNotContainsString('fixme', $xml, 'Nicht ignorierte fremde Tags fallen weg');
+        $entfernen = $this->export->osmDatei(fremdeBehalten: false)['xml'];
+        $this->assertStringContainsString("<tag k='object:street' v='Fremde Straße'/>", $entfernen);
+        $this->assertStringContainsString("<tag k='memorial:addr' v='Irgendwo 1'/>", $entfernen);
+        $this->assertStringNotContainsString('fixme', $entfernen, 'Fremde Tags fallen beim Entfernen weg');
 
-        // Diff: ignorierte Tags werden angezeigt, zählen aber nicht als Unterschied
+        $behalten = $this->export->osmDatei()['xml'];
+        $this->assertStringContainsString("<tag k='fixme' v='weg damit'/>", $behalten, 'Standard: fremde Tags bleiben');
+        $this->assertStringContainsString("<tag k='object:street' v='Fremde Straße'/>", $behalten);
+
+        // Abgleich: ignorierte Tags werden angezeigt, zählen aber weder als Änderung noch als fremd
         $max = array_values(array_filter($export['steine'], fn($s) => $s['osm_id'] === 900000001))[0];
-        $this->export->overpass = [[
-            'id' => 900000001, 'lat' => $max['koordinaten']['lat'], 'lon' => $max['koordinaten']['lon'],
-            'tags' => $max['tags'] + ['object:street' => 'Fremde Straße'],
-        ]];
-        $r = $this->export->osmDiff(null);
-        $g = array_values(array_filter($r['gematchte'], fn($g) => $g['osm_id'] === 900000001))[0];
+        $this->standSchreiben([[
+            'id' => 900000001, 'version' => 7, 'lat' => $max['koordinaten']['lat'], 'lon' => $max['koordinaten']['lon'],
+            'tags' => $max['tags'] + ['object:street' => 'Fremde Straße', 'fixme' => 'weg damit'],
+        ]]);
+        $g = self::steinImAbgleich($this->export->osmDiff(), $this->id['s_cohn_max']);
         $diff = array_column($g['tag_diffs'], null, 'tag');
         $this->assertTrue($diff['object:street']['ignoriert']);
-        $this->assertFalse($g['hat_unterschiede']);
+        $this->assertFalse($diff['object:street']['fremd']);
+        $this->assertTrue($diff['fixme']['fremd']);
+        $this->assertSame('abgleich', $g['kategorie']);
+        $this->assertSame([], $g['geaenderte_attribute']);
+        $this->assertSame(['fixme'], $g['fremde_attribute']);
+    }
+
+    public function testOsmDateiNurFremdeTagsUnveraendert(): void
+    {
+        $max = array_values(array_filter($this->export->osmExport(null)['steine'], fn($s) => $s['osm_id'] === 900000001))[0];
+        $this->export->osmKnoten[900000001] = [
+            'id' => 900000001, 'version' => 3, 'lat' => $max['koordinaten']['lat'], 'lon' => $max['koordinaten']['lon'],
+            'tags' => $max['tags'] + ['note' => 'von jemand anderem'],
+        ];
+        $behalten = $this->export->osmDatei([$this->id['s_cohn_max']]);
+        $this->assertStringContainsString("<node id='900000001' version='3'", $behalten['xml'], 'Nichts zu ändern: kein modify');
+        $this->assertSame(1, $behalten['zaehler']['unveraendert']);
+
+        $entfernen = $this->export->osmDatei([$this->id['s_cohn_max']], false);
+        $this->assertStringContainsString("<node id='900000001' action='modify' version='3'", $entfernen['xml']);
+        $this->assertStringNotContainsString("k='note'", $entfernen['xml']);
+    }
+
+    public function testOsmDateiAuswahl(): void
+    {
+        $this->standSchreiben([['id' => 900000001, 'version' => 7, 'lat' => 52.1301234, 'lon' => 11.6391234, 'tags' => []]]);
+        $this->export->osmKnoten[900000001] = [
+            'id' => 900000001, 'version' => 8, 'lat' => 52.1301234, 'lon' => 11.6391234, 'tags' => ['memorial' => 'stolperstein'],
+        ];
+        $r = $this->export->osmDatei([$this->id['s_cohn_max'], $this->id['s_oelze'], $this->id['s_verborgen'], $this->id['s_abel']]);
+
+        $this->assertSame(2, substr_count($r['xml'], '<node '), 'Nur Max (vorhanden) und Ölze (neu); nicht freigegeben und Gedenkeintrag fehlen');
+        $this->assertStringContainsString("<node id='900000001' action='modify' version='8'", $r['xml']);
+        $this->assertStringContainsString("<node id='-1' action='modify'", $r['xml']);
+        $this->assertStringContainsString('Ölze', $r['xml']);
+        $this->assertStringNotContainsString('Rosa', $r['xml']);
+        $this->assertSame(['neu' => 1, 'geaendert' => 1, 'unveraendert' => 0, 'osm_fehlt' => 0, 'ohne_koordinaten' => 0], $r['zaehler']);
+        $this->assertSame(1, $r['veraltet'], 'Version 8 ist neuer als der gespeicherte Stand (7)');
+        $this->assertSame(['osm:900000001'], $this->export->aufrufe, 'Overpass wird für die Datei nicht gebraucht');
+    }
+
+    public function testOsmStandAusDateiOhneOverpass(): void
+    {
+        $this->standSchreiben([['id' => 900000001, 'version' => 1, 'lat' => 52.1301234, 'lon' => 11.6391234, 'tags' => ['memorial' => 'stolperstein']]]);
+        $r = $this->export->osmDiff();
+        $this->assertSame([], $this->export->aufrufe);
+        $this->assertSame(['geladen_am' => '2026-12-18T10:00:00+01:00', 'knoten' => 1], $r['stand']);
+    }
+
+    public function testOsmStandNeuLaden(): void
+    {
+        $this->export->overpass = [['id' => 900000009, 'version' => 2, 'lat' => 52.2, 'lon' => 11.7, 'tags' => ['memorial' => 'stolperstein']]];
+        $r = $this->export->osmDiff();
+        $this->assertSame(['overpass'], $this->export->aufrufe, 'Ohne Stand wird er geholt');
+        $this->assertFileExists($this->osmStand);
+        $this->assertSame(1, $r['stand']['knoten']);
+        $this->assertSame(900000009, json_decode((string) file_get_contents($this->osmStand), true)['knoten'][0]['id']);
+
+        $this->export->osmDiff();
+        $this->assertSame(['overpass'], $this->export->aufrufe, 'Danach aus der Datei');
+        $this->export->osmDiff(true);
+        $this->assertSame(['overpass', 'overpass'], $this->export->aufrufe, 'neu=true lädt immer');
     }
 
     public function testOsmDiff(): void
     {
-        $this->export->overpass = [
-            ['id' => 900000001, 'lat' => 52.1301234, 'lon' => 11.6391234, 'tags' => ['memorial' => 'stolperstein', 'name' => 'Max Cohn']],
-            ['id' => 900000002, 'lat' => 52.1350001, 'lon' => 11.6400001, 'tags' => ['memorial' => 'stolperstein', 'name' => 'Ännchen Ölze']],
-            ['id' => 900000003, 'lat' => 52.2000000, 'lon' => 11.7000000, 'tags' => ['memorial' => 'stolperstein', 'name' => 'Unbekannt']],
-        ];
-        $r = $this->export->osmDiff($this->id['altstadt']);
-        $this->assertGolden('osm_diff_altstadt.json', self::json($r));
+        $this->standSchreiben([
+            ['id' => 900000001, 'version' => 4, 'lat' => 52.1301234, 'lon' => 11.6391234, 'tags' => ['memorial' => 'stolperstein', 'name' => 'Max Cohn', 'fixme' => 'prüfen']],
+            ['id' => 900000002, 'version' => 1, 'lat' => 52.1350001, 'lon' => 11.6400001, 'tags' => ['memorial' => 'stolperstein', 'name' => 'Ännchen Ölze']],
+            ['id' => 900000003, 'version' => 1, 'lat' => 52.2000000, 'lon' => 11.7000000, 'tags' => ['memorial' => 'stolperstein', 'name' => 'Unbekannt']],
+        ]);
+        $r = $this->export->osmDiff();
+
+        $kat = [];
+        foreach ($r['steine'] as $s) {
+            $kat[$s['lokal_id']] = $s['kategorie'];
+        }
+        $this->assertSame('abgleich', $kat[$this->id['s_cohn_max']]);
+        $this->assertSame('zuordnen', $kat[$this->id['s_oelze']]);
+        $this->assertSame('neu', $kat[$this->id['s_cohn_rosa']]);
+        $this->assertSame('neu', $kat[$this->id['s_schwelle']]);
+        $this->assertArrayNotHasKey($this->id['s_verborgen'], $kat, 'Nicht freigegeben gehört nicht in die Steinliste');
+        $this->assertArrayNotHasKey($this->id['s_abel'], $kat, 'Gedenkeintrag ohne Stein');
+
+        $max = self::steinImAbgleich($r, $this->id['s_cohn_max']);
+        $this->assertContains('wikidata', $max['geaenderte_attribute']);
+        $this->assertContains('name', $max['geaenderte_attribute'], 'Dr. Max Cohn ≠ Max Cohn');
+        $this->assertNotContains('memorial', $max['geaenderte_attribute'], 'memorial ist gleich');
+        $this->assertNotContains('position', $max['geaenderte_attribute']);
+        $this->assertSame(['fixme'], $max['fremde_attribute']);
+        $this->assertTrue(self::steinImAbgleich($r, $this->id['s_oelze'])['sicher']);
+        $this->assertSame(1, $r['zusammenfassung']['nur_osm']);
+        $this->assertSame(1, $r['zusammenfassung']['uebernehmbar']);
+
+        $this->assertGolden('osm_diff.json', self::json($r));
+    }
+
+    public function testOsmFehlendMitUndOhneKandidat(): void
+    {
+        // Knoten der osm_id fehlt im Stand, kein anderer passt
+        $this->standSchreiben([]);
+        $max = self::steinImAbgleich($this->export->osmDiff(), $this->id['s_cohn_max']);
+        $this->assertSame('fehlend', $max['kategorie']);
+        $this->assertArrayNotHasKey('kandidat', $max);
+
+        // Ein anderer Knoten mit gleichem Wikidata-Tag: als Kandidat angeboten, Kategorie bleibt „fehlend“
+        $this->standSchreiben([['id' => 900000077, 'version' => 1, 'lat' => 52.1301234, 'lon' => 11.6391234,
+            'tags' => ['memorial' => 'stolperstein', 'wikidata' => 'Q3000001']]]);
+        $max = self::steinImAbgleich($this->export->osmDiff(), $this->id['s_cohn_max']);
+        $this->assertSame('fehlend', $max['kategorie']);
+        $this->assertSame(900000077, $max['kandidat']['osm_id']);
+        $this->assertSame('wikidata', $max['kandidat']['match_typ']);
+        $this->assertFalse($max['kandidat']['sicher'], 'Stein hat schon eine osm_id: nur einzeln übernehmen');
+    }
+
+    public function testOsmPositionAlsAttribut(): void
+    {
+        $this->standSchreiben([['id' => 900000001, 'version' => 1, 'lat' => 52.1302, 'lon' => 11.6391234, 'tags' => []]]);
+        $max = self::steinImAbgleich($this->export->osmDiff(), $this->id['s_cohn_max']);
+        $this->assertSame('position', $max['geaenderte_attribute'][0]);
+        $this->assertGreaterThan(5, $max['koordinaten']['abstand_m']);
     }
 
     public function testOsmSchwelleNurMitSchwellenknoten(): void
@@ -156,22 +294,22 @@ final class ExportGoldenMasterTest extends DbTestCase
         // an der Schwelle: kein Match, weil der memorial-Typ nicht passt
         $lat = $eintrag['koordinaten']['lat'];
         $lon = $eintrag['koordinaten']['lon'];
-        $this->export->overpass = [];
-        $knoten = 900000100;
+        $knoten = [];
+        $nr = 900000100;
         foreach ($export['steine'] as $s) {
             if ($s['lokal_id'] !== $schwelle && $s['koordinaten']['lat'] !== null) {
-                $this->export->overpass[] = ['id' => $knoten++, 'lat' => $s['koordinaten']['lat'], 'lon' => $s['koordinaten']['lon'], 'tags' => $s['tags']];
+                $knoten[] = ['id' => $nr++, 'lat' => $s['koordinaten']['lat'], 'lon' => $s['koordinaten']['lon'], 'tags' => $s['tags']];
             }
         }
-        $this->export->overpass[] = ['id' => 900000011, 'lat' => $lat, 'lon' => $lon, 'tags' => ['memorial' => 'stolperstein', 'name' => 'Irgendwer']];
-        $ids = fn(array $liste) => array_map(fn($g) => $g['lokal']['lokal_id'] ?? $g['lokal_id'] ?? null, $liste);
-        $r = $this->export->osmDiff($this->id['altstadt']);
-        $this->assertNotContains($schwelle, $ids($r['gematchte']));
-        $this->assertContains($schwelle, $ids($r['nur_lokal']));
+        $knoten[] = ['id' => 900000011, 'lat' => $lat, 'lon' => $lon, 'tags' => ['memorial' => 'stolperstein', 'name' => 'Irgendwer']];
+        $this->standSchreiben($knoten);
+        $this->assertSame('neu', self::steinImAbgleich($this->export->osmDiff(), $schwelle)['kategorie']);
 
         // Schwellen-Knoten in der Nähe: Match
-        $this->export->overpass[] = ['id' => 900000012, 'lat' => $lat + 0.00005, 'lon' => $lon, 'tags' => ['memorial' => 'stolperschwelle']];
-        $r = $this->export->osmDiff($this->id['altstadt']);
-        $this->assertContains($schwelle, $ids($r['gematchte']));
+        $knoten[] = ['id' => 900000012, 'lat' => $lat + 0.00005, 'lon' => $lon, 'tags' => ['memorial' => 'stolperschwelle']];
+        $this->standSchreiben($knoten);
+        $g = self::steinImAbgleich($this->export->osmDiff(), $schwelle);
+        $this->assertSame('zuordnen', $g['kategorie']);
+        $this->assertSame(900000012, $g['osm_id']);
     }
 }

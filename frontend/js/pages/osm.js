@@ -1,0 +1,364 @@
+/**
+ * Export → OpenStreetMap: Abgleich mit dem gespeicherten OSM-Stand (Overpass, stadtweit),
+ * Filter nach neuen, fehlenden und geänderten Steinen (mit Attributauswahl) und .osm-Datei
+ * für die ausgewählten Steine (Upload in JOSM mit dem eigenen Konto).
+ *
+ * „Fremde Tags“ = in OSM gesetzt, unser Export hat keinen Wert dafür. Behalten: bleiben in der
+ * Datei stehen und machen einen Stein nicht zu „geändert“. Entfernen: fallen weg und zählen mit.
+ */
+document.addEventListener('alpine:init', () => {
+    Alpine.data('osmAbgleich', () => ({
+        daten: null,
+        laden: false,
+        neuLaden: false,
+        fehler: null,
+        ansicht: 'geaendert',
+        attributFilter: '',
+        stadtteilFilter: '',
+        suche: '',
+        nurUnterschiede: true,
+        fremdeTags: 'behalten',   // 'behalten' | 'entfernen' (gemerkt im Browser)
+        aufgeklappt: {},
+        auswahl: {},              // Stein-ID → true
+        busy: {},
+        limit: 100,
+        downloadHinweis: null,
+        downloadFehler: null,
+
+        KATEGORIEN: [
+            { v: 'neu',               l: 'Neu (nicht in OSM)' },
+            { v: 'fehlend',           l: 'Fehlend (Knoten weg)' },
+            { v: 'zuordnen',          l: 'OSM-ID zuordnen' },
+            { v: 'geaendert',         l: 'Geändert' },
+            { v: 'ok',                l: 'In Ordnung' },
+            { v: 'nur_osm',           l: 'Nur in OSM' },
+            { v: 'nicht_freigegeben', l: 'In OSM, nicht freigegeben' },
+            { v: 'alle',              l: 'Alle Steine' },
+        ],
+        MATCH_TEXT: { osm_id: 'ID', wikidata: 'Wikidata', name: 'Name + Ort', koordinaten: 'Nähe – unsicher' },
+        SPEICHER: 'osm-fremde-tags',
+
+        // =====================================================================
+        // Laden
+        // =====================================================================
+
+        async init() {
+            try {
+                const gemerkt = localStorage.getItem(this.SPEICHER);
+                if (gemerkt === 'behalten' || gemerkt === 'entfernen') this.fremdeTags = gemerkt;
+            } catch (e) { /* ohne localStorage: Standard */ }
+            await this.abgleichLaden(false);
+        },
+
+        async abgleichLaden(neu) {
+            this.laden    = true;
+            this.neuLaden = !!neu;
+            this.fehler   = null;
+            try {
+                this.daten = await api.get('/export/osm/diff' + (neu ? '?neu=1' : ''));
+                this.auswahl = {};
+                this.aufgeklappt = {};
+                this.downloadHinweis = null;
+            } catch (e) {
+                this.fehler = e.message || 'OSM-Abgleich fehlgeschlagen.';
+            } finally {
+                this.laden    = false;
+                this.neuLaden = false;
+            }
+        },
+
+        standText() {
+            const am = this.daten?.stand?.geladen_am;
+            if (!am) return 'noch kein Stand';
+            const d = new Date(am);
+            const min = Math.round((Date.now() - d.getTime()) / 60000);
+            const alter = min < 60 ? min + ' min' : min < 2880 ? Math.round(min / 60) + ' h' : Math.round(min / 1440) + ' Tage';
+            return 'Stand ' + d.toLocaleString('de-DE') + ' (vor ' + alter + '), ' + this.daten.stand.knoten + ' Knoten';
+        },
+
+        fremdeTagsSetzen(wert) {
+            this.fremdeTags = wert;
+            try { localStorage.setItem(this.SPEICHER, wert); } catch (e) { /* egal */ }
+        },
+
+        // =====================================================================
+        // Kategorien und Filter
+        // =====================================================================
+
+        /** Abweichende Attribute je nach Umgang mit fremden Tags */
+        attribute(s) {
+            const a = s.geaenderte_attribute || [];
+            return this.fremdeTags === 'entfernen' ? a.concat(s.fremde_attribute || []) : a;
+        },
+
+        kategorie(s) {
+            if (s.kategorie !== 'abgleich') return s.kategorie;
+            return this.attribute(s).length ? 'geaendert' : 'ok';
+        },
+
+        stadtteilOptionen() {
+            if (!this.daten) return [];
+            const m = new Map();
+            for (const s of this.daten.steine) if (s.stadtteil_id) m.set(s.stadtteil_id, s.stadtteil);
+            return [...m.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, 'de'));
+        },
+
+        imStadtteil(s) {
+            return !this.stadtteilFilter || String(s.stadtteil_id) === String(this.stadtteilFilter);
+        },
+
+        /** Steine im gewählten Stadtteil (Grundlage für Zähler und Attributauswahl) */
+        basisSteine() {
+            return this.daten ? this.daten.steine.filter(s => this.imStadtteil(s)) : [];
+        },
+
+        zaehler() {
+            const z = { neu: 0, fehlend: 0, zuordnen: 0, geaendert: 0, ok: 0, alle: 0 };
+            for (const s of this.basisSteine()) {
+                z[this.kategorie(s)]++;
+                z.alle++;
+            }
+            z.nur_osm = this.daten?.nur_osm?.length || 0;
+            z.nicht_freigegeben = (this.daten?.nicht_freigegeben || []).filter(s => this.imStadtteil(s)).length;
+            return z;
+        },
+
+        /** Attribute mit Anzahl geänderter Steine, häufigste zuerst */
+        attributOptionen() {
+            const n = {};
+            for (const s of this.basisSteine()) {
+                if (this.kategorie(s) !== 'geaendert') continue;
+                for (const a of this.attribute(s)) n[a] = (n[a] || 0) + 1;
+            }
+            return Object.entries(n)
+                .map(([a, anzahl]) => ({ a, n: anzahl, label: a === 'position' ? 'Position (lat/lon)' : a }))
+                .sort((x, y) => y.n - x.n || x.a.localeCompare(y.a));
+        },
+
+        /** Ein Attribut gibt es nur bei geänderten Steinen: Ansicht mitziehen */
+        attributWaehlen(a) {
+            this.attributFilter = a;
+            if (a) this.ansicht = 'geaendert';
+        },
+
+        ansichtWaehlen(v) {
+            this.ansicht = v;
+            if (v !== 'geaendert' && v !== 'alle') this.attributFilter = '';
+        },
+
+        trifftSuche(text) {
+            const q = this.suche.trim().toLowerCase();
+            return !q || text.toLowerCase().includes(q);
+        },
+
+        gefilterteSteine() {
+            if (!this.daten || this.ansicht === 'nur_osm' || this.ansicht === 'nicht_freigegeben') return [];
+            return this.daten.steine.filter(s => {
+                if (!this.imStadtteil(s)) return false;
+                if (this.ansicht !== 'alle' && this.kategorie(s) !== this.ansicht) return false;
+                if (this.attributFilter && !this.attribute(s).includes(this.attributFilter)) return false;
+                return this.trifftSuche(s.person + ' ' + s.adresse + ' ' + (s.osm_id || '') + ' ' + (s.osm_id_lokal || '') + ' S' + s.lokal_id);
+            });
+        },
+
+        sichtbareSteine() {
+            return this.gefilterteSteine().slice(0, this.limit);
+        },
+
+        gefilterteNurOsm() {
+            if (!this.daten) return [];
+            return this.daten.nur_osm.filter(n => this.trifftSuche((n.tags.name || '') + ' ' + (n.tags.inscription || '') + ' ' + n.id));
+        },
+
+        gefilterteNichtFreigegeben() {
+            if (!this.daten) return [];
+            return this.daten.nicht_freigegeben.filter(s => this.imStadtteil(s)
+                && this.trifftSuche(s.person + ' ' + s.adresse + ' ' + s.osm_id + ' S' + s.lokal_id));
+        },
+
+        /** Tag-Zeilen eines Steins: nur Unterschiede (bzw. das gewählte Attribut) oder alle */
+        sichtbareTags(s) {
+            const diffs = s.tag_diffs || [];
+            if (!this.nurUnterschiede) return diffs;
+            const pos = this.attribute(s).includes('position');
+            return diffs.filter(d => {
+                if (d.tag === 'lat' || d.tag === 'lon') return pos && (!this.attributFilter || this.attributFilter === 'position');
+                if (d.gleich || d.ignoriert) return false;
+                if (d.fremd && this.fremdeTags === 'behalten' && this.attributFilter !== d.tag) return false;
+                return !this.attributFilter || this.attributFilter === d.tag;
+            });
+        },
+
+        /** Was mit einem Tag in der Datei passiert */
+        tagHinweis(d) {
+            if (d.ignoriert) return 'ignoriert – bleibt wie in OSM';
+            if (d.fremd) return this.fremdeTags === 'behalten' ? 'fremd – bleibt' : 'fremd – wird entfernt';
+            return '';
+        },
+
+        tagKlasse(d) {
+            if (d.ignoriert || (d.fremd && this.fremdeTags === 'behalten')) return 'wd-leer';
+            if (d.gleich) return '';
+            if (d.fremd) return 'wd-abweichend';
+            return d.in_osm ? 'wd-abweichend' : 'wd-fehlt';
+        },
+
+        abstandText(s) {
+            const a = s.koordinaten?.abstand_m;
+            return a === null || a === undefined ? '' : a + ' m';
+        },
+
+        steinOeffnen(id) { navigateTo('stolpersteine', { openEditId: id }); },
+
+        // =====================================================================
+        // Auswahl für die .osm-Datei
+        // =====================================================================
+
+        waehlbar(s) {
+            const k = this.kategorie(s);
+            if (k === 'geaendert') return true;
+            return (k === 'neu' || k === 'fehlend') && !s.ohne_koordinaten;
+        },
+
+        umschalten(s) {
+            if (this.auswahl[s.lokal_id]) delete this.auswahl[s.lokal_id];
+            else this.auswahl[s.lokal_id] = true;
+        },
+
+        alleWaehlen() {
+            for (const s of this.gefilterteSteine()) {
+                if (this.waehlbar(s)) this.auswahl[s.lokal_id] = true;
+            }
+        },
+
+        auswahlLeeren() {
+            this.auswahl = {};
+        },
+
+        anzahlAuswahl() {
+            return Object.keys(this.auswahl).length;
+        },
+
+        /** Ausgewählte Steine nach aktueller Kategorie */
+        korbZaehler() {
+            const z = { neu: 0, fehlend: 0, geaendert: 0, sonst: 0 };
+            if (!this.daten) return z;
+            for (const s of this.daten.steine) {
+                if (!this.auswahl[s.lokal_id]) continue;
+                const k = this.kategorie(s);
+                z[k in z ? k : 'sonst']++;
+            }
+            return z;
+        },
+
+        korbText() {
+            const z = this.korbZaehler();
+            const teile = [];
+            if (z.neu) teile.push(z.neu + ' neu');
+            if (z.fehlend) teile.push(z.fehlend + ' fehlend');
+            if (z.geaendert) teile.push(z.geaendert + ' geändert');
+            if (z.sonst) teile.push(z.sonst + ' ohne Änderung');
+            return this.anzahlAuswahl() + ' Stein(e) ausgewählt' + (teile.length ? ' (' + teile.join(', ') + ')' : '');
+        },
+
+        async auswahlHerunterladen() {
+            const ids = Object.keys(this.auswahl).map(Number);
+            if (!ids.length || this.busy.datei) return;
+            this.busy.datei = true;
+            this.downloadFehler = null;
+            this.downloadHinweis = null;
+            try {
+                const res = await fetch(CONFIG.apiBase + '/export/osm/datei', {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ stein_ids: ids, fremde_tags: this.fremdeTags }),
+                });
+                if (!res.ok) {
+                    const j = await res.json().catch(() => ({}));
+                    throw new Error(j.error || res.statusText);
+                }
+                this.dateiSpeichern(await res.blob(), 'stolpersteine-auswahl.osm');
+                this.downloadHinweis = this.hinweisAusHeadern(res.headers);
+            } catch (e) {
+                this.downloadFehler = 'Datei konnte nicht erzeugt werden: ' + (e.message || 'Unbekannter Fehler');
+            } finally {
+                this.busy.datei = false;
+            }
+        },
+
+        hinweisAusHeadern(h) {
+            const zahl = n => parseInt(h.get(n) || '0', 10);
+            let text = zahl('X-Osm-Neu') + ' neu, ' + zahl('X-Osm-Geaendert') + ' geändert, '
+                + zahl('X-Osm-Unveraendert') + ' unverändert';
+            if (zahl('X-Osm-Ohne-Koordinaten')) text += ', ' + zahl('X-Osm-Ohne-Koordinaten') + ' ohne Koordinaten übersprungen';
+            const veraltet = zahl('X-Osm-Veraltet');
+            if (veraltet) text += '. ⚠ ' + veraltet + ' Knoten wurden seit dem gespeicherten Stand in OSM geändert – neu laden und prüfen empfohlen';
+            return text + '.';
+        },
+
+        dateiSpeichern(blob, name) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = name;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        },
+
+        gesamtUrl() {
+            return CONFIG.apiBase + '/export/osm/datei?fremde_tags=' + this.fremdeTags;
+        },
+
+        // =====================================================================
+        // OSM-IDs übernehmen (zuordnen, Kandidat bei fehlendem Knoten)
+        // =====================================================================
+
+        sichereZuordnungen() {
+            return this.basisSteine().filter(s => s.kategorie === 'zuordnen' && s.sicher);
+        },
+
+        async idsSpeichern(paare) {
+            if (!paare.length || this.busy.ids) return;
+            this.busy.ids = true;
+            try {
+                const res = await api.post('/export/osm/ids', {
+                    zuordnungen: paare.map(p => ({ lokal_id: p.lokal_id, osm_id: p.osm_id })),
+                });
+                const ok = new Map((res.ergebnis || []).filter(r => r.ok).map(r => [r.lokal_id, r.osm_id]));
+                for (const s of this.daten?.steine || []) {
+                    if (!ok.has(s.lokal_id)) continue;
+                    if (s.kandidat) {
+                        Object.assign(s, s.kandidat);
+                        delete s.kandidat;
+                    }
+                    s.kategorie    = 'abgleich';
+                    s.match_typ    = 'osm_id';
+                    s.sicher       = false;
+                    s.osm_id_lokal = ok.get(s.lokal_id);
+                }
+                const fehler = (res.ergebnis || []).filter(r => !r.ok);
+                if (fehler.length) {
+                    alert('Nicht übernommen: ' + fehler.map(f => 'Stein ' + f.lokal_id + ' (' + f.fehler + ')').join(', '));
+                }
+            } catch (e) {
+                alert('Fehler beim Übernehmen der OSM-IDs: ' + (e.message || 'Unbekannter Fehler'));
+            } finally {
+                this.busy.ids = false;
+            }
+        },
+
+        idUebernehmen(s) {
+            const osmId = s.kandidat ? s.kandidat.osm_id : s.osm_id;
+            return this.idsSpeichern([{ lokal_id: s.lokal_id, osm_id: osmId }]);
+        },
+
+        alleSicherenUebernehmen() {
+            const paare = this.sichereZuordnungen();
+            if (!confirm(paare.length + ' OSM-ID(s) übernehmen (Zuordnung über Wikidata bzw. Name + Ort)?')) return;
+            return this.idsSpeichern(paare);
+        },
+    }));
+});
