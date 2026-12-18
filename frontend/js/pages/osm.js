@@ -176,7 +176,10 @@ document.addEventListener('alpine:init', () => {
                 && this.trifftSuche(s.person + ' ' + s.adresse + ' ' + s.osm_id + ' S' + s.lokal_id));
         },
 
-        /** Tag-Zeilen eines Steins: nur Unterschiede (bzw. das gewählte Attribut) oder alle */
+        /**
+         * Tag-Zeilen eines Steins: nur Unterschiede (bzw. das gewählte Attribut) oder alle.
+         * Tags, die die Datei entfernt (fremd + „entfernen“), stehen immer dabei – auch beim Attributfilter.
+         */
         sichtbareTags(s) {
             const diffs = s.tag_diffs || [];
             if (!this.nurUnterschiede) return diffs;
@@ -184,7 +187,7 @@ document.addEventListener('alpine:init', () => {
             return diffs.filter(d => {
                 if (d.tag === 'lat' || d.tag === 'lon') return pos && (!this.attributFilter || this.attributFilter === 'position');
                 if (d.gleich || d.ignoriert) return false;
-                if (d.fremd && this.fremdeTags === 'behalten' && this.attributFilter !== d.tag) return false;
+                if (d.fremd) return this.fremdeTags === 'entfernen' || this.attributFilter === d.tag;
                 return !this.attributFilter || this.attributFilter === d.tag;
             });
         },

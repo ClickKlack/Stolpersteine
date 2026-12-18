@@ -95,6 +95,16 @@ describe('OSM-Abgleich: Filter', () => {
         seite.nurUnterschiede = false;
         expect(seite.sichtbareTags(seite.daten.steine[0])).toHaveLength(4);
     });
+
+    it('zeigt Tags, die entfernt werden, auch beim Attributfilter', () => {
+        const stein = seite.daten.steine[0];
+        stein.tag_diffs.push(diff('wikipedia', null, 'de:Max Cohn', { fremd: true }));
+        stein.fremde_attribute = ['wikipedia'];
+        seite.attributWaehlen('wikidata');
+        expect(seite.sichtbareTags(stein).map(d => d.tag)).toEqual(['wikidata']);
+        seite.fremdeTagsSetzen('entfernen');
+        expect(seite.sichtbareTags(stein).map(d => d.tag)).toEqual(['wikidata', 'wikipedia']);
+    });
 });
 
 describe('OSM-Abgleich: Auswahl', () => {
