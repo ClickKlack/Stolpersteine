@@ -52,3 +52,6 @@ backups/
 CLAUDE.local.md
 .phpunit.cache/
 node_modules/
+
+# Gesammelte Datenfehler in Quellen (nur lokal)
+/datenfehler.md
