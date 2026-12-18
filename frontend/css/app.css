@@ -1973,3 +1973,6 @@ button.wd-chip { cursor: pointer; }
 /* Zeilen der Attribute aus dem Filter: Grund, warum der Stein in der Liste steht */
 .wd-felder tr.osm-gefiltert td { font-weight: 600; }
 .wd-felder tr.osm-gefiltert td:first-child { box-shadow: inset 3px 0 0 #d97706; }
+.osm-korb-liste { margin: 0.25rem 0 0.5rem; }
+.osm-korb-liste ul { max-height: 12rem; overflow-y: auto; margin: 0.25rem 0 0; padding-left: 1rem; font-size: 0.85rem; }
+.osm-korb-liste li { list-style: none; display: flex; gap: 0.5rem; align-items: baseline; }

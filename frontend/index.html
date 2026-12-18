@@ -4494,6 +4494,22 @@
                                                         @click="auswahlHerunterladen()">Auswahl als .osm herunterladen</button>
                                                 <button type="button" class="outline secondary" @click="auswahlLeeren()" x-show="anzahlAuswahl() > 0">Auswahl leeren</button>
                                             </div>
+                                            <p class="wd-warnung" x-show="ausgeblendeteAuswahl().length > 0">
+                                                <span x-text="'⚠ ' + ausgeblendeteAuswahl().length + ' ausgewählte(r) Stein(e) außerhalb des aktuellen Filters – sie kommen mit in die Datei.'"></span>
+                                                <a href="#" @click.prevent="ausgeblendeteAbwaehlen()">Diese abwählen</a>
+                                            </p>
+                                            <details class="osm-korb-liste" x-show="anzahlAuswahl() > 0">
+                                                <summary class="wd-hinweis">Ausgewählte Steine anzeigen</summary>
+                                                <ul>
+                                                    <template x-for="s in ausgewaehlteSteine()" :key="s.lokal_id">
+                                                        <li>
+                                                            <span x-text="s.person"></span>
+                                                            <span class="wd-hinweis" x-text="s.adresse + ' · ' + (s.stadtteil || '') + ' · ' + kategorie(s)"></span>
+                                                            <a href="#" @click.prevent="umschalten(s)" title="Abwählen">✕</a>
+                                                        </li>
+                                                    </template>
+                                                </ul>
+                                            </details>
                                             <p class="wd-hinweis" x-show="!!downloadHinweis" x-text="downloadHinweis"></p>
                                             <p style="color:var(--pico-del-color);" x-show="!!downloadFehler" x-text="downloadFehler"></p>
                                             <small class="wd-hinweis">Ausgewählte Steine bekommen den kompletten Tagsatz aus dem Template; fremde Tags

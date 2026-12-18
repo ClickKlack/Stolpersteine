@@ -142,6 +142,18 @@ describe('OSM-Abgleich: Auswahl', () => {
         expect(seite.anzahlAuswahl()).toBe(0);
     });
 
+    it('zeigt ausgewählte Steine außerhalb des Filters und wählt sie auf Wunsch ab', () => {
+        seite.ansichtWaehlen('alle');
+        seite.alleWaehlen();
+        seite.stadtteilFilter = '9';
+        expect(seite.ausgeblendeteAuswahl().map(s => s.lokal_id)).toEqual([1, 3, 5]);
+        seite.umschalten(seite.daten.steine[1]);
+        expect(seite.ausgeblendeteAuswahl().map(s => s.lokal_id)).toEqual([1, 3, 5]);
+        seite.ausgeblendeteAbwaehlen();
+        expect(Object.keys(seite.auswahl).map(Number)).toEqual([2]);
+        expect(seite.ausgewaehlteSteine().map(s => s.person)).toEqual(['Blum, Rosa']);
+    });
+
     it('übernimmt die Wahl der fremden Tags in die Adresse der Gesamtdatei', () => {
         expect(seite.gesamtUrl()).toBe('http://api/export/osm/datei?fremde_tags=behalten');
     });

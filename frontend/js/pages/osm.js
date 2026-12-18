@@ -294,6 +294,23 @@ document.addEventListener('alpine:init', () => {
             return this.anzahlAuswahl() + ' Stein(e) ausgewählt' + (teile.length ? ' (' + teile.join(', ') + ')' : '');
         },
 
+        /** Ausgewählte Steine (für die Liste im Korb), sortiert nach Stadtteil und Name */
+        ausgewaehlteSteine() {
+            if (!this.daten) return [];
+            return this.daten.steine.filter(s => this.auswahl[s.lokal_id])
+                .sort((a, b) => (a.stadtteil || '').localeCompare(b.stadtteil || '', 'de') || a.person.localeCompare(b.person, 'de'));
+        },
+
+        /** Ausgewählte Steine, die der aktuelle Filter nicht zeigt (z. B. aus einem anderen Stadtteil) */
+        ausgeblendeteAuswahl() {
+            const sichtbar = new Set(this.gefilterteSteine().map(s => s.lokal_id));
+            return this.ausgewaehlteSteine().filter(s => !sichtbar.has(s.lokal_id));
+        },
+
+        ausgeblendeteAbwaehlen() {
+            for (const s of this.ausgeblendeteAuswahl()) delete this.auswahl[s.lokal_id];
+        },
+
         async auswahlHerunterladen() {
             const ids = Object.keys(this.auswahl).map(Number);
             if (!ids.length || this.busy.datei) return;
