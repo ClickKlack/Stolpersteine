@@ -1,28 +1,67 @@
 {
     "zusammenfassung": {
-        "lokal_gesamt": 4,
-        "osm_gesamt": 3,
-        "gematched_osm_id": 1,
-        "gematched_wikidata": 0,
-        "gematched_name": 1,
-        "gematched_koordinaten": 0,
+        "gesamt": 6,
+        "osm_knoten": 3,
+        "neu": 4,
+        "neu_ohne_koordinaten": 0,
+        "fehlend": 0,
+        "zuordnen": 1,
+        "abgleich": 1,
         "uebernehmbar": 1,
-        "nur_lokal": 2,
+        "treffer": {
+            "osm_id": 1,
+            "wikidata": 0,
+            "name": 1,
+            "koordinaten": 0
+        },
         "nur_osm": 1,
-        "in_osm_nicht_freigegeben": 0,
-        "mit_tag_unterschieden": 2,
-        "mit_koordinaten_abweichung": 0
+        "nicht_freigegeben": 0
     },
-    "gematchte": [
+    "steine": [
+        {
+            "lokal_id": 6,
+            "typ": "stein",
+            "person": "Brandt, Paul",
+            "adresse": "Schönebecker Straße 50",
+            "stadtteil": "Buckau",
+            "stadtteil_id": 2,
+            "status": "freigegeben",
+            "osm_id_lokal": null,
+            "kategorie": "neu",
+            "ohne_koordinaten": false,
+            "osm_id": null,
+            "koordinaten": {
+                "lokal": {
+                    "lat": 52.11005,
+                    "lon": 11.63505
+                },
+                "osm": null,
+                "abstand_m": null
+            },
+            "tags": {
+                "historic": "memorial",
+                "memorial": "stolperstein",
+                "name": "Paul Brandt",
+                "sorting_name": "Brandt, Paul",
+                "inscription": "HIER WOHNTE PAUL BRANDT JG. 1901 VERHAFTET 1938 BUCHENWALD TOT 1940",
+                "person:date_of_birth": "1901",
+                "network": "Stolpersteine Magdeburg"
+            }
+        },
         {
             "lokal_id": 1,
-            "osm_id": 900000001,
+            "typ": "stein",
             "person": "Cohn, Dr. Max",
             "adresse": "Breiter Weg 12",
+            "stadtteil": "Altstadt",
+            "stadtteil_id": 1,
             "status": "freigegeben",
+            "osm_id_lokal": 900000001,
+            "kategorie": "abgleich",
+            "ohne_koordinaten": false,
+            "osm_id": 900000001,
             "match_typ": "osm_id",
             "sicher": false,
-            "osm_id_lokal": 900000001,
             "koordinaten": {
                 "lokal": {
                     "lat": 52.1301234,
@@ -37,8 +76,8 @@
             "tag_diffs": [
                 {
                     "tag": "lat",
-                    "lokal": "52.130123",
-                    "osm": "52.130123",
+                    "lokal": "52.1301234",
+                    "osm": "52.1301234",
                     "in_lokal": true,
                     "in_osm": true,
                     "gleich": true,
@@ -46,12 +85,22 @@
                 },
                 {
                     "tag": "lon",
-                    "lokal": "11.639123",
-                    "osm": "11.639123",
+                    "lokal": "11.6391234",
+                    "osm": "11.6391234",
                     "in_lokal": true,
                     "in_osm": true,
                     "gleich": true,
                     "abstand_m": 0
+                },
+                {
+                    "tag": "fixme",
+                    "lokal": null,
+                    "osm": "prüfen",
+                    "in_lokal": false,
+                    "in_osm": true,
+                    "gleich": false,
+                    "ignoriert": false,
+                    "fremd": true
                 },
                 {
                     "tag": "historic",
@@ -60,7 +109,8 @@
                     "in_lokal": true,
                     "in_osm": false,
                     "gleich": false,
-                    "ignoriert": false
+                    "ignoriert": false,
+                    "fremd": false
                 },
                 {
                     "tag": "image",
@@ -69,7 +119,8 @@
                     "in_lokal": true,
                     "in_osm": false,
                     "gleich": false,
-                    "ignoriert": false
+                    "ignoriert": false,
+                    "fremd": false
                 },
                 {
                     "tag": "inscription",
@@ -78,7 +129,8 @@
                     "in_lokal": true,
                     "in_osm": false,
                     "gleich": false,
-                    "ignoriert": false
+                    "ignoriert": false,
+                    "fremd": false
                 },
                 {
                     "tag": "memorial",
@@ -87,7 +139,8 @@
                     "in_lokal": true,
                     "in_osm": true,
                     "gleich": true,
-                    "ignoriert": false
+                    "ignoriert": false,
+                    "fremd": false
                 },
                 {
                     "tag": "name",
@@ -96,7 +149,8 @@
                     "in_lokal": true,
                     "in_osm": true,
                     "gleich": false,
-                    "ignoriert": false
+                    "ignoriert": false,
+                    "fremd": false
                 },
                 {
                     "tag": "network",
@@ -105,7 +159,8 @@
                     "in_lokal": true,
                     "in_osm": false,
                     "gleich": false,
-                    "ignoriert": false
+                    "ignoriert": false,
+                    "fremd": false
                 },
                 {
                     "tag": "person:date_of_birth",
@@ -114,7 +169,8 @@
                     "in_lokal": true,
                     "in_osm": false,
                     "gleich": false,
-                    "ignoriert": false
+                    "ignoriert": false,
+                    "fremd": false
                 },
                 {
                     "tag": "person:date_of_death",
@@ -123,7 +179,8 @@
                     "in_lokal": true,
                     "in_osm": false,
                     "gleich": false,
-                    "ignoriert": false
+                    "ignoriert": false,
+                    "fremd": false
                 },
                 {
                     "tag": "sorting_name",
@@ -132,7 +189,8 @@
                     "in_lokal": true,
                     "in_osm": false,
                     "gleich": false,
-                    "ignoriert": false
+                    "ignoriert": false,
+                    "fremd": false
                 },
                 {
                     "tag": "start_date",
@@ -141,7 +199,8 @@
                     "in_lokal": true,
                     "in_osm": false,
                     "gleich": false,
-                    "ignoriert": false
+                    "ignoriert": false,
+                    "fremd": false
                 },
                 {
                     "tag": "subject:wikidata",
@@ -150,7 +209,8 @@
                     "in_lokal": true,
                     "in_osm": false,
                     "gleich": false,
-                    "ignoriert": false
+                    "ignoriert": false,
+                    "fremd": false
                 },
                 {
                     "tag": "website",
@@ -159,7 +219,8 @@
                     "in_lokal": true,
                     "in_osm": false,
                     "gleich": false,
-                    "ignoriert": false
+                    "ignoriert": false,
+                    "fremd": false
                 },
                 {
                     "tag": "wikidata",
@@ -168,7 +229,8 @@
                     "in_lokal": true,
                     "in_osm": false,
                     "gleich": false,
-                    "ignoriert": false
+                    "ignoriert": false,
+                    "fremd": false
                 },
                 {
                     "tag": "wikimedia_commons",
@@ -177,128 +239,48 @@
                     "in_lokal": true,
                     "in_osm": false,
                     "gleich": false,
-                    "ignoriert": false
+                    "ignoriert": false,
+                    "fremd": false
                 }
             ],
-            "hat_unterschiede": true
+            "geaenderte_attribute": [
+                "historic",
+                "image",
+                "inscription",
+                "name",
+                "network",
+                "person:date_of_birth",
+                "person:date_of_death",
+                "sorting_name",
+                "start_date",
+                "subject:wikidata",
+                "website",
+                "wikidata",
+                "wikimedia_commons"
+            ],
+            "fremde_attribute": [
+                "fixme"
+            ]
         },
         {
-            "lokal_id": 3,
-            "osm_id": 900000002,
-            "person": "Ölze, Ännchen",
-            "adresse": "Krökentorstraße 3a",
-            "status": "freigegeben",
-            "match_typ": "name",
-            "sicher": true,
-            "osm_id_lokal": null,
-            "koordinaten": {
-                "lokal": {
-                    "lat": 52.135,
-                    "lon": 11.64
-                },
-                "osm": {
-                    "lat": 52.1350001,
-                    "lon": 11.6400001
-                },
-                "abstand_m": 0
-            },
-            "tag_diffs": [
-                {
-                    "tag": "lat",
-                    "lokal": "52.135",
-                    "osm": "52.135",
-                    "in_lokal": true,
-                    "in_osm": true,
-                    "gleich": true,
-                    "abstand_m": 0
-                },
-                {
-                    "tag": "lon",
-                    "lokal": "11.64",
-                    "osm": "11.64",
-                    "in_lokal": true,
-                    "in_osm": true,
-                    "gleich": true,
-                    "abstand_m": 0
-                },
-                {
-                    "tag": "historic",
-                    "lokal": "memorial",
-                    "osm": null,
-                    "in_lokal": true,
-                    "in_osm": false,
-                    "gleich": false,
-                    "ignoriert": false
-                },
-                {
-                    "tag": "inscription",
-                    "lokal": "HIER LEBTE ÄNNCHEN ÖLZE JG 1892 FLUCHT 1939 HOLLAND",
-                    "osm": null,
-                    "in_lokal": true,
-                    "in_osm": false,
-                    "gleich": false,
-                    "ignoriert": false
-                },
-                {
-                    "tag": "memorial",
-                    "lokal": "stolperstein",
-                    "osm": "stolperstein",
-                    "in_lokal": true,
-                    "in_osm": true,
-                    "gleich": true,
-                    "ignoriert": false
-                },
-                {
-                    "tag": "name",
-                    "lokal": "Ännchen Ölze",
-                    "osm": "Ännchen Ölze",
-                    "in_lokal": true,
-                    "in_osm": true,
-                    "gleich": true,
-                    "ignoriert": false
-                },
-                {
-                    "tag": "network",
-                    "lokal": "Stolpersteine Magdeburg",
-                    "osm": null,
-                    "in_lokal": true,
-                    "in_osm": false,
-                    "gleich": false,
-                    "ignoriert": false
-                },
-                {
-                    "tag": "person:date_of_death",
-                    "lokal": "1943-02-20",
-                    "osm": null,
-                    "in_lokal": true,
-                    "in_osm": false,
-                    "gleich": false,
-                    "ignoriert": false
-                },
-                {
-                    "tag": "sorting_name",
-                    "lokal": "Ölze, Ännchen",
-                    "osm": null,
-                    "in_lokal": true,
-                    "in_osm": false,
-                    "gleich": false,
-                    "ignoriert": false
-                }
-            ],
-            "hat_unterschiede": true
-        }
-    ],
-    "nur_lokal": [
-        {
             "lokal_id": 2,
+            "typ": "stein",
             "person": "Cohn, Rosa",
             "adresse": "Breiter Weg 12",
-            "osm_id": null,
             "stadtteil": "Altstadt",
+            "stadtteil_id": 1,
             "status": "freigegeben",
+            "osm_id_lokal": null,
+            "kategorie": "neu",
+            "ohne_koordinaten": false,
+            "osm_id": null,
             "koordinaten": {
-                "lat": 52.1301234,
-                "lon": 11.6391234
+                "lokal": {
+                    "lat": 52.1301234,
+                    "lon": 11.6391234
+                },
+                "osm": null,
+                "abstand_m": null
             },
             "tags": {
                 "historic": "memorial",
@@ -313,14 +295,23 @@
         },
         {
             "lokal_id": 8,
+            "typ": "schwelle",
             "person": "Stolperschwelle Israelitisches Altenheim",
             "adresse": "Krökentorstraße 3a",
-            "osm_id": null,
             "stadtteil": "Altstadt",
+            "stadtteil_id": 1,
             "status": "freigegeben",
+            "osm_id_lokal": null,
+            "kategorie": "neu",
+            "ohne_koordinaten": false,
+            "osm_id": null,
             "koordinaten": {
-                "lat": 52.135,
-                "lon": 11.64
+                "lokal": {
+                    "lat": 52.135,
+                    "lon": 11.64
+                },
+                "osm": null,
+                "abstand_m": null
             },
             "tags": {
                 "historic": "memorial",
@@ -330,11 +321,166 @@
                 "subject:wikipedia": "de:Israelitisches Altenheim (Magdeburg)",
                 "network": "Stolpersteine Magdeburg"
             }
+        },
+        {
+            "lokal_id": 7,
+            "typ": "stein",
+            "person": "West, Ida",
+            "adresse": "Alt Westerhüsen 1",
+            "stadtteil": "Westerhüsen",
+            "stadtteil_id": 3,
+            "status": "freigegeben",
+            "osm_id_lokal": null,
+            "kategorie": "neu",
+            "ohne_koordinaten": false,
+            "osm_id": null,
+            "koordinaten": {
+                "lokal": {
+                    "lat": 52.08,
+                    "lon": 11.68
+                },
+                "osm": null,
+                "abstand_m": null
+            },
+            "tags": {
+                "historic": "memorial",
+                "memorial": "stolperstein",
+                "name": "Ida West",
+                "sorting_name": "West, Ida",
+                "inscription": "HIER WOHNTE IDA WEST",
+                "network": "Stolpersteine Magdeburg"
+            }
+        },
+        {
+            "lokal_id": 3,
+            "typ": "stein",
+            "person": "Ölze, Ännchen",
+            "adresse": "Krökentorstraße 3a",
+            "stadtteil": "Altstadt",
+            "stadtteil_id": 1,
+            "status": "freigegeben",
+            "osm_id_lokal": null,
+            "kategorie": "zuordnen",
+            "ohne_koordinaten": false,
+            "osm_id": 900000002,
+            "match_typ": "name",
+            "sicher": true,
+            "koordinaten": {
+                "lokal": {
+                    "lat": 52.135,
+                    "lon": 11.64
+                },
+                "osm": {
+                    "lat": 52.1350001,
+                    "lon": 11.6400001
+                },
+                "abstand_m": 0
+            },
+            "tag_diffs": [
+                {
+                    "tag": "lat",
+                    "lokal": "52.1350000",
+                    "osm": "52.1350001",
+                    "in_lokal": true,
+                    "in_osm": true,
+                    "gleich": false,
+                    "abstand_m": 0
+                },
+                {
+                    "tag": "lon",
+                    "lokal": "11.6400000",
+                    "osm": "11.6400001",
+                    "in_lokal": true,
+                    "in_osm": true,
+                    "gleich": false,
+                    "abstand_m": 0
+                },
+                {
+                    "tag": "historic",
+                    "lokal": "memorial",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false,
+                    "ignoriert": false,
+                    "fremd": false
+                },
+                {
+                    "tag": "inscription",
+                    "lokal": "HIER LEBTE ÄNNCHEN ÖLZE JG 1892 FLUCHT 1939 HOLLAND",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false,
+                    "ignoriert": false,
+                    "fremd": false
+                },
+                {
+                    "tag": "memorial",
+                    "lokal": "stolperstein",
+                    "osm": "stolperstein",
+                    "in_lokal": true,
+                    "in_osm": true,
+                    "gleich": true,
+                    "ignoriert": false,
+                    "fremd": false
+                },
+                {
+                    "tag": "name",
+                    "lokal": "Ännchen Ölze",
+                    "osm": "Ännchen Ölze",
+                    "in_lokal": true,
+                    "in_osm": true,
+                    "gleich": true,
+                    "ignoriert": false,
+                    "fremd": false
+                },
+                {
+                    "tag": "network",
+                    "lokal": "Stolpersteine Magdeburg",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false,
+                    "ignoriert": false,
+                    "fremd": false
+                },
+                {
+                    "tag": "person:date_of_death",
+                    "lokal": "1943-02-20",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false,
+                    "ignoriert": false,
+                    "fremd": false
+                },
+                {
+                    "tag": "sorting_name",
+                    "lokal": "Ölze, Ännchen",
+                    "osm": null,
+                    "in_lokal": true,
+                    "in_osm": false,
+                    "gleich": false,
+                    "ignoriert": false,
+                    "fremd": false
+                }
+            ],
+            "geaenderte_attribute": [
+                "position",
+                "historic",
+                "inscription",
+                "network",
+                "person:date_of_death",
+                "sorting_name"
+            ],
+            "fremde_attribute": []
         }
     ],
     "nur_osm": [
         {
             "id": 900000003,
+            "version": 1,
             "lat": 52.2,
             "lon": 11.7,
             "tags": {
@@ -343,5 +489,9 @@
             }
         }
     ],
-    "in_osm_nicht_freigegeben": []
+    "nicht_freigegeben": [],
+    "stand": {
+        "geladen_am": "2026-12-18T10:00:00+01:00",
+        "knoten": 3
+    }
 }

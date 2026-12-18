@@ -96,7 +96,7 @@ Vollständige Dokumentation aller Endpunkte: [backend/API.md](backend/API.md)
 | Dokumente | `GET/POST /dokumente`, `GET/PUT/DELETE /dokumente/{id}`, `GET /dokumente/url-pruefung`, `POST /dokumente/url-check`, `POST /dokumente/url-info`, `GET/POST /dokumente/{id}/spiegel`, `POST /dokumente/{id}/biografie` |
 | Suche | `GET /suche` |
 | Import | `POST /import/analyze`, `POST /import/preview`, `POST /import/execute` |
-| Export | `GET /export/wikipedia`, `GET /export/wikipedia/diff`, `GET /export/osm/diff`, `GET /export/osm/datei`, `GET /export/{format}` |
+| Export | `GET /export/wikipedia`, `GET /export/wikipedia/diff`, `GET /export/osm/diff`, `GET`/`POST /export/osm/datei`, `POST /export/osm/ids`, `GET /export/{format}` |
 | Templates | `GET /templates`, `GET/PUT /templates/{id}` |
 | Konfiguration | `GET /konfiguration` |
 
@@ -234,7 +234,7 @@ Siehe [projekt_solptersteine.md](projekt_solptersteine.md) für die vollständig
 - ✅ Phase 3 – Volltextsuche & Filter
 - ✅ Phase 4 – Excel/CSV-Import (inkl. RichText, HTML-Stripping, vollständiges Feld-Mapping)
 - ✅ Phase 5 – Wikipedia-Export & Abgleich (Templates, Wikitext-Generierung, Live-Diff, Zeichen-Hervorhebung)
-- ✅ Phase 5b – OSM-Export (Diff-Ansicht, Datei-Download)
+- ✅ Phase 5b – OSM-Export (Abgleich mit gespeichertem Overpass-Stand, Filter neu/fehlend/geändert je Attribut, .osm für ausgewählte Steine)
 - ⬜ Phase 6 – Externe Validierung (Wikidata/OSM)
 - ✅ Phase 7 – Frontend (Verwaltungsoberfläche vollständig)
 - ✅ Phase 8 – Öffentliche Website (Karte, Personenliste, Detailansicht)

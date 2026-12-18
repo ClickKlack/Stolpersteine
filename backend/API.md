@@ -1288,6 +1288,101 @@ Bei `uebersicht=1` enthält die Antwort zusätzlich `linkpruefung`: ob die Links
 
 ---
 
+### `GET /api/export/osm/diff[?neu=1]`
+
+**Rolle:** admin
+
+Abgleich aller freigegebenen Steine und Schwellen mit dem gespeicherten OSM-Stand (Ergebnis der
+Overpass-Abfrage aus Template `abfrage`, stadtweit, Datei `storage/cache/osm/stand.json`).
+Ohne `neu` wird aus der Datei gerechnet (schnell); mit `neu=1` (oder wenn es noch keinen Stand gibt)
+wird Overpass vorher neu abgefragt (bis zu einer Minute).
+
+**Antwort `200`** (gekürzt):
+```json
+{
+  "success": true,
+  "data": {
+    "stand": { "geladen_am": "2026-12-18T10:00:00+01:00", "knoten": 881 },
+    "zusammenfassung": { "gesamt": 860, "osm_knoten": 881, "neu": 12, "neu_ohne_koordinaten": 1, "fehlend": 2,
+                         "zuordnen": 3, "abgleich": 843, "uebernehmbar": 2,
+                         "treffer": { "osm_id": 843, "wikidata": 1, "name": 1, "koordinaten": 1 },
+                         "nur_osm": 20, "nicht_freigegeben": 4 },
+    "steine": [{
+      "lokal_id": 12, "typ": "stein", "person": "Cohn, Dr. Max", "adresse": "Breiter Weg 12",
+      "stadtteil": "Altstadt", "stadtteil_id": 3, "status": "freigegeben", "osm_id_lokal": 900000001,
+      "kategorie": "abgleich", "ohne_koordinaten": false,
+      "osm_id": 900000001, "match_typ": "osm_id", "sicher": false,
+      "koordinaten": { "lokal": {"lat": 52.13, "lon": 11.63}, "osm": {"lat": 52.13, "lon": 11.63}, "abstand_m": 0 },
+      "tag_diffs": [{ "tag": "wikidata", "lokal": "Q1", "osm": "Q9", "in_lokal": true, "in_osm": true,
+                      "gleich": false, "ignoriert": false, "fremd": false }],
+      "geaenderte_attribute": ["wikidata"], "fremde_attribute": ["fixme"]
+    }],
+    "nur_osm": [{ "id": 900000003, "version": 2, "lat": 52.2, "lon": 11.7, "tags": {"name": "…"} }],
+    "nicht_freigegeben": []
+  }
+}
+```
+
+Kategorien je Stein:
+- `neu`: keine `osm_id`, kein passender Knoten; Einträge haben `tags` (Tags des neuen Knotens).
+- `fehlend`: `osm_id` gesetzt, Knoten nicht im Stand; ggf. `kandidat` (Knoten aus der Zuordnung über Wikidata/Name/Nähe, mit `osm_id`, `match_typ`, Vergleich).
+- `zuordnen`: passender Knoten gefunden (Wikidata, Name + Ort, Nähe), `osm_id` fehlt in der DB; `sicher` = sammelweise übernehmbar.
+- `abgleich`: Knoten über die `osm_id` gefunden. Ob „geändert“ oder „in Ordnung“, entscheidet die Verwaltung:
+  `geaenderte_attribute` (abweichende Tags, für die der Export einen Wert hat, sowie `position`) und
+  `fremde_attribute` (nur in OSM gesetzt) – letztere zählen nur, wenn fremde Tags entfernt werden.
+
+Ignorierte Tags (Template `ignorieren`) erscheinen in `tag_diffs` mit `ignoriert: true` und zählen nie.
+
+**Fehler:**
+- `409` – Kein aktives Template vorhanden
+- `502` – Overpass nicht erreichbar (nur beim Neuladen)
+
+---
+
+### `GET /api/export/osm/datei[?fremde_tags=behalten|entfernen]`
+### `POST /api/export/osm/datei`
+
+**Rolle:** admin
+
+JOSM-kompatible `.osm`-Datei: GET mit allen freigegebenen Steinen (`stolpersteine-gesamt.osm`),
+POST mit den ausgewählten (`stolpersteine-auswahl.osm`).
+
+```json
+{ "stein_ids": [12, 13], "fremde_tags": "behalten" }
+```
+
+- `stein_ids`: 1–2000 positive Zahlen; nicht freigegebene Steine und Gedenkeinträge werden übersprungen.
+- `fremde_tags`: `behalten` (Standard) lässt Tags, für die der Export keinen Wert hat, stehen; `entfernen` löscht sie.
+  Ignorierte Tags bleiben immer.
+- Vorhandene Knoten werden live über die OSM-API geladen (aktuelle Version); `action='modify'` nur bei Änderung.
+  Steine ohne vorhandenen Knoten werden als neue Knoten (negative ID) ausgegeben, ohne Koordinaten übersprungen.
+
+**Antwort `200`:** `application/xml` mit den Headern `X-Osm-Neu`, `X-Osm-Geaendert`, `X-Osm-Unveraendert`,
+`X-Osm-Ohne-Koordinaten` und `X-Osm-Veraltet` (Knoten, die in OSM neuer sind als der gespeicherte Stand).
+
+**Fehler:**
+- `422` – ungültige `stein_ids` oder `fremde_tags`
+- `409` – Kein aktives Template vorhanden
+- `502` – OSM-API nicht erreichbar
+
+---
+
+### `POST /api/export/osm/ids`
+
+**Rolle:** admin
+
+Übernimmt OSM-IDs aus dem Abgleich (nur das Feld `osm_id`, mit Audit-Log und Suchindex).
+
+```json
+{ "zuordnungen": [{ "lokal_id": 12, "osm_id": 2118454901 }] }
+```
+
+**Antwort `200`:** `{ "uebernommen": 1, "ergebnis": [{ "lokal_id": 12, "osm_id": 2118454901, "ok": true }] }`
+
+**Fehler:** `422` – fehlende, ungültige oder doppelte Zuordnungen
+
+---
+
 ## Wikipedia-Prüfung
 
 Prüft Wikitext-Felder (`verlegeorte.beschreibung`, `verlegeorte.bemerkung_historisch`, `stolpersteine.hinweis`)

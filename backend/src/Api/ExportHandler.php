@@ -94,33 +94,29 @@ class ExportHandler extends BaseHandler
     }
 
     /**
-     * GET /api/export/osm/diff
-     * GET /api/export/osm/diff?stadtteil_id=N
-     * Stadtweiter Overpass-Abruf + feldweiser Vergleich mit lokalen Daten.
+     * GET /api/export/osm/diff         → Abgleich mit dem gespeicherten OSM-Stand
+     * GET /api/export/osm/diff?neu=1   → Stand vorher neu von Overpass laden (stadtweit)
      */
     public function osmDiff(array $params): void
     {
         Auth::requireAdmin();
-        // Der Abgleich wartet bis zu einer Minute auf Overpass: Sitzung vorher freigeben,
+        // Das Neuladen wartet bis zu einer Minute auf Overpass: Sitzung vorher freigeben,
         // sonst hängen alle anderen Anfragen derselben Sitzung so lange mit
         session_write_close();
 
-        $stadtteilIdRaw = $this->queryParam('stadtteil_id');
-        $stadtteilId    = null;
-        if ($stadtteilIdRaw !== null) {
-            if (!ctype_digit((string) $stadtteilIdRaw)) {
-                Response::error('stadtteil_id muss eine Zahl sein.', 422);
-            }
-            $stadtteilId = (int) $stadtteilIdRaw;
+        $neu = $this->queryParam('neu') === '1';
+        if ($neu) {
+            set_time_limit(600);
         }
 
         try {
-            $result = $this->service->osmDiff($stadtteilId);
+            $result = $this->service->osmDiff($neu);
         } catch (\InvalidArgumentException $e) {
             Response::error($e->getMessage(), 404);
         } catch (\RuntimeException $e) {
             // Unterscheide Overpass-Fehler von Template-Fehler
             $msg = $e->getMessage();
+            Logger::get()->error('OSM-Abgleich fehlgeschlagen', ['fehler' => $msg, 'neu' => $neu]);
             if (str_contains($msg, 'Overpass') || str_contains($msg, 'cURL')) {
                 Response::error($msg, 502);
             }
@@ -131,35 +127,70 @@ class ExportHandler extends BaseHandler
     }
 
     /**
-     * GET /api/export/osm/datei
-     * GET /api/export/osm/datei?stadtteil_id=N
-     * Download einer JOSM-kompatiblen .osm XML-Datei.
+     * GET /api/export/osm/datei[?fremde_tags=behalten|entfernen]
+     * Download der Gesamtdatei (alle freigegebenen Steine) als JOSM-kompatible .osm.
      */
     public function osmDatei(array $params): void
     {
         Auth::requireAdmin();
+        $fremde = $this->fremdeTags($this->queryParam('fremde_tags'));
+        $this->osmDateiSenden(null, $fremde, 'stolpersteine-gesamt.osm');
+    }
 
-        $stadtteilIdRaw = $this->queryParam('stadtteil_id');
-        $stadtteilId    = null;
-        $dateiSuffix    = 'gesamt';
-
-        if ($stadtteilIdRaw !== null) {
-            if (!ctype_digit((string) $stadtteilIdRaw)) {
-                Response::error('stadtteil_id muss eine Zahl sein.', 422);
-            }
-            $stadtteilId = (int) $stadtteilIdRaw;
-            $dateiSuffix = 'stadtteil-' . $stadtteilId;
+    /**
+     * POST /api/export/osm/datei
+     * Body: {"stein_ids": [12, 13], "fremde_tags": "behalten"|"entfernen"}
+     * Download einer .osm mit den ausgewählten Steinen.
+     */
+    public function osmDateiAuswahl(array $params): void
+    {
+        Auth::requireAdmin();
+        $body = $this->jsonBody();
+        $ids  = $body['stein_ids'] ?? null;
+        if (!is_array($ids) || $ids === [] || count($ids) > 2000) {
+            Response::error('stein_ids (Liste mit 1 bis 2000 Stein-IDs) ist erforderlich.', 422);
         }
+        foreach ($ids as $id) {
+            if (!is_int($id) || $id <= 0) {
+                Response::error('stein_ids darf nur positive Zahlen enthalten.', 422);
+            }
+        }
+        $fremde = $this->fremdeTags($body['fremde_tags'] ?? null);
+        $this->osmDateiSenden(array_values(array_unique($ids)), $fremde, 'stolpersteine-auswahl.osm');
+    }
 
+    /** „behalten“ (Standard) oder „entfernen“; alles andere → 422 */
+    private function fremdeTags(mixed $wert): bool
+    {
+        if ($wert === null || $wert === '' || $wert === 'behalten') {
+            return true;
+        }
+        if ($wert === 'entfernen') {
+            return false;
+        }
+        Response::error('fremde_tags muss „behalten“ oder „entfernen“ sein.', 422);
+    }
+
+    /** Erzeugt die .osm und sendet sie als Download; Zähler in X-Osm-*-Headern */
+    private function osmDateiSenden(?array $steinIds, bool $fremdeBehalten, string $dateiname): void
+    {
         try {
-            $xml = $this->service->osmDatei($stadtteilId);
+            $r = $this->service->osmDatei($steinIds, $fremdeBehalten);
         } catch (\RuntimeException $e) {
-            Response::error($e->getMessage(), 409);
+            Logger::get()->error('OSM-Datei fehlgeschlagen', ['fehler' => $e->getMessage()]);
+            $status = str_contains($e->getMessage(), 'OSM-API') || str_contains($e->getMessage(), 'cURL') ? 502 : 409;
+            Response::error($e->getMessage(), $status);
         }
 
         header('Content-Type: application/xml; charset=utf-8');
-        header('Content-Disposition: attachment; filename="stolpersteine-' . $dateiSuffix . '.osm"');
-        echo $xml;
+        header('Content-Disposition: attachment; filename="' . $dateiname . '"');
+        header('X-Osm-Neu: ' . $r['zaehler']['neu']);
+        header('X-Osm-Geaendert: ' . $r['zaehler']['geaendert']);
+        header('X-Osm-Unveraendert: ' . $r['zaehler']['unveraendert']);
+        header('X-Osm-Ohne-Koordinaten: ' . $r['zaehler']['ohne_koordinaten']);
+        header('X-Osm-Veraltet: ' . $r['veraltet']);
+        header('Access-Control-Expose-Headers: X-Osm-Neu, X-Osm-Geaendert, X-Osm-Unveraendert, X-Osm-Ohne-Koordinaten, X-Osm-Veraltet');
+        echo $r['xml'];
         exit;
     }
 

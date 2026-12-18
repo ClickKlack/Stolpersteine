@@ -38,6 +38,7 @@
 <script src="https://cdn.jsdelivr.net/npm/diff@5/dist/diff.min.js"></script>
 <script src="js/pages/export.js"></script>
 <script src="js/pages/wikidata.js"></script>
+<script src="js/pages/osm.js"></script>
 <script src="js/pages/dokumente.js"></script>
 <script src="js/pages/benutzerverwaltung.js"></script>
 <script src="js/pages/speicher.js"></script>
@@ -4261,305 +4262,238 @@
                             </div>
 
                             <!-- ── Abgleich-Tab ── -->
-                            <div x-show="osmTab === 'diff'">
-
-                                <!-- Kopfbereich: Scope-Auswahl + Buttons -->
-                                <div style="display:flex; align-items:flex-end; gap:0.75rem; flex-wrap:wrap; margin-bottom:1rem;">
-                                    <div style="flex:1; min-width:200px;">
-                                        <label style="font-size:0.8rem; color:var(--pico-muted-color); margin-bottom:0.25rem; display:block;">Scope</label>
-                                        <select @change="osmScopeWaehlen(osmScopes[$event.target.selectedIndex])"
-                                                style="margin:0;">
-                                            <template x-for="(scope, idx) in osmScopes" :key="idx">
-                                                <option x-text="scope.name"
-                                                        :selected="osmGewaehlterScope && osmGewaehlterScope.id === scope.id"></option>
-                                            </template>
-                                        </select>
-                                    </div>
-                                    <button type="button"
-                                            @click="osmAbgleichen()"
-                                            :disabled="osmLaden"
-                                            :aria-busy="osmLaden"
-                                            style="margin:0; white-space:nowrap;">
-                                        <span x-text="osmLaden ? 'Lade Overpass…' : 'Mit OpenStreetMap abgleichen'"></span>
-                                    </button>
-                                    <button type="button"
-                                            class="outline"
-                                            @click="osmHerunterladen()"
-                                            style="margin:0; white-space:nowrap;"
-                                            title=".osm Datei für JOSM herunterladen">
-                                        .osm herunterladen
-                                    </button>
+                            <template x-if="kategorie === 'openstreetmap' && osmTab === 'diff'">
+                            <div x-data="osmAbgleich" class="wd">
+                                <div style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap; margin-bottom:0.75rem;">
+                                    <span class="wd-hinweis" x-text="daten ? standText() : (laden ? '' : 'Noch kein Abgleich geladen.')"></span>
+                                    <button type="button" class="outline" style="margin:0; padding:0.25rem 0.75rem; font-size:0.85rem;"
+                                            :disabled="!!laden" :aria-busy="!!neuLaden"
+                                            @click="abgleichLaden(true)"
+                                            title="Alle Stolpersteine der Stadt frisch über Overpass holen (dauert bis zu einer Minute)"
+                                            x-text="neuLaden ? 'Hole Daten von OpenStreetMap …' : 'Neu von OpenStreetMap laden'"></button>
+                                    <a :href="gesamtUrl()" class="wd-hinweis" download="stolpersteine-gesamt.osm"
+                                       title="Alle freigegebenen Steine als .osm (JOSM)">Gesamtdatei herunterladen</a>
                                 </div>
-                                <p style="font-size:0.8rem; color:var(--pico-muted-color); margin-bottom:1rem;">
-                                    Die Overpass-Abfrage holt alle Stolpersteine der Stadt. Die Scope-Auswahl filtert nur die Anzeige.
-                                </p>
+                                <div x-show="laden && !neuLaden" aria-busy="true">Abgleich wird erstellt …</div>
+                                <p x-show="!!fehler" style="color:var(--pico-del-color);" x-text="fehler"></p>
 
-                                <!-- Fehler -->
-                                <div x-show="osmFehler" x-text="osmFehler"
-                                     style="color:var(--pico-color-red-500,#dc2626); margin-bottom:1rem;"></div>
-
-                                <!-- Zusammenfassung + Diff -->
-                                <template x-if="osmDiffDaten">
+                                <template x-if="daten">
                                     <div>
-                                        <!-- Badge-Zeile -->
-                                        <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom:1rem;">
-                                            <span style="background:var(--pico-background-color); border:1px solid var(--pico-muted-border-color); border-radius:4px; padding:0.2rem 0.5rem; font-size:0.8rem;">
-                                                Lokal: <strong x-text="osmDiffDaten.zusammenfassung.lokal_gesamt"></strong>
-                                            </span>
-                                            <span style="background:var(--pico-background-color); border:1px solid var(--pico-muted-border-color); border-radius:4px; padding:0.2rem 0.5rem; font-size:0.8rem;">
-                                                OSM: <strong x-text="osmDiffDaten.zusammenfassung.osm_gesamt"></strong>
-                                            </span>
-                                            <span style="background:var(--pico-background-color); border:1px solid var(--pico-muted-border-color); border-radius:4px; padding:0.2rem 0.5rem; font-size:0.8rem;">
-                                                Gematcht (ID): <strong x-text="osmDiffDaten.zusammenfassung.gematched_osm_id"></strong>
-                                            </span>
-                                            <span style="background:var(--pico-background-color); border:1px solid var(--pico-muted-border-color); border-radius:4px; padding:0.2rem 0.5rem; font-size:0.8rem;">
-                                                Gematcht (Wikidata): <strong x-text="osmDiffDaten.zusammenfassung.gematched_wikidata"></strong>
-                                            </span>
-                                            <span style="background:var(--pico-background-color); border:1px solid var(--pico-muted-border-color); border-radius:4px; padding:0.2rem 0.5rem; font-size:0.8rem;">
-                                                Gematcht (Name + Ort): <strong x-text="osmDiffDaten.zusammenfassung.gematched_name"></strong>
-                                            </span>
-                                            <span style="background:var(--pico-background-color); border:1px solid var(--pico-muted-border-color); border-radius:4px; padding:0.2rem 0.5rem; font-size:0.8rem;">
-                                                Gematcht (Koord., unsicher): <strong x-text="osmDiffDaten.zusammenfassung.gematched_koordinaten"></strong>
-                                            </span>
-                                            <span style="background:rgba(220,38,38,0.1); border:1px solid rgba(220,38,38,0.3); border-radius:4px; padding:0.2rem 0.5rem; font-size:0.8rem;"
-                                                  x-show="osmDiffDaten.zusammenfassung.nur_lokal > 0">
-                                                Nur lokal: <strong x-text="osmDiffDaten.zusammenfassung.nur_lokal"></strong>
-                                            </span>
-                                            <span style="background:rgba(37,99,235,0.1); border:1px solid rgba(37,99,235,0.3); border-radius:4px; padding:0.2rem 0.5rem; font-size:0.8rem; cursor:pointer;"
-                                                  x-show="osmDiffDaten.zusammenfassung.nur_osm > 0"
-                                                  @click="osmFilter = 'nur_osm'">
-                                                Nur OSM: <strong x-text="osmDiffDaten.zusammenfassung.nur_osm"></strong>
-                                            </span>
-                                            <span style="background:rgba(217,119,6,0.1); border:1px solid rgba(217,119,6,0.3); border-radius:4px; padding:0.2rem 0.5rem; font-size:0.8rem; cursor:pointer;"
-                                                  x-show="osmDiffDaten.zusammenfassung.in_osm_nicht_freigegeben > 0"
-                                                  @click="osmFilter = 'nicht_freigegeben'">
-                                                In OSM, nicht freigegeben: <strong x-text="osmDiffDaten.zusammenfassung.in_osm_nicht_freigegeben"></strong>
-                                            </span>
-                                            <span style="background:rgba(220,38,38,0.1); border:1px solid rgba(220,38,38,0.3); border-radius:4px; padding:0.2rem 0.5rem; font-size:0.8rem; cursor:pointer;"
-                                                  x-show="osmDiffDaten.zusammenfassung.mit_tag_unterschieden > 0"
-                                                  @click="osmFilter = 'unterschiede'">
-                                                Mit Tag-Unterschieden: <strong x-text="osmDiffDaten.zusammenfassung.mit_tag_unterschieden"></strong>
-                                            </span>
+                                        <!-- Zusammenfassung -->
+                                        <div class="wd-chips">
+                                            <span class="wd-chip">Steine: <strong x-text="zaehler().alle"></strong></span>
+                                            <span class="wd-chip">OSM-Knoten: <strong x-text="daten.stand.knoten"></strong></span>
+                                            <button type="button" class="wd-chip wd-chip-blau" @click="ansichtWaehlen('neu')">neu: <strong x-text="zaehler().neu"></strong></button>
+                                            <button type="button" class="wd-chip wd-chip-rot" @click="ansichtWaehlen('fehlend')">fehlend: <strong x-text="zaehler().fehlend"></strong></button>
+                                            <button type="button" class="wd-chip wd-chip-warn" @click="ansichtWaehlen('zuordnen')" x-show="zaehler().zuordnen > 0">OSM-ID zuordnen: <strong x-text="zaehler().zuordnen"></strong></button>
+                                            <button type="button" class="wd-chip wd-chip-warn" @click="ansichtWaehlen('geaendert')">geändert: <strong x-text="zaehler().geaendert"></strong></button>
+                                            <button type="button" class="wd-chip wd-chip-ok" @click="ansichtWaehlen('ok')">in Ordnung: <strong x-text="zaehler().ok"></strong></button>
+                                            <button type="button" class="wd-chip" @click="ansichtWaehlen('nur_osm')" x-show="zaehler().nur_osm > 0">nur in OSM: <strong x-text="zaehler().nur_osm"></strong></button>
+                                            <button type="button" class="wd-chip" @click="ansichtWaehlen('nicht_freigegeben')" x-show="zaehler().nicht_freigegeben > 0">in OSM, nicht freigegeben: <strong x-text="zaehler().nicht_freigegeben"></strong></button>
                                         </div>
 
-                                        <!-- OSM-IDs sammelweise übernehmen -->
-                                        <div x-show="osmSichereZuordnungen().length > 0" style="margin-bottom:1rem;">
-                                            <button type="button" style="margin:0; padding:0.3rem 0.8rem; font-size:0.85rem;"
-                                                    :disabled="!!osmIdsBusy"
-                                                    @click="osmAlleSicherenUebernehmen()">
-                                                Alle eindeutigen OSM-IDs übernehmen (<span x-text="osmSichereZuordnungen().length"></span>)
-                                            </button>
-                                            <small style="display:block; color:var(--pico-muted-color); margin-top:0.25rem;">
-                                                Zuordnung über Wikidata oder gleichen Namen am selben Ort. Treffer nur über Koordinaten bitte einzeln prüfen und übernehmen.
-                                            </small>
+                                        <!-- Filter -->
+                                        <div class="wd-filter">
+                                            <select :value="ansicht" @change="ansichtWaehlen($event.target.value)" style="margin:0;">
+                                                <template x-for="k in KATEGORIEN" :key="k.v">
+                                                    <option :value="k.v" x-text="k.l" :selected="ansicht === k.v"></option>
+                                                </template>
+                                            </select>
+                                            <select x-model="stadtteilFilter" style="margin:0;">
+                                                <option value="">Alle Stadtteile</option>
+                                                <template x-for="st in stadtteilOptionen()" :key="st.id">
+                                                    <option :value="st.id" x-text="st.name"></option>
+                                                </template>
+                                            </select>
+                                            <select :value="attributFilter" @change="attributWaehlen($event.target.value)" style="margin:0;"
+                                                    x-show="ansicht === 'geaendert' || ansicht === 'alle'"
+                                                    title="Nur Steine, bei denen dieses Attribut abweicht">
+                                                <option value="">Alle Attribute</option>
+                                                <template x-for="o in attributOptionen()" :key="o.a">
+                                                    <option :value="o.a" x-text="o.label + ' (' + o.n + ')'" :selected="attributFilter === o.a"></option>
+                                                </template>
+                                            </select>
+                                            <input type="search" x-model.debounce.300ms="suche" placeholder="Name, Adresse, OSM-ID, S123" style="margin:0;">
+                                            <label style="margin:0; white-space:nowrap; font-size:0.85rem;">
+                                                <input type="checkbox" x-model="nurUnterschiede"> nur Unterschiede zeigen
+                                            </label>
+                                        </div>
+                                        <div class="wd-filter">
+                                            <span style="font-size:0.85rem;" title="Tags, die der Knoten in OSM hat, für die unser Export aber keinen Wert liefert (ignorierte Tags bleiben immer)">Fremde Tags:</span>
+                                            <label style="margin:0; font-size:0.85rem;"><input type="radio" name="osm-fremde" value="behalten" :checked="fremdeTags === 'behalten'" @change="fremdeTagsSetzen('behalten')"> behalten</label>
+                                            <label style="margin:0; font-size:0.85rem;"><input type="radio" name="osm-fremde" value="entfernen" :checked="fremdeTags === 'entfernen'" @change="fremdeTagsSetzen('entfernen')"> entfernen</label>
+                                            <small class="wd-hinweis" x-text="fremdeTags === 'behalten' ? 'bleiben in der Datei stehen und zählen nicht als Änderung' : 'fallen in der Datei weg und zählen als Änderung'"></small>
                                         </div>
 
-                                        <!-- Filter-Leiste -->
-                                        <div style="display:flex; gap:0.25rem; flex-wrap:wrap; margin-bottom:1rem;">
-                                            <template x-for="f in [
-                                                {v:'unterschiede',       l:'Nur Unterschiede'},
-                                                {v:'alle',               l:'Alle'},
-                                                {v:'nur_lokal',          l:'Nur lokal'},
-                                                {v:'nur_osm',            l:'Nur OSM'},
-                                                {v:'nicht_freigegeben',  l:'Nicht freigegeben'}
-                                            ]" :key="f.v">
-                                                <button type="button"
-                                                        :class="osmFilter === f.v ? '' : 'outline secondary'"
-                                                        style="margin:0; padding:0.2rem 0.6rem; font-size:0.8rem;"
-                                                        @click="osmFilter = f.v"
-                                                        x-text="f.l"></button>
+                                        <!-- Sammelaktionen -->
+                                        <div class="wd-aktionen" x-show="ansicht !== 'nur_osm' && ansicht !== 'nicht_freigegeben'">
+                                            <button type="button" class="outline" @click="alleWaehlen()"
+                                                    title="Alle gefilterten neuen, fehlenden und geänderten Steine für die .osm-Datei auswählen">Gefilterte auswählen</button>
+                                            <button type="button" class="outline secondary" @click="auswahlLeeren()" x-show="anzahlAuswahl() > 0">Auswahl leeren</button>
+                                            <button type="button" x-show="ansicht === 'zuordnen' && sichereZuordnungen().length > 0"
+                                                    :disabled="!!busy.ids" :aria-busy="!!busy.ids"
+                                                    @click="alleSicherenUebernehmen()"
+                                                    title="Zuordnung über Wikidata oder gleichen Namen am selben Ort. Treffer nur über die Nähe bitte einzeln prüfen."
+                                                    x-text="'Alle eindeutigen OSM-IDs übernehmen (' + sichereZuordnungen().length + ')'"></button>
+                                            <small x-text="gefilterteSteine().length + ' Treffer'"></small>
+                                        </div>
+
+                                        <!-- Steine -->
+                                        <template x-for="s in sichtbareSteine()" :key="s.lokal_id">
+                                            <article class="wd-stein" :class="'osm-kat-' + kategorie(s)">
+                                                <header class="wd-kopf" @click="aufgeklappt[s.lokal_id] = !aufgeklappt[s.lokal_id]">
+                                                    <label class="osm-wahl" @click.stop
+                                                           :title="waehlbar(s) ? 'In die .osm-Datei aufnehmen' : (s.ohne_koordinaten ? 'Keine Koordinaten' : 'Nichts zu exportieren')">
+                                                        <input type="checkbox"
+                                                               :checked="!!auswahl[s.lokal_id]" :disabled="!waehlbar(s)"
+                                                               @change="umschalten(s)">
+                                                    </label>
+                                                    <span class="wd-pfeil" x-text="aufgeklappt[s.lokal_id] ? '▾' : '▸'"></span>
+                                                    <strong x-text="s.person"></strong>
+                                                    <span class="wd-hinweis" x-text="s.adresse + (s.stadtteil ? ' · ' + s.stadtteil : '')"></span>
+                                                    <span class="wd-spacer"></span>
+                                                    <span class="wd-badge" x-show="kategorie(s) === 'geaendert'" x-text="attribute(s).join(', ')"></span>
+                                                    <span class="wd-badge" x-show="(s.fremde_attribute || []).length && fremdeTags === 'behalten'"
+                                                          :title="'Fremde Tags bleiben: ' + (s.fremde_attribute || []).join(', ')"
+                                                          x-text="'+' + (s.fremde_attribute || []).length + ' fremd'"></span>
+                                                    <span class="wd-badge wd-badge-blau" x-show="kategorie(s) === 'neu'" x-text="s.ohne_koordinaten ? 'neu – ohne Koordinaten' : 'neu'"></span>
+                                                    <span class="wd-badge wd-badge-rot" x-show="kategorie(s) === 'fehlend'" x-text="'Knoten ' + s.osm_id_lokal + ' fehlt' + (s.kandidat ? ' – Kandidat gefunden' : '')"></span>
+                                                    <span class="wd-badge" x-show="kategorie(s) === 'zuordnen'" :class="s.sicher ? 'wd-badge-gruen' : ''" x-text="'zuordnen: ' + (MATCH_TEXT[s.match_typ] || s.match_typ)"></span>
+                                                    <span class="wd-hinweis" x-show="abstandText(s)" x-text="abstandText(s)"></span>
+                                                    <a x-show="s.osm_id" :href="'https://www.openstreetmap.org/node/' + s.osm_id" target="_blank" rel="noopener" @click.stop x-text="'OSM ' + s.osm_id"></a>
+                                                </header>
+
+                                                <div x-show="!!aufgeklappt[s.lokal_id] || (!!attributFilter && nurUnterschiede)" class="wd-inhalt">
+                                                    <div class="wd-links">
+                                                        <a href="#" @click.prevent="steinOeffnen(s.lokal_id)" x-text="'Stein S' + s.lokal_id + ' bearbeiten'"></a>
+                                                        <span class="wd-hinweis" x-show="s.osm_id_lokal" x-text="'OSM-ID in der DB: ' + s.osm_id_lokal"></span>
+                                                    </div>
+
+                                                    <!-- OSM-ID übernehmen -->
+                                                    <template x-if="s.kategorie === 'zuordnen' || s.kandidat">
+                                                        <div class="wd-kandidat">
+                                                            <span x-show="s.kandidat" x-text="'Gefunden über ' + (MATCH_TEXT[s.kandidat?.match_typ] || '') + ':'"></span>
+                                                            <a :href="'https://www.openstreetmap.org/node/' + (s.kandidat ? s.kandidat.osm_id : s.osm_id)" target="_blank" rel="noopener"
+                                                               x-text="'OSM ' + (s.kandidat ? s.kandidat.osm_id : s.osm_id)"></a>
+                                                            <button type="button" class="wd-knopf" :disabled="!!busy.ids" @click="idUebernehmen(s)">OSM-ID übernehmen</button>
+                                                        </div>
+                                                    </template>
+
+                                                    <!-- Neu/fehlend: Tags des neuen Knotens -->
+                                                    <template x-if="s.tags">
+                                                        <table class="wd-felder">
+                                                            <thead><tr><th>Tag</th><th>Lokal (neuer Knoten)</th></tr></thead>
+                                                            <tbody>
+                                                                <template x-for="(v, k) in s.tags" :key="k">
+                                                                    <tr><td><code x-text="k"></code></td><td class="wd-wert" x-text="v"></td></tr>
+                                                                </template>
+                                                            </tbody>
+                                                        </table>
+                                                    </template>
+
+                                                    <!-- Vergleich mit dem Knoten -->
+                                                    <template x-if="s.tag_diffs">
+                                                        <table class="wd-felder">
+                                                            <thead><tr><th>Tag</th><th>Lokal</th><th>OSM</th><th></th></tr></thead>
+                                                            <tbody>
+                                                                <template x-for="d in sichtbareTags(s)" :key="d.tag">
+                                                                    <tr :class="tagKlasse(d)">
+                                                                        <td><code x-text="d.tag"></code></td>
+                                                                        <td class="wd-wert" x-text="d.lokal ?? '–'"></td>
+                                                                        <td class="wd-wert" x-text="d.osm ?? '–'"></td>
+                                                                        <td class="wd-hinweis" x-text="tagHinweis(d) || (d.abstand_m ? d.abstand_m + ' m' : '')"></td>
+                                                                    </tr>
+                                                                </template>
+                                                            </tbody>
+                                                        </table>
+                                                    </template>
+                                                </div>
+                                            </article>
+                                        </template>
+                                        <button type="button" class="outline secondary" x-show="gefilterteSteine().length > limit"
+                                                style="width:auto;" @click="limit += 100"
+                                                x-text="'Weitere anzeigen (' + (gefilterteSteine().length - limit) + ')'"></button>
+                                        <p class="wd-hinweis" x-show="ansicht !== 'nur_osm' && ansicht !== 'nicht_freigegeben' && !gefilterteSteine().length">Keine Steine für diesen Filter.</p>
+
+                                        <!-- Nur in OSM -->
+                                        <div x-show="ansicht === 'nur_osm'">
+                                            <p class="wd-hinweis">Knoten der Overpass-Abfrage, zu denen es keinen Stein in der Datenbank gibt (stadtweit).</p>
+                                            <template x-for="n in gefilterteNurOsm()" :key="n.id">
+                                                <article class="wd-stein">
+                                                    <header class="wd-kopf" @click="aufgeklappt['osm-' + n.id] = !aufgeklappt['osm-' + n.id]">
+                                                        <span class="wd-pfeil" x-text="aufgeklappt['osm-' + n.id] ? '▾' : '▸'"></span>
+                                                        <strong x-text="n.tags.name || n.tags.inscription || '(ohne Namen)'"></strong>
+                                                        <span class="wd-hinweis" x-text="n.lat.toFixed(5) + ', ' + n.lon.toFixed(5)"></span>
+                                                        <span class="wd-spacer"></span>
+                                                        <a :href="'https://www.openstreetmap.org/node/' + n.id" target="_blank" rel="noopener" @click.stop x-text="'OSM ' + n.id"></a>
+                                                    </header>
+                                                    <div x-show="!!aufgeklappt['osm-' + n.id]" class="wd-inhalt">
+                                                        <table class="wd-felder">
+                                                            <tbody>
+                                                                <template x-for="(v, k) in n.tags" :key="k">
+                                                                    <tr><td><code x-text="k"></code></td><td class="wd-wert" x-text="v"></td></tr>
+                                                                </template>
+                                                            </tbody>
+                                                        </table>
+                                                    </div>
+                                                </article>
                                             </template>
                                         </div>
-
-                                        <!-- Gematchte Steine -->
-                                        <template x-if="osmFilter === 'alle' || osmFilter === 'unterschiede'">
-                                            <div>
-                                                <h3 style="font-size:0.95rem; margin-bottom:0.5rem;">Gematchte Steine</h3>
-                                                <div x-show="osmGefilterteGematchte().length === 0"
-                                                     style="color:var(--pico-muted-color); font-size:0.875rem; margin-bottom:1rem;">
-                                                    Keine Einträge für diesen Filter.
-                                                </div>
-                                                <template x-for="g in osmGefilterteGematchte()" :key="g.lokal_id">
-                                                    <div style="border:1px solid var(--pico-muted-border-color); border-radius:4px; margin-bottom:0.5rem; overflow:hidden;">
-                                                        <div @click="osmToggleZeile(g.lokal_id)"
-                                                             style="display:flex; align-items:center; gap:0.75rem; padding:0.5rem 0.75rem; cursor:pointer; background:var(--pico-card-background-color);">
-                                                            <span style="flex:2; font-weight:500;" x-text="g.person"></span>
-                                                            <span style="flex:2; font-size:0.875rem; color:var(--pico-muted-color);" x-text="g.adresse"></span>
-                                                            <span style="flex:0 0 auto; font-size:0.75rem; border-radius:3px; padding:0 0.4rem;"
-                                                                  :style="g.match_typ === 'koordinaten' ? 'background:rgba(217,119,6,0.15); color:var(--pico-color-orange-500,#d97706);' : 'background:var(--pico-secondary-background);'"
-                                                                  x-text="osmMatchLabel(g.match_typ)"></span>
-                                                            <span style="flex:0 0 auto; font-size:0.75rem;"
-                                                                  :style="osmKoordFarbe(g.koordinaten.abstand_m)"
-                                                                  x-show="g.koordinaten.abstand_m !== null"
-                                                                  x-text="g.koordinaten.abstand_m + ' m'"></span>
-                                                            <span style="flex:0 0 auto; font-size:0.75rem; color:var(--pico-color-red-500,#dc2626);"
-                                                                  x-show="g.hat_unterschiede"
-                                                                  x-text="g.tag_diffs.filter(d => !d.gleich && !d.ignoriert).length + ' Unterschied(e)'"></span>
-                                                            <a :href="'https://www.openstreetmap.org/node/' + g.osm_id"
-                                                               target="_blank" rel="noopener"
-                                                               style="font-size:0.75rem; white-space:nowrap;"
-                                                               x-text="'OSM #' + g.osm_id"
-                                                               @click.stop></a>
-                                                            <span x-text="osmAufgeklappt[g.lokal_id] ? '▲' : '▼'"
-                                                                  style="color:var(--pico-muted-color);"></span>
-                                                        </div>
-                                                        <div x-show="osmAufgeklappt[g.lokal_id]" style="padding:0.75rem;">
-                                                            <div x-show="g.match_typ !== 'osm_id'" style="margin-bottom:0.75rem;">
-                                                                <small x-show="g.osm_id_lokal" style="display:block; color:var(--pico-color-orange-500,#d97706); margin-bottom:0.25rem;"
-                                                                       x-text="'Gespeicherte OSM-ID ' + g.osm_id_lokal + ' wurde in OSM nicht gefunden.'"></small>
-                                                                <button type="button" class="outline"
-                                                                        style="margin:0; padding:0.2rem 0.6rem; font-size:0.8rem;"
-                                                                        :disabled="!!osmIdsBusy"
-                                                                        @click="osmIdUebernehmen(g.lokal_id, g.osm_id)">
-                                                                    OSM-ID <strong x-text="g.osm_id"></strong> übernehmen
-                                                                </button>
-                                                            </div>
-                                                            <div style="display:grid; grid-template-columns: 140px 1fr 1fr; gap:0.25rem; font-size:0.8rem;">
-                                                                <div style="font-weight:600; padding:0.2rem 0.4rem;">Tag</div>
-                                                                <div style="font-weight:600; padding:0.2rem 0.4rem;">Lokal</div>
-                                                                <div style="font-weight:600; padding:0.2rem 0.4rem;">OSM</div>
-                                                                <template x-for="d in g.tag_diffs" :key="d.tag">
-                                                                    <div style="display:contents;">
-                                                                        <div :style="'padding:0.2rem 0.4rem; font-family:monospace; ' + (d.tag === 'lat' || d.tag === 'lon' ? osmKoordFarbe(d.abstand_m) : osmTagFarbe(d))" x-text="d.tag"></div>
-                                                                        <div :style="'padding:0.2rem 0.4rem; word-break:break-word; ' + (d.ignoriert ? 'color:var(--pico-muted-color); font-style:italic;' : (!d.gleich && d.in_lokal ? 'background:rgba(0,160,100,0.08); border-radius:3px;' : ''))"
-                                                                             x-text="d.ignoriert ? 'ignoriert – bleibt wie in OSM' : (d.lokal ?? '—')"></div>
-                                                                        <div :style="'padding:0.2rem 0.4rem; word-break:break-word; ' + (!d.gleich && !d.ignoriert && d.in_osm ? 'background:rgba(210,100,0,0.08); border-radius:3px;' : '')"
-                                                                             x-text="d.osm ?? '—'"></div>
-                                                                    </div>
-                                                                </template>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                </template>
-                                            </div>
-                                        </template>
-
-                                        <!-- Nur lokal -->
-                                        <template x-if="osmFilter === 'alle' || osmFilter === 'nur_lokal'">
-                                            <div x-show="osmDiffDaten.nur_lokal.length > 0" style="margin-top:1rem;">
-                                                <h3 style="font-size:0.95rem; margin-bottom:0.5rem; color:var(--pico-color-red-500,#dc2626);">
-                                                    Nur lokal – noch nicht in OSM (<span x-text="osmDiffDaten.nur_lokal.length"></span>)
-                                                </h3>
-                                                <template x-for="s in osmDiffDaten.nur_lokal" :key="s.lokal_id">
-                                                    <div style="border:1px solid var(--pico-muted-border-color); border-radius:4px; margin-bottom:0.5rem; overflow:hidden;">
-                                                        <div @click="osmToggleZeile('local-' + s.lokal_id)"
-                                                             style="display:flex; align-items:center; gap:0.75rem; padding:0.5rem 0.75rem; cursor:pointer; background:var(--pico-card-background-color);">
-                                                            <span style="flex:2; font-weight:500;" x-text="s.person"></span>
-                                                            <span style="flex:2; font-size:0.875rem; color:var(--pico-muted-color);" x-text="s.adresse"></span>
-                                                            <span style="color:var(--pico-muted-color); font-size:0.8rem;"
-                                                                  x-text="s.koordinaten.lat ? s.koordinaten.lat.toFixed(5) + ', ' + s.koordinaten.lon.toFixed(5) : 'keine Koord.'"></span>
-                                                            <span x-text="osmAufgeklappt['local-' + s.lokal_id] ? '▲' : '▼'"
-                                                                  style="color:var(--pico-muted-color);"></span>
-                                                        </div>
-                                                        <div x-show="osmAufgeklappt['local-' + s.lokal_id]" style="padding:0.75rem;">
-                                                            <div style="display:grid; grid-template-columns: 140px 1fr 1fr; gap:0.25rem; font-size:0.8rem;">
-                                                                <div style="font-weight:600; padding:0.2rem 0.4rem;">Tag</div>
-                                                                <div style="font-weight:600; padding:0.2rem 0.4rem;">Lokal</div>
-                                                                <div style="font-weight:600; padding:0.2rem 0.4rem;">OSM</div>
-                                                                <template x-for="(v, k) in s.tags" :key="k">
-                                                                    <div style="display:contents;">
-                                                                        <div style="padding:0.2rem 0.4rem; font-family:monospace; color:var(--pico-color-red-500,#dc2626);" x-text="k"></div>
-                                                                        <div style="padding:0.2rem 0.4rem; word-break:break-word;" x-text="v"></div>
-                                                                        <div style="padding:0.2rem 0.4rem; color:var(--pico-muted-color);">—</div>
-                                                                    </div>
-                                                                </template>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                </template>
-                                            </div>
-                                        </template>
-
-                                        <!-- Nur OSM -->
-                                        <template x-if="osmFilter === 'alle' || osmFilter === 'nur_osm'">
-                                            <div x-show="osmDiffDaten.nur_osm.length > 0" style="margin-top:1rem;">
-                                                <h3 style="font-size:0.95rem; margin-bottom:0.5rem; color:var(--pico-color-blue-600,#2563eb);">
-                                                    Nur in OSM – nicht im System (<span x-text="osmDiffDaten.nur_osm.length"></span>)
-                                                </h3>
-                                                <template x-for="n in osmDiffDaten.nur_osm" :key="n.id">
-                                                    <div style="border:1px solid var(--pico-muted-border-color); border-radius:4px; margin-bottom:0.5rem; overflow:hidden;">
-                                                        <div @click="osmToggleZeile('osm-' + n.id)"
-                                                             style="display:flex; align-items:center; gap:0.75rem; padding:0.5rem 0.75rem; cursor:pointer; background:var(--pico-card-background-color);">
-                                                            <a :href="'https://www.openstreetmap.org/node/' + n.id"
-                                                               target="_blank" rel="noopener"
-                                                               style="font-size:0.875rem; white-space:nowrap;"
-                                                               x-text="'OSM #' + n.id"
-                                                               @click.stop></a>
-                                                            <span style="color:var(--pico-muted-color); font-size:0.875rem;"
-                                                                  x-text="n.lat.toFixed(5) + ', ' + n.lon.toFixed(5)"></span>
-                                                            <span style="flex:1; font-size:0.875rem;" x-text="n.tags.name || n.tags.inscription || ''"></span>
-                                                            <span x-text="osmAufgeklappt['osm-' + n.id] ? '▲' : '▼'"
-                                                                  style="color:var(--pico-muted-color);"></span>
-                                                        </div>
-                                                        <div x-show="osmAufgeklappt['osm-' + n.id]" style="padding:0.75rem;">
-                                                            <div style="display:grid; grid-template-columns: 140px 1fr 1fr; gap:0.25rem; font-size:0.8rem;">
-                                                                <div style="font-weight:600; padding:0.2rem 0.4rem;">Tag</div>
-                                                                <div style="font-weight:600; padding:0.2rem 0.4rem;">Lokal</div>
-                                                                <div style="font-weight:600; padding:0.2rem 0.4rem;">OSM</div>
-                                                                <template x-for="(v, k) in n.tags" :key="k">
-                                                                    <div style="display:contents;">
-                                                                        <div style="padding:0.2rem 0.4rem; font-family:monospace; color:var(--pico-color-blue-600,#2563eb);" x-text="k"></div>
-                                                                        <div style="padding:0.2rem 0.4rem; color:var(--pico-muted-color);">—</div>
-                                                                        <div style="padding:0.2rem 0.4rem; word-break:break-word;" x-text="v"></div>
-                                                                    </div>
-                                                                </template>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                </template>
-                                            </div>
-                                        </template>
 
                                         <!-- In OSM, aber nicht freigegeben -->
-                                        <template x-if="osmFilter === 'alle' || osmFilter === 'nicht_freigegeben'">
-                                            <div x-show="osmDiffDaten.in_osm_nicht_freigegeben.length > 0" style="margin-top:1rem;">
-                                                <h3 style="font-size:0.95rem; margin-bottom:0.5rem; color:var(--pico-color-orange-600,#d97706);">
-                                                    In OSM, aber nicht freigegeben (<span x-text="osmDiffDaten.in_osm_nicht_freigegeben.length"></span>)
-                                                </h3>
-                                                <template x-for="s in osmDiffDaten.in_osm_nicht_freigegeben" :key="s.lokal_id">
-                                                    <div style="border:1px solid var(--pico-muted-border-color); border-radius:4px; margin-bottom:0.5rem; overflow:hidden;">
-                                                        <div @click="osmToggleZeile('nf-' + s.lokal_id)"
-                                                             style="display:flex; align-items:center; gap:0.75rem; padding:0.5rem 0.75rem; cursor:pointer; background:var(--pico-card-background-color);">
-                                                            <span style="flex:2; font-weight:500;" x-text="s.person"></span>
-                                                            <span style="flex:2; font-size:0.875rem; color:var(--pico-muted-color);" x-text="s.adresse"></span>
-                                                            <span style="background:rgba(217,119,6,0.15); color:var(--pico-color-orange-700,#b45309); border-radius:3px; padding:0.1rem 0.4rem; font-size:0.75rem;"
-                                                                  x-text="s.status"></span>
-                                                            <span style="flex:0 0 auto; font-size:0.75rem; color:var(--pico-color-red-500,#dc2626);"
-                                                                  x-show="s.hat_unterschiede"
-                                                                  x-text="s.tag_diffs.filter(d => !d.gleich && !d.ignoriert).length + ' Unterschied(e)'"></span>
-                                                            <a :href="'https://www.openstreetmap.org/node/' + s.osm_id"
-                                                               target="_blank" rel="noopener"
-                                                               style="font-size:0.75rem; white-space:nowrap;"
-                                                               x-text="'OSM #' + s.osm_id"
-                                                               @click.stop></a>
-                                                            <span x-text="osmAufgeklappt['nf-' + s.lokal_id] ? '▲' : '▼'"
-                                                                  style="color:var(--pico-muted-color);"></span>
-                                                        </div>
-                                                        <div x-show="osmAufgeklappt['nf-' + s.lokal_id]" style="padding:0.75rem;">
-                                                            <div style="display:grid; grid-template-columns: 140px 1fr 1fr; gap:0.25rem; font-size:0.8rem;">
-                                                                <div style="font-weight:600; padding:0.2rem 0.4rem;">Tag</div>
-                                                                <div style="font-weight:600; padding:0.2rem 0.4rem;">Lokal</div>
-                                                                <div style="font-weight:600; padding:0.2rem 0.4rem;">OSM</div>
-                                                                <template x-for="d in s.tag_diffs" :key="d.tag">
-                                                                    <div style="display:contents;">
-                                                                        <div :style="'padding:0.2rem 0.4rem; font-family:monospace; ' + (d.tag === 'lat' || d.tag === 'lon' ? osmKoordFarbe(d.abstand_m) : osmTagFarbe(d))" x-text="d.tag"></div>
-                                                                        <div :style="'padding:0.2rem 0.4rem; word-break:break-word; ' + (d.ignoriert ? 'color:var(--pico-muted-color); font-style:italic;' : (!d.gleich && d.in_lokal ? 'background:rgba(0,160,100,0.08); border-radius:3px;' : ''))"
-                                                                             x-text="d.ignoriert ? 'ignoriert – bleibt wie in OSM' : (d.lokal ?? '—')"></div>
-                                                                        <div :style="'padding:0.2rem 0.4rem; word-break:break-word; ' + (!d.gleich && !d.ignoriert && d.in_osm ? 'background:rgba(210,100,0,0.08); border-radius:3px;' : '')"
-                                                                             x-text="d.osm ?? '—'"></div>
-                                                                    </div>
+                                        <div x-show="ansicht === 'nicht_freigegeben'">
+                                            <p class="wd-hinweis">Steine mit OSM-Knoten, die in der Datenbank noch nicht freigegeben sind (kommen nicht in die Datei).</p>
+                                            <template x-for="s in gefilterteNichtFreigegeben()" :key="s.lokal_id">
+                                                <article class="wd-stein">
+                                                    <header class="wd-kopf" @click="aufgeklappt['nf-' + s.lokal_id] = !aufgeklappt['nf-' + s.lokal_id]">
+                                                        <span class="wd-pfeil" x-text="aufgeklappt['nf-' + s.lokal_id] ? '▾' : '▸'"></span>
+                                                        <strong x-text="s.person"></strong>
+                                                        <span class="wd-hinweis" x-text="s.adresse + (s.stadtteil ? ' · ' + s.stadtteil : '')"></span>
+                                                        <span class="wd-badge" x-text="s.status"></span>
+                                                        <span class="wd-spacer"></span>
+                                                        <a :href="'https://www.openstreetmap.org/node/' + s.osm_id" target="_blank" rel="noopener" @click.stop x-text="'OSM ' + s.osm_id"></a>
+                                                    </header>
+                                                    <div x-show="!!aufgeklappt['nf-' + s.lokal_id]" class="wd-inhalt">
+                                                        <div class="wd-links"><a href="#" @click.prevent="steinOeffnen(s.lokal_id)" x-text="'Stein S' + s.lokal_id + ' bearbeiten'"></a></div>
+                                                        <table class="wd-felder">
+                                                            <thead><tr><th>Tag</th><th>Lokal</th><th>OSM</th><th></th></tr></thead>
+                                                            <tbody>
+                                                                <template x-for="d in sichtbareTags(s)" :key="d.tag">
+                                                                    <tr :class="tagKlasse(d)">
+                                                                        <td><code x-text="d.tag"></code></td>
+                                                                        <td class="wd-wert" x-text="d.lokal ?? '–'"></td>
+                                                                        <td class="wd-wert" x-text="d.osm ?? '–'"></td>
+                                                                        <td class="wd-hinweis" x-text="tagHinweis(d)"></td>
+                                                                    </tr>
                                                                 </template>
-                                                            </div>
-                                                        </div>
+                                                            </tbody>
+                                                        </table>
                                                     </div>
-                                                </template>
-                                            </div>
-                                        </template>
+                                                </article>
+                                            </template>
+                                        </div>
 
+                                        <!-- Korb: .osm-Datei der Auswahl -->
+                                        <article class="wd-qs" x-show="anzahlAuswahl() > 0 || !!downloadHinweis || !!downloadFehler">
+                                            <header>
+                                                <strong>.osm-Datei</strong>
+                                                <span class="wd-hinweis" x-text="korbText()"></span>
+                                            </header>
+                                            <div class="wd-aktionen">
+                                                <button type="button" :disabled="!anzahlAuswahl() || !!busy.datei" :aria-busy="!!busy.datei"
+                                                        @click="auswahlHerunterladen()">Auswahl als .osm herunterladen</button>
+                                                <button type="button" class="outline secondary" @click="auswahlLeeren()" x-show="anzahlAuswahl() > 0">Auswahl leeren</button>
+                                            </div>
+                                            <p class="wd-hinweis" x-show="!!downloadHinweis" x-text="downloadHinweis"></p>
+                                            <p style="color:var(--pico-del-color);" x-show="!!downloadFehler" x-text="downloadFehler"></p>
+                                            <small class="wd-hinweis">Ausgewählte Steine bekommen den kompletten Tagsatz aus dem Template; fremde Tags
+                                                <span x-text="fremdeTags === 'behalten' ? 'bleiben stehen' : 'werden entfernt'"></span>.
+                                                Datei in JOSM öffnen, prüfen und hochladen, danach „Neu von OpenStreetMap laden“.</small>
+                                        </article>
                                     </div>
                                 </template>
-
-                            </div><!-- /Abgleich-Tab -->
+                            </div>
+                            </template><!-- /Abgleich-Tab -->
 
                             <!-- ── Templates-Tab ── -->
                             <div x-show="osmTab === 'templates'">

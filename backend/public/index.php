@@ -163,6 +163,7 @@ $router->add('GET',  '/wikipedia/pruefen-bestand', 'Stolpersteine\Api\WikipediaH
 $router->add('GET', '/export/wikipedia/diff', 'Stolpersteine\Api\ExportHandler', 'diff');
 $router->add('GET', '/export/osm/diff',       'Stolpersteine\Api\ExportHandler', 'osmDiff');
 $router->add('GET', '/export/osm/datei',      'Stolpersteine\Api\ExportHandler', 'osmDatei');
+$router->add('POST', '/export/osm/datei',     'Stolpersteine\Api\ExportHandler', 'osmDateiAuswahl');
 $router->add('POST', '/export/osm/ids',       'Stolpersteine\Api\ExportHandler', 'osmIdsUebernehmen');
 $router->add('GET', '/export/{format}',       'Stolpersteine\Api\ExportHandler', 'export');
 
