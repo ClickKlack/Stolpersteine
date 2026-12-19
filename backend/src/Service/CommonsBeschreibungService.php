@@ -13,6 +13,7 @@ use Stolpersteine\Repository\VerlegeortRepository;
  * Vorschlag für einen Commons-Upload: Dateiname, Beschreibungsseite (Wikitext) und Kategorien,
  * im Stil der vorhandenen Stolperstein-Dateien der Stadt:
  *   {{Information}} mit {{own}}, Objekt-Koordinaten, {{self|cc-by-sa-4.0}},
+ *   Ausschnitte: {{Extracted from|Gesamtbild}} in source, Gesamtbild: {{Image extracted|…}} in other versions,
  *   Kategorien „Stolpersteine in Stadt-Stadtteil“, „Jahr in Stadt“, Straße (von Nachbardateien), „Nachname (surname)“.
  * Kategorien werden nur vorgeschlagen, wenn es sie auf Commons gibt.
  */
@@ -100,7 +101,9 @@ class CommonsBeschreibungService
             'de'      => $de,
             'en'      => $en,
             'datum'   => $datum,
-            'andere'  => !empty($quelle['wikimedia_commons']) ? '[[:File:' . str_replace('_', ' ', $quelle['wikimedia_commons']) . ']] (Gesamtbild)' : '',
+            // Ausschnitt aus einem Gesamtbild auf Commons: Herkunft mit {{Extracted from}} in |source=
+            'herkunft' => !empty($quelle['wikimedia_commons']) ? '{{Extracted from|' . str_replace('_', ' ', $quelle['wikimedia_commons']) . '}}' : null,
+            'andere'  => '',
             'osm'     => $s['osm_id'] ?? null,
             'objekt'  => [$lat, $lon],
             'kamera'  => null,
@@ -165,8 +168,9 @@ class CommonsBeschreibungService
         $de = "{$art}{$fuer}, {$adresse}, {$ortText}{$zusatz}";
         $en = 'Stolpersteine' . ($namen !== [] ? ' for ' . $this->aufzaehlung($namen, 'and') : '') . ", {$adresse}, {$this->stadt}, Germany";
 
-        // Einzelbilder (Zuschnitte), die schon auf Commons sind, als „other versions“
-        $andere = array_map(fn($d) => '[[:File:' . str_replace('_', ' ', $d) . ']]', array_slice(array_filter(array_column($steine, 'wikimedia_commons')), 0, 20));
+        // Einzelbilder (Zuschnitte), die schon auf Commons sind, mit {{Image extracted}} in „other versions“
+        $einzel = array_values(array_unique(array_map(fn($d) => str_replace('_', ' ', $d), array_filter(array_column($steine, 'wikimedia_commons')))));
+        $andere = $einzel !== [] ? ['{{Image extracted|' . implode('|', $einzel) . '}}'] : [];
 
         $kategorien = $this->kategorien($ort['stadtteil'] ?? null, $datum, $this->strasseId((int) $f['verlegeort_id']), $ort['strasse_aktuell'] ?? '', null, null);
 
@@ -224,7 +228,7 @@ class CommonsBeschreibungService
         $z[] = '|description={{de|1=' . $d['de'] . '}}';
         $z[] = '{{en|1=' . $d['en'] . '}}';
         $z[] = '|date=' . $datum;
-        $z[] = '|source={{own}}';
+        $z[] = '|source={{own}}' . (!empty($d['herkunft']) ? '<br>' . $d['herkunft'] : '');
         $z[] = '|author=' . $autor;
         $z[] = '|other versions=' . $d['andere'];
         if (!empty($d['osm'])) {

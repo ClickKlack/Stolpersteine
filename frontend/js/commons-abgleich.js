@@ -263,15 +263,16 @@ document.addEventListener('alpine:init', () => {
             return !!z && z.typ === 'verlegeort-foto' && !!z.wikimedia_commons && z.foto_eigenes;
         },
 
-        async verweiseAbgleichen() {
-            if (!window.confirm('Auf Commons die Seiten des Gesamtbilds und der Einzelbilder gegenseitig verlinken („other versions“)?\n\n'
+        async verweiseAbgleichen(nurPlanen = false) {
+            if (!nurPlanen && !window.confirm('Auf Commons die Seiten des Gesamtbilds und der Einzelbilder gegenseitig verlinken ({{Image extracted}} bzw. {{Extracted from}})?\n\n'
                 + 'Ist der Server bei Commons gesperrt, zeigt die App stattdessen, was auf welcher Seite einzutragen ist.')) return;
             this.verweiseLaufen = true;
             this.fehler = null;
             try {
-                this.verweisErgebnis = await api.post('/commons-verweise/' + this.ziel.id, {});
+                this.verweisErgebnis = await api.post('/commons-verweise/' + this.ziel.id, nurPlanen ? { nur_planen: true } : {});
+                this.verweisErgebnis.vorschau = nurPlanen;
                 if (!this.verweisErgebnis.manuell?.length) {
-                    Alpine.store('notify').success('Verweise abgeglichen' + this._verweisText(this.verweisErgebnis));
+                    Alpine.store('notify').success((nurPlanen ? 'Vorschau: nichts zu ändern' : 'Verweise abgeglichen') + this._verweisText(this.verweisErgebnis));
                 }
             } catch (e) {
                 this.fehler = e.message || 'Verweise konnten nicht gesetzt werden.';

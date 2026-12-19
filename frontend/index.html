@@ -7255,21 +7255,34 @@
                     <section class="ca-upload">
                         <div class="ca-upload-start">
                             <span class="ca-hinweis" style="margin:0; flex:1;">
-                                Gesamtbild und Einzelbilder (Zuschnitte dieses Fotos, die auf Commons liegen) gegenseitig unter „other versions“ verlinken.
+                                Gesamtbild und Einzelbilder (eigene Zuschnitte dieses Fotos, die auf Commons liegen) gegenseitig verlinken:
+                                Gesamtbild <code>{{Image extracted|…}}</code> unter „other versions“, Einzelbilder <code>{{Extracted from|…}}</code> unter „source“.
                             </span>
+                            <button type="button" class="outline secondary" @click="$store.commonsAbgleich.verweiseAbgleichen(true)"
+                                    :disabled="!!$store.commonsAbgleich.verweiseLaufen" title="Nichts speichern – nur zeigen, was auf welcher Seite einzutragen wäre"
+                                    style="margin:0; width:auto;">Nur anzeigen</button>
                             <button type="button" class="outline" @click="$store.commonsAbgleich.verweiseAbgleichen()"
-                                    :aria-busy="$store.commonsAbgleich.verweiseLaufen" :disabled="$store.commonsAbgleich.verweiseLaufen"
+                                    :aria-busy="$store.commonsAbgleich.verweiseLaufen" :disabled="!!$store.commonsAbgleich.verweiseLaufen"
                                     style="margin:0; width:auto;">Verweise abgleichen</button>
                         </div>
                     </section>
                 </template>
                 <template x-if="$store.commonsAbgleich.verweisErgebnis">
                     <div class="ca-hinweis">
-                        <template x-if="$store.commonsAbgleich.verweisErgebnis.geaendert.length">
-                            <p style="margin:0.3rem 0 0;" x-text="'Verlinkt: ' + $store.commonsAbgleich.verweisErgebnis.geaendert.join(', ')"></p>
-                        </template>
-                        <template x-if="$store.commonsAbgleich.verweisErgebnis.unveraendert.length">
-                            <p style="margin:0.3rem 0 0;" x-text="'Schon verlinkt: ' + $store.commonsAbgleich.verweisErgebnis.unveraendert.join(', ')"></p>
+                        <template x-if="$store.commonsAbgleich.verweisErgebnis.seiten?.length">
+                            <table style="margin:0.3rem 0 0; font-size:inherit;">
+                                <thead><tr><th>Seite auf Commons</th><th>Rolle</th><th>Verweis</th><th>Ergebnis</th></tr></thead>
+                                <tbody>
+                                    <template x-for="z in $store.commonsAbgleich.verweisErgebnis.seiten" :key="z.datei">
+                                        <tr>
+                                            <td><a :href="z.url" target="_blank" rel="noopener" x-text="z.datei + ' ↗'"></a></td>
+                                            <td x-text="z.rolle"></td>
+                                            <td><code x-text="z.verweis"></code></td>
+                                            <td x-text="z.status"></td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
                         </template>
                         <template x-for="h in $store.commonsAbgleich.verweisErgebnis.hinweise" :key="h">
                             <p style="margin:0.3rem 0 0; color:#a04000;" x-text="h"></p>
@@ -7277,13 +7290,15 @@
                         <!-- Server gesperrt: Verweise von Hand eintragen -->
                         <template x-if="$store.commonsAbgleich.verweisErgebnis.manuell?.length">
                             <div class="ca-manuell-verweise">
-                                <p style="margin:0.4rem 0 0.3rem;"><strong>Verweise bitte von Hand eintragen</strong> – die App darf von diesem Server aus nichts auf Commons speichern.
-                                    Auf jeder Seite die Zeile mit <code>|other versions=</code> durch die angezeigte ersetzen (oder sie unter <code>|author=</code> einfügen, falls es sie noch nicht gibt).</p>
+                                <p style="margin:0.4rem 0 0.3rem;"><strong>Verweise bitte von Hand eintragen</strong>
+                                    <span x-text="$store.commonsAbgleich.verweisErgebnis.vorschau && !$store.commonsAbgleich.verweisErgebnis.gesperrt ? '– Vorschau, auf Commons wurde nichts gespeichert.' : '– die App darf von diesem Server aus nichts auf Commons speichern.'"></span>
+                                    Auf jeder Seite die angezeigten Zeilen übernehmen: die gleichnamige Zeile (<code>|source=</code>, <code>|other versions=</code>) ersetzen
+                                    oder sie unter <code>|author=</code> einfügen, falls es sie noch nicht gibt. Gesamtbild: <code>{{Image extracted|…}}</code>, Einzelbilder: <code>{{Extracted from|…}}</code>.</p>
                                 <template x-for="m in $store.commonsAbgleich.verweisErgebnis.manuell" :key="m.datei">
                                     <div class="ca-manuell-eintrag">
                                         <a :href="m.bearbeiten" target="_blank" rel="noopener" x-text="m.datei.replace(/_/g, ' ') + ' bearbeiten ↗'"></a>
                                         <div class="ca-manuell-zeile">
-                                            <code x-text="m.zeile"></code>
+                                            <code x-text="m.zeile" style="white-space:pre-wrap;"></code>
                                             <button type="button" class="outline" @click="$store.commonsAbgleich.kopieren(m.zeile)">Kopieren</button>
                                         </div>
                                     </div>

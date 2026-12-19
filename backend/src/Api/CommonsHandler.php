@@ -339,13 +339,14 @@ class CommonsHandler extends BaseHandler
                     Response::error('Foto nicht gefunden.', 404);
                 }
             }
-            $erg = $vs->synchronisieren($fotoId, $gesperrt);
+            // nur_planen: Vorschau – nichts speichern, nur zeigen, was auf welcher Seite einzutragen wäre
+            $erg = $vs->synchronisieren($fotoId, $gesperrt || !empty($body['nur_planen']));
         } catch (FotoException $e) {
             Response::error($e->getMessage(), $e->getCode() ?: 502);
         }
         Logger::get()->info('Commons-Verweise abgeglichen (manuell ausgelöst)', [
             'foto_id' => $fotoId, 'ziel' => $body['ziel'] ?? 'verlegeort-foto', 'von' => $user['benutzername'],
-            'geaendert' => $erg['geaendert'], 'manuell' => count($erg['manuell']),
+            'geaendert' => $erg['geaendert'], 'manuell' => count($erg['manuell']), 'nur_planen' => !empty($body['nur_planen']),
         ]);
         Response::success($erg);
     }
