@@ -1976,3 +1976,9 @@ button.wd-chip { cursor: pointer; }
 .osm-korb-liste { margin: 0.25rem 0 0.5rem; }
 .osm-korb-liste ul { max-height: 12rem; overflow-y: auto; margin: 0.25rem 0 0; padding-left: 1rem; font-size: 0.85rem; }
 .osm-korb-liste li { list-style: none; display: flex; gap: 0.5rem; align-items: baseline; }
+
+/* Sichtbarkeit eines Feldes: öffentlich (Website/Export) oder nur intern */
+.feld-sichtbarkeit { display: inline-block; margin-left: 0.35rem; padding: 0 0.4rem; border-radius: 0.6rem;
+                     font-size: 0.7rem; font-weight: 600; line-height: 1.4; vertical-align: middle; }
+.feld-oeffentlich  { background: #e6f4ea; color: #1e7e34; }
+.feld-intern       { background: var(--pico-muted-border-color, #e7eaf0); color: var(--pico-muted-color); }

@@ -665,8 +665,14 @@
                                         </div>
                                     </fieldset>
                                     <label>
-                                        Kurzbiografie
-                                        <textarea x-model="form.biografie_kurz" rows="4" :disabled="saving" placeholder="Kurze Zusammenfassung des Lebens der Person…"></textarea>
+                                        Kurzbiografie <span class="feld-sichtbarkeit feld-oeffentlich">öffentlich</span>
+                                        <textarea x-model="form.biografie_kurz" rows="4" :disabled="saving"
+                                                  placeholder="z. B. überlebend · verwitwete Haas · später verheiratete Kerageorgiou · gen. Bergmann · 1939 Flucht nach Shanghai"></textarea>
+                                        <small>Erscheint auf der Website (Stein- und Personenseite, Suche) und in der Wikipedia-Liste
+                                            (Spalte „Anmerkungen“ als „Biografie: …“). Nur Angaben, die veröffentlicht werden sollen –
+                                            Quellen-Links, abweichende Daten und Recherchenotizen gehören in die Bemerkung.</small>
+                                        <small class="wp-warn" x-show="/https?:\/\//i.test(form.biografie_kurz || '')">
+                                            ⚠ Enthält einen Link – der wird öffentlich angezeigt und exportiert. Quellen besser in die Bemerkung (intern).</small>
                                     </label>
                                     <label>
                                         Quelle der Kurzbiografie
@@ -675,8 +681,11 @@
                                         <small>Wird auf der Website unter der Kurzbiografie genannt. Leer: Standardangabe aus der Konfiguration.</small>
                                     </label>
                                     <label>
-                                        Bemerkung
-                                        <textarea x-model="form.bemerkung" rows="3" :disabled="saving" placeholder="Bemerkungen zur Person…"></textarea>
+                                        Bemerkung <span class="feld-sichtbarkeit feld-intern">intern</span>
+                                        <textarea x-model="form.bemerkung" rows="3" :disabled="saving"
+                                                  placeholder="z. B. Geburtsjahr laut Theresienstadt-Datenbank 1883 (Link) · im PDF „Flecher“, auf dem Stein „Flechner“"></textarea>
+                                        <small>Nur in der Verwaltung sichtbar, wird nirgends veröffentlicht oder exportiert.
+                                            Für Recherche: Quellen, Abweichungen, offene Fragen.</small>
                                     </label>
                                     <template x-if="form.biografie_dok_url">
                                         <p style="margin:0 0 0.75rem; font-size:0.875rem;">
@@ -1152,6 +1161,7 @@
                                                         </td>
                                                         <td>
                                                             <input type="text" :value="p.bemerkung || ''" placeholder="Bemerkung, z. B. Heimleiter"
+                                                                   title="Öffentlich: erscheint auf der Website und in der Wikipedia-Liste in Klammern hinter dem Namen"
                                                                    @change="schwelleBemerkung(p, $event.target.value)" :disabled="!!schwelleBusy"
                                                                    style="margin:0; padding:0.2rem 0.4rem; font-size:0.8rem; height:auto;">
                                                         </td>
@@ -2107,7 +2117,7 @@
                                     </label>
 
                                     <label>
-                                        Bemerkung (intern)
+                                        Bemerkung <span class="feld-sichtbarkeit feld-intern">intern</span>
                                         <textarea x-model="form.bemerkung" rows="3" :disabled="saving" placeholder="z.B. 12.05.2026: Stein für … hinzugekommen; derzeit Baustelle …"></textarea>
                                     </label>
 
