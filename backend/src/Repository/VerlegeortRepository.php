@@ -50,7 +50,7 @@ class VerlegeortRepository
             $params[] = '%' . $filter['strasse'] . '%';
         }
 
-        // Kombinierte Suche über Straße, Hausnummer, Beschreibung und historische Bemerkung,
+        // Kombinierte Suche über Straße, Hausnummer, Beschreibung und damalige Wohnadresse,
         // z. B. "Jakobstraße 7b", "jakobstr. 7" oder "Jakobstraße Kirche".
         // Jedes Suchwort muss in mindestens einem der Felder vorkommen.
         if (!empty($filter['q'])) {

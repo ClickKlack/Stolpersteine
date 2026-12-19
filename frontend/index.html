@@ -2088,8 +2088,8 @@
                                     </label>
 
                                     <label x-data="wikiPruefer(() => form.bemerkung_historisch, v => form.bemerkung_historisch = v)" @focusout="pruefen(true)">
-                                        Historische Bemerkung
-                                        <textarea x-model="form.bemerkung_historisch" rows="2" :disabled="saving" placeholder="Frühere Adresse, Umbenennungen …"></textarea>
+                                        Damalige Wohnadresse
+                                        <textarea x-model="form.bemerkung_historisch" rows="2" :disabled="saving" placeholder="z. B. Große Junkerstraße 14 (ohne „Wohnort“, keine Abkürzungen)"></textarea>
                                         <div class="wp-pruefung">
                                             <template x-for="p in syntax" :key="p.code">
                                                 <div class="wp-zeile wp-warn"><span>⚠</span><span x-text="p.meldung"></span>

@@ -176,7 +176,7 @@ document.addEventListener('alpine:init', () => {
                     { key: '[[ORT.STADT_STADTTEIL]]', info: 'Stadt-Stadtteil, z. B. „Magdeburg-Altstadt“' },
                     { key: '[[ORT.PLZ]]',                  info: 'Postleitzahl' },
                     { key: '[[ORT.BESCHREIBUNG]]',         info: 'Beschreibung des Verlegeorts (Wikilinks/<br /> nur im Wikipedia-Export, sonst als reiner Text). Im Wikipedia-Export werden Straßen mit Lemma automatisch verlinkt' },
-                    { key: '[[ORT.BEMERKUNG_HISTORISCH]]', info: 'Historische Bemerkung' },
+                    { key: '[[ORT.BEMERKUNG_HISTORISCH]]', info: 'Damalige Wohnadresse' },
                     { key: '[[ORT.FOTO]]',                 info: 'Commons-Dateiname des Verlegeort-Fotos (Hauptbild, sonst erstes Foto mit Commons-Datei); leer, wenn keins auf Commons liegt' },
                     { key: '[[ORT.FOTO_AUTOR]]',           info: 'Autor des Verlegeort-Fotos (leer bei eigenen Fotos)' },
                     { key: '[[ORT.FOTO_LIZENZ]]',          info: 'Lizenzname des Verlegeort-Fotos' },

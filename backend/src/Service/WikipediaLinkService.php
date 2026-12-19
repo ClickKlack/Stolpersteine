@@ -153,7 +153,7 @@ final class WikipediaLinkService
              LEFT JOIN strassen str ON str.id = al.strasse_id
              WHERE COALESCE(v.beschreibung, '') <> '' OR COALESCE(v.bemerkung_historisch, '') <> ''"
         ) as $r) {
-            foreach (['beschreibung' => 'Beschreibung', 'bemerkung_historisch' => 'Historische Bemerkung'] as $feld => $name) {
+            foreach (['beschreibung' => 'Beschreibung', 'bemerkung_historisch' => 'Damalige Wohnadresse'] as $feld => $name) {
                 if (trim((string) $r[$feld]) !== '') {
                     $texte[] = ['verlegeort', (int) $r['id'], $r['bez'], $name, $r[$feld]];
                 }

@@ -257,7 +257,7 @@ document.addEventListener('alpine:init', () => {
                 lat:                  'Breitengrad (lat)',
                 lon:                  'Längengrad (lon)',
                 beschreibung:         'Beschreibung',
-                bemerkung_historisch: 'Historische Bemerkung',
+                bemerkung_historisch: 'Damalige Wohnadresse',
                 grid_n:               'Grid N',
                 grid_m:               'Grid M',
                 verlegedatum:         'Verlegedatum',

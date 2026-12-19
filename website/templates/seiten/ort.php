@@ -162,7 +162,7 @@ $zahlen = array_filter([
 
     <?php if (!empty($ort['bemerkung_historisch'])): ?>
         <section>
-            <h2>Zum Ort</h2>
+            <h2>Damalige Wohnadresse</h2>
             <p><?= Format::wikitext($ort['bemerkung_historisch']) ?></p>
         </section>
     <?php endif; ?>

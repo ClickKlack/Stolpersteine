@@ -1,5 +1,5 @@
 /**
- * Wikitext in Freitextfeldern (Verlegeort-Beschreibung, historische Bemerkung, Hinweis am Stein).
+ * Wikitext in Freitextfeldern (Verlegeort-Beschreibung, damalige Wohnadresse, Hinweis am Stein).
  * Erlaubt: Wikilinks [[Lemma]] / [[Lemma|Text]] und echte Zeilenumbrüche (der Wikipedia-Export macht <br /> daraus).
  * Gleiche Regeln wie backend/src/Service/Wikitext.php.
  */

@@ -58,7 +58,7 @@ final class AuditService
         'foto_pfad' => 'Foto', 'wikimedia_commons' => 'Commons-Datei', 'osm_id' => 'OSM-ID',
         'foto_lizenz_autor' => 'Lizenz Autor', 'foto_lizenz_name' => 'Lizenz', 'foto_lizenz_url' => 'Lizenz-URL',
         'foto_eigenes' => 'Eigenes Foto', 'foto_aufnahme_datum' => 'Aufnahmedatum', 'aufnahme_datum' => 'Aufnahmedatum',
-        'adress_lokation_id' => 'Adresse', 'hausnummer_aktuell' => 'Hausnummer', 'bemerkung_historisch' => 'Historische Bemerkung',
+        'adress_lokation_id' => 'Adresse', 'hausnummer_aktuell' => 'Hausnummer', 'bemerkung_historisch' => 'Damalige Wohnadresse',
         'adresse_alt' => 'Historische Adresse', 'grid_n' => 'Raster Spalten', 'grid_m' => 'Raster Zeilen',
         'raster_beschreibung' => 'Raster-Beschreibung', 'lageplan_drehung' => 'Lageplan-Drehung',
         'name' => 'Name', 'stadt_id' => 'Stadt', 'stadtteil_id' => 'Stadtteil', 'strasse_id' => 'Straße', 'plz_id' => 'PLZ',
@@ -86,7 +86,7 @@ final class AuditService
         ['feld' => 'wikipedia_name', 'label' => 'Wikipedia-Artikel'], ['feld' => 'verlegeort_id', 'label' => 'Verlegeort (Stein)'],
         ['feld' => 'person_id', 'label' => 'Person (Stein)'], ['feld' => 'adress_lokation_id', 'label' => 'Adresse (Verlegeort)'],
         ['feld' => 'hausnummer_aktuell', 'label' => 'Hausnummer'], ['feld' => 'beschreibung', 'label' => 'Beschreibung'],
-        ['feld' => 'bemerkung_historisch', 'label' => 'Historische Bemerkung'], ['feld' => 'stadtteil_id', 'label' => 'Stadtteil (Adresse)'],
+        ['feld' => 'bemerkung_historisch', 'label' => 'Damalige Wohnadresse'], ['feld' => 'stadtteil_id', 'label' => 'Stadtteil (Adresse)'],
         ['feld' => 'verlegedatum', 'label' => 'Verlegedatum'], ['feld' => 'wikimedia_commons', 'label' => 'Commons-Datei'],
     ];
 
