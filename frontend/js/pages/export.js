@@ -96,6 +96,7 @@ document.addEventListener('alpine:init', () => {
                 ]},
                 { gruppe: 'Ort und Stein (wie im Zeilen-Template)', items: [
                     { key: '[[ORT.ADRESSE_WIKIPEDIA]]', info: 'Straße als Wikipedia-Link + Hausnummer + Beschreibung; Hinweis zum Eintrag folgt nach <br /><br />' },
+                    { key: '[[ORT.ADRESSE_WIKIPEDIA_DAMALS]]', info: 'Wie ADRESSE_WIKIPEDIA, dazu die damalige Wohnadresse als <br /><small>damals …</small> vor dem Hinweis' },
                     { key: '[[STEIN.INSCHRIFT_BR]]',    info: 'Inschrift in Großbuchstaben, Zeilenumbrüche als <br />' },
                     { key: '[[STEIN.VERLEGEDATUM]]',    info: 'Verlegedatum (DD.MM.YYYY)' },
                     { key: '[[STEIN.LAT]]',             info: 'Breitengrad' },
@@ -169,6 +170,7 @@ document.addEventListener('alpine:init', () => {
                 { gruppe: 'Ort', items: [
                     { key: '[[ORT.ADRESSE]]',              info: 'Straße + Hausnummer + Beschreibung (kombiniert). Im Wikipedia-Export: Hinweis zum Eintrag ersetzt sie bei Zustand „kein Stein“, sonst folgt er nach <br /><br />. Wikitext der Beschreibung nur im Wikipedia-Export, sonst als reiner Text' },
                     { key: '[[ORT.ADRESSE_WIKIPEDIA]]',    info: 'Wie ADRESSE, aber Straßenname als Wikipedia-Link: [[Artikelname|Straße]] Hausnummer; weitere Straßen mit Lemma in der Beschreibung werden ebenfalls verlinkt (je Straße einmal). Hinweis zum Eintrag wie bei ADRESSE' },
+                    { key: '[[ORT.ADRESSE_WIKIPEDIA_DAMALS]]', info: 'Nur Wikipedia-Export: wie ADRESSE_WIKIPEDIA, darunter die damalige Wohnadresse klein („<br /><small>damals Breiter Weg 82</small>“), wenn gepflegt; danach ggf. der Hinweis. Beim Gedenkeintrag ohne Stein ersetzt der Hinweis beides' },
                     { key: '[[ORT.STRASSE]]',              info: 'Straßenname' },
                     { key: '[[ORT.HAUSNUMMER]]',           info: 'Hausnummer (optional)' },
                     { key: '[[ORT.STRASSE_WIKIPEDIA]]',    info: 'Wikipedia-Artikel der Straße' },

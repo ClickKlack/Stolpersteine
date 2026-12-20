@@ -28,7 +28,7 @@ Die '''Liste der Stolpersteine in Magdeburg-Altstadt''' enthält die [[Stolperst
 |NameTitel    = Dr.
 |NameArtikel  = Max Cohn (Mediziner)
 |Vorname      = Max
-|Ort          = [[Breiter Weg (Magdeburg)|Breiter Weg]] 12, vor dem Eingang<br />zwischen [[Breiter Weg (Magdeburg)|Breitem Weg]] und Hof
+|Ort          = [[Breiter Weg (Magdeburg)|Breiter Weg]] 12, vor dem Eingang<br />zwischen [[Breiter Weg (Magdeburg)|Breitem Weg]] und Hof<br /><small>damals Breiter Weg 140</small>
 |Verlegedatum = 10.05.2012
 |Anmerkungen  = Biografie: Arzt in der Altstadt.<br /><br />[https://www.example.org/stolpersteine/Cohn_Max.pdf ''Biografie Cohn''] (Landeshauptstadt Magdeburg; PDF; 240,0&nbsp;kB)
 }}
@@ -42,7 +42,7 @@ Die '''Liste der Stolpersteine in Magdeburg-Altstadt''' enthält die [[Stolperst
 |NameTitel    = 
 |NameArtikel  = 
 |Vorname      = Rosa
-|Ort          = [[Breiter Weg (Magdeburg)|Breiter Weg]] 12, vor dem Eingang<br />zwischen [[Breiter Weg (Magdeburg)|Breitem Weg]] und Hof <br /><br />Stein 2019 erneuert<br />siehe [[Stolpersteine]]
+|Ort          = [[Breiter Weg (Magdeburg)|Breiter Weg]] 12, vor dem Eingang<br />zwischen [[Breiter Weg (Magdeburg)|Breitem Weg]] und Hof<br /><small>damals Breiter Weg 140</small> <br /><br />Stein 2019 erneuert<br />siehe [[Stolpersteine]]
 |Verlegedatum = 10.05.2012
 |Anmerkungen  = 
 }}

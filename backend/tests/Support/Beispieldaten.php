@@ -50,7 +50,7 @@ final class Beispieldaten
         $id['ort_breiter_weg'] = Fabrik::verlegeort([
             'adress_lokation_id' => $lokBreiterWeg, 'hausnummer_aktuell' => '12',
             'beschreibung' => "vor dem Eingang\nzwischen [[Breiter Weg (Magdeburg)|Breitem Weg]] und Hof",
-            'bemerkung_historisch' => 'früher Breiter Weg 140',
+            'bemerkung_historisch' => 'Breiter Weg 140',
             'lat' => 52.1301234, 'lon' => 11.6391234,
         ]);
         $id['ort_kroekentor'] = Fabrik::verlegeort([

@@ -2167,12 +2167,19 @@ class ExportService
             $vars[$key] = $this->bisStrich($vars[$key]);
         }
 
+        // Damalige Wohnadresse klein unter der Ortsangabe (Wunsch der AG Stolpersteine), vor dem Hinweis.
+        // Beim Gedenkeintrag ohne Stein ersetzt der Hinweis sie mit der Ortsangabe (dort wäre es die
+        // Adresse des Angehörigen).
+        $damals = $this->bisStrich(trim($vars['[[ORT.BEMERKUNG_HISTORISCH]]']));
+        $vars['[[ORT.ADRESSE_WIKIPEDIA_DAMALS]]'] = $vars['[[ORT.ADRESSE_WIKIPEDIA]]']
+            . ($damals !== '' ? '<br /><small>damals ' . $damals . '</small>' : '');
+
         // Hinweis zum Eintrag (Wikitext): Beim Gedenkeintrag ohne Stein, der am Ort eines
         // Angehörigen geführt wird, ersetzt er die Ortsangabe („Kein Stein in Magdeburg …“),
         // sonst steht er nach einer Leerzeile dahinter (z. B. „Ein Stolperstein … liegt auch in Berlin“).
         $hinweis = Wikitext::wikipedia($stein['hinweis'] ?? null);
         if ($hinweis !== '') {
-            foreach (['[[ORT.ADRESSE]]', '[[ORT.ADRESSE_WIKIPEDIA]]'] as $key) {
+            foreach (['[[ORT.ADRESSE]]', '[[ORT.ADRESSE_WIKIPEDIA]]', '[[ORT.ADRESSE_WIKIPEDIA_DAMALS]]'] as $key) {
                 $vars[$key] = ($stein['zustand'] ?? '') === 'kein_stein'
                     ? $hinweis
                     : $vars[$key] . ' <br /><br />' . $hinweis;
