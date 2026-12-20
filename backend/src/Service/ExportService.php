@@ -943,6 +943,22 @@ class ExportService
         return $muster;
     }
 
+    /**
+     * Gleicher Tag-Wert für den OSM-Abgleich. wikimedia_commons: „_“ und Leerzeichen sind für MediaWiki
+     * gleich – ein Knoten wird nicht nur wegen der Schreibweise des Dateinamens geändert.
+     */
+    private static function osmWertGleich(string $tag, ?string $lokal, ?string $osm): bool
+    {
+        if ($lokal === $osm) {
+            return true;
+        }
+        if ($tag !== 'wikimedia_commons' || $lokal === null || $osm === null) {
+            return false;
+        }
+        $norm = fn(string $w): string => trim(preg_replace('/[_\s]+/u', ' ', $w));
+        return $norm($lokal) === $norm($osm);
+    }
+
     private function osmIgnoriert(string $tag, array $muster): bool
     {
         foreach ($muster as $m) {
@@ -1054,6 +1070,13 @@ class ExportService
             if ($osmNode !== null) {
                 if (isset($standVersionen[$osmNode['id']]) && $osmNode['version'] > $standVersionen[$osmNode['id']]) {
                     $veraltet++;
+                }
+                // Nur in der Schreibweise abweichende Werte (wikimedia_commons): OSM-Wert behalten
+                foreach ($stein['tags'] as $k => $v) {
+                    $osmV = $osmNode['tags'][$k] ?? null;
+                    if ($osmV !== null && $osmV !== $v && self::osmWertGleich((string) $k, $v, $osmV)) {
+                        $stein['tags'][$k] = $osmV;
+                    }
                 }
                 if ($fremdeBehalten) {
                     $tags = $stein['tags'] + $osmNode['tags']; // unsere Werte gewinnen, alles andere bleibt
@@ -1473,7 +1496,7 @@ class ExportService
                 $lokalWert = $lokalStein['tags'][$tag] ?? null;
                 $osmWert   = $osmNode['tags'][$tag] ?? null;
                 $ignoriert = $this->osmIgnoriert($tag, $ignorieren);
-                $gleich    = $lokalWert === $osmWert;
+                $gleich    = self::osmWertGleich($tag, $lokalWert, $osmWert);
                 // fremd: in OSM gesetzt, unser Export hat keinen Wert dafür
                 $istFremd  = !$ignoriert && $lokalWert === null && $osmWert !== null;
                 if (!$gleich && !$ignoriert) {
