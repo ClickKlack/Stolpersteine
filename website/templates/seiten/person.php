@@ -2,7 +2,7 @@
 /**
  * Personenseite: eine Person mit mehreren Einträgen (Steine, Stolperschwellen) oder nur auf Schwellen genannt.
  * @var array $person @var string $name @var array $steine @var array $schwellen
- * @var ?array $biografie @var array $dokumente @var ?string $bio_quelle @var array $links
+ * @var ?array $biografie @var array $dokumente @var array $nachweise @var ?string $bio_quelle @var array $links
  */
 use Stolpersteine\Website\Format;
 
@@ -53,6 +53,8 @@ $anzahlSteine = count(array_filter($steine, fn($s) => $s['zustand'] !== 'kein_st
             <?php foreach ($dokumente as $d): ?><?= $view->teil('teile/dokument', ['d' => $d, 'ueberschrift' => 'Dokument']) ?><?php endforeach; ?>
         </section>
     <?php endif; ?>
+
+    <?php if ($nachweise !== []): ?><?= $view->teil('teile/archivnachweise', ['nachweise' => $nachweise]) ?><?php endif; ?>
 
     <?php if ($links !== []): ?>
         <section class="weiterfuehrend">

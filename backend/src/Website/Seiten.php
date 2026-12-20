@@ -398,6 +398,7 @@ final class Seiten
             'personenseite'=> isset($this->repo->personenMitSeite()[(int) $stein['person_id']]) ? Links::person($stein) : null,
             'biografie'    => $biografie,
             'dokumente'    => $dokumente,
+            'nachweise'    => $this->repo->nachweiseDerPerson((int) $stein['person_id']),
             'bio_quelle'   => $stein['biografie_quelle'] ?: Konfig::get('biografie_quelle_standard'),
             'links'        => array_filter([
                 'Wikipedia (Person)'    => Links::wikipedia($stein['person_wikipedia'] ?? null),
@@ -545,6 +546,7 @@ final class Seiten
             'schwellen'    => $schwellen,
             'biografie'    => $biografie,
             'dokumente'    => $dokumente,
+            'nachweise'    => $this->repo->nachweiseDerPerson($id),
             'bio_quelle'   => $person['biografie_quelle'] ?: Konfig::get('biografie_quelle_standard'),
             'links'        => array_filter([
                 'Wikipedia' => Links::wikipedia($person['person_wikipedia'] ?? null),
@@ -667,6 +669,7 @@ final class Seiten
             'kanonisch'    => '/quellen',
             'brotkrumen'   => [['Quellen und Bildnachweise', null]],
             'dok_quellen'  => $this->repo->dokumentQuellen(),
+            'nachweis_quellen' => $this->repo->nachweisQuellen(),
             'gruppen'      => $gruppen,
             'eigene'       => $eigene,
             'eigen_name'   => Konfig::get('bildnachweis_eigen', Konfig::titel()),

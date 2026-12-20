@@ -152,6 +152,33 @@ final class WebsiteSeitenTest extends WebsiteTestCase
         $this->assertStringContainsString('Breiter Weg', $html);
     }
 
+    public function testNachweiseInArchivenNurOeffentliche(): void
+    {
+        $q = \Stolpersteine\Tests\Support\Fabrik::einfuegen('quellen', [
+            'domain' => 'gedenkbuch.example', 'anzeigename' => 'Gedenkbuch Beispiel', 'url' => 'https://gedenkbuch.example/',
+            'url_muster' => 'https://gedenkbuch.example/de{id}',
+        ]);
+        $neu = fn(array $d) => \Stolpersteine\Tests\Support\Fabrik::einfuegen('personen_nachweise', $d + [
+            'person_id' => $this->id['p_cohn_max'], 'quelle_id' => $q, 'erstellt_von' => 'test', 'geaendert_von' => 'test',
+        ]);
+        $neu(['kennung' => '4711', 'angabe' => 'Deportationsliste Berlin', 'oeffentlich' => 1]);
+        $neu(['kennung' => '4712', 'angabe' => 'Haftakte', 'oeffentlich' => 0, 'notiz' => 'Geheime Notiz']);
+        $neu(['person_id' => $this->id['p_verborgen'], 'kennung' => '9999', 'oeffentlich' => 1]);
+        self::cacheLeeren();
+
+        $html = $this->seite("/stein/{$this->id['s_cohn_max']}-dr-max-cohn");
+        $this->assertStringContainsString('Nachweise in Archiven', $html);
+        $this->assertStringContainsString('href="https://gedenkbuch.example/de4711"', $html);
+        $this->assertStringContainsString('Deportationsliste Berlin', $html);
+        $this->assertStringNotContainsString('de4712', $html, 'interne Nachweise bleiben verborgen');
+        $this->assertStringNotContainsString('Geheime Notiz', $html);
+        $this->assertStringNotContainsString('Nachweise in Archiven', $this->seite("/stein/{$this->id['s_cohn_rosa']}-rosa-cohn"));
+
+        $quellen = $this->seite('/quellen');
+        $this->assertStringContainsString('Gedenkbuch Beispiel', $quellen);
+        $this->assertStringContainsString('1 Nachweis', $quellen, 'nur öffentliche Nachweise freigegebener Personen');
+    }
+
     public function testSteinseiteLeitetAufKanonischenSlugUm(): void
     {
         $id = $this->id['s_cohn_max'];

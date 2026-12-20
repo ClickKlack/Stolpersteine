@@ -2,7 +2,7 @@
 /**
  * @var array $stein @var string $name @var string $ueberschrift @var string $adresse @var array $ort
  * @var ?array $bild @var ?string $lage @var array $am_ort @var array $weitere
- * @var ?array $biografie @var array $dokumente @var ?string $bio_quelle @var array $links @var string $qr
+ * @var ?array $biografie @var array $dokumente @var array $nachweise @var ?string $bio_quelle @var array $links @var string $qr
  * @var array $schwellen Stolperschwellen, auf denen die Person genannt ist
  * @var ?string $personenseite Link auf die Personenseite (bei mehreren Steinen/Schwellen)
  */
@@ -114,6 +114,8 @@ $dokumentLink = fn(array $d, string $ueberschrift) => $view->teil('teile/dokumen
             <p><a href="<?= e(Links::ort($ort)) ?>">Zum Verlegeort <?= e($adresse) ?> <?= icon('pfeil') ?></a></p>
         </section>
     <?php endif; ?>
+
+    <?php if ($nachweise !== []): ?><?= $view->teil('teile/archivnachweise', ['nachweise' => $nachweise]) ?><?php endif; ?>
 
     <?php if ($links !== []): ?>
         <section class="weiterfuehrend">

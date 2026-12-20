@@ -45,6 +45,13 @@ document.addEventListener('alpine:init', () => {
         linkedSteineLoading: false,
         linkedSchwellen: [],      // Stolperschwellen, auf denen die Person genannt ist
 
+        // ----- Nachweise in Archiven/Datenbanken (sofort gespeichert) -------
+        nachweise: [],
+        nachweisQuellen: [],      // Quellen aus der Website-Verwaltung
+        nachweisForm: null,       // null = Formular zu
+        nachweisBusy: false,
+        nachweisFehler: null,
+
         // ----- Löschen -----------------------------------------------------
         deleteId: null,
         deleteConfirmOpen: false,
@@ -117,6 +124,9 @@ document.addEventListener('alpine:init', () => {
             this.editId    = person.id;
             this.linkedSteine = [];
             this.linkedSchwellen = [];
+            this.nachweise = [];
+            this.nachweisForm = null;
+            this.nachweisFehler = null;
 
             const geb  = this._decompose(person.geburtsdatum, person.geburtsdatum_genauigkeit);
             const ster = this._decompose(person.sterbedatum,  person.sterbedatum_genauigkeit);
@@ -154,8 +164,12 @@ document.addEventListener('alpine:init', () => {
                 .catch(() => { this.linkedSteine = []; })
                 .finally(() => { this.linkedSteineLoading = false; });
             api.get('/personen/' + person.id)
-                .then(data => { if (this.editId === person.id) this.linkedSchwellen = data.schwellen || []; })
-                .catch(() => { this.linkedSchwellen = []; });
+                .then(data => {
+                    if (this.editId !== person.id) return;
+                    this.linkedSchwellen = data.schwellen || [];
+                    this.nachweise = data.nachweise || [];
+                })
+                .catch(() => { this.linkedSchwellen = []; this.nachweise = []; });
         },
 
         closeModal() {
@@ -201,6 +215,78 @@ document.addEventListener('alpine:init', () => {
                 this.formError = e.message || 'Speichern fehlgeschlagen.';
             } finally {
                 this.saving = false;
+            }
+        },
+
+        // ----- Nachweise ---------------------------------------------------
+        async nachweisQuellenLaden() {
+            if (this.nachweisQuellen.length) return;
+            try {
+                const d = await api.get('/website/quellen');
+                this.nachweisQuellen = d.quellen || [];
+            } catch (e) {
+                this.nachweisFehler = e.message || 'Quellen konnten nicht geladen werden.';
+            }
+        },
+
+        nachweisQuelle() {
+            const f = this.nachweisForm;
+            return f ? this.nachweisQuellen.find(q => String(q.id) === String(f.quelle_id)) || null : null;
+        },
+
+        // Vorschau des Links wie im Backend (Muster + Kennung, sonst eigene URL)
+        nachweisLink() {
+            const f = this.nachweisForm, q = this.nachweisQuelle();
+            if (!f) return '';
+            if (q?.url_muster && f.kennung.trim()) return q.url_muster.replace('{id}', encodeURIComponent(f.kennung.trim()));
+            return f.url.trim();
+        },
+
+        async nachweisNeu() {
+            this.nachweisFehler = null;
+            await this.nachweisQuellenLaden();
+            const erste = this.nachweisQuellen.find(q => q.url_muster);
+            this.nachweisForm = { id: null, quelle_id: erste ? String(erste.id) : '', kennung: '', url: '', angabe: '', oeffentlich: true, notiz: '' };
+        },
+
+        async nachweisBearbeiten(n) {
+            this.nachweisFehler = null;
+            await this.nachweisQuellenLaden();
+            this.nachweisForm = {
+                id: n.id, quelle_id: String(n.quelle_id), kennung: n.kennung ?? '', url: n.url ?? '',
+                angabe: n.angabe ?? '', oeffentlich: !!n.oeffentlich, notiz: n.notiz ?? '',
+            };
+        },
+
+        async nachweisSpeichern() {
+            const f = this.nachweisForm;
+            this.nachweisBusy = true;
+            this.nachweisFehler = null;
+            try {
+                const daten = { quelle_id: f.quelle_id, kennung: f.kennung, url: f.url, angabe: f.angabe, oeffentlich: f.oeffentlich, notiz: f.notiz };
+                const basis = '/personen/' + this.editId + '/nachweise';
+                const neu = f.id ? await api.put(basis + '/' + f.id, daten) : await api.post(basis, daten);
+                this.nachweise = f.id ? this.nachweise.map(n => n.id === neu.id ? neu : n) : [...this.nachweise, neu];
+                this.nachweisForm = null;
+                Alpine.store('notify').success('Nachweis gespeichert.');
+            } catch (e) {
+                this.nachweisFehler = e.message || 'Speichern fehlgeschlagen.';
+            } finally {
+                this.nachweisBusy = false;
+            }
+        },
+
+        async nachweisLoeschen(n) {
+            if (!confirm('Nachweis „' + n.quelle_name + (n.kennung ? ' ' + n.kennung : '') + '“ löschen?')) return;
+            this.nachweisBusy = true;
+            try {
+                await api.delete('/personen/' + this.editId + '/nachweise/' + n.id);
+                this.nachweise = this.nachweise.filter(x => x.id !== n.id);
+                if (this.nachweisForm?.id === n.id) this.nachweisForm = null;
+            } catch (e) {
+                Alpine.store('notify').error(e.message || 'Löschen fehlgeschlagen.');
+            } finally {
+                this.nachweisBusy = false;
             }
         },
 

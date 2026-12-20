@@ -17,7 +17,7 @@ final class AuditService
     /** Fachliche Objekttypen → Tabellen im Audit-Log */
     public const TYPEN = [
         'stein'      => ['label' => 'Stolperstein',  'tabellen' => ['stolpersteine', 'stolperstein_personen']],
-        'person'     => ['label' => 'Person',        'tabellen' => ['personen']],
+        'person'     => ['label' => 'Person',        'tabellen' => ['personen', 'personen_nachweise']],
         'verlegeort' => ['label' => 'Verlegeort',    'tabellen' => ['verlegeorte']],
         'foto'       => ['label' => 'Foto',          'tabellen' => ['verlegeort_fotos', 'verlegeort_foto_zuschnitte']],
         'dokument'   => ['label' => 'Dokument',      'tabellen' => ['dokumente', 'spiegelkopien']],
@@ -34,7 +34,7 @@ final class AuditService
     /** Bezeichnung je Tabelle (Untertyp innerhalb des fachlichen Typs) */
     private const TABELLEN_LABEL = [
         'stolpersteine' => 'Stolperstein', 'stolperstein_personen' => 'Personen auf Schwelle',
-        'personen' => 'Person', 'verlegeorte' => 'Verlegeort',
+        'personen' => 'Person', 'personen_nachweise' => 'Nachweis', 'verlegeorte' => 'Verlegeort',
         'verlegeort_fotos' => 'Foto', 'verlegeort_foto_zuschnitte' => 'Zuschnitte',
         'dokumente' => 'Dokument', 'spiegelkopien' => 'Spiegelkopien',
         'staedte' => 'Stadt', 'stadtteile' => 'Stadtteil', 'strassen' => 'Straße', 'plz' => 'PLZ',
@@ -183,7 +183,11 @@ final class AuditService
                 }
                 return $z;
             case 'person':
-                $z = ['personen' => [$id]];
+                // Nachweise der Person, auch gelöschte (person_id steht in der INSERT-/DELETE-Zeile)
+                $z = ['personen' => [$id], 'personen_nachweise' => $spalte(
+                    "SELECT id FROM personen_nachweise WHERE person_id = ?
+                     UNION SELECT datensatz_id FROM audit_log WHERE tabelle = 'personen_nachweise'
+                       AND (JSON_VALUE(neuwert, '$.person_id') = ? OR JSON_VALUE(altwert, '$.person_id') = ?)", [$id, $id, $id])];
                 if ($verbundene) {
                     $steine = $spalte('SELECT id FROM stolpersteine WHERE person_id = ?
                                        UNION SELECT stolperstein_id FROM stolperstein_personen WHERE person_id = ?', [$id, $id]);
@@ -406,6 +410,7 @@ final class AuditService
         return match ($tabelle) {
             'stolpersteine', 'stolperstein_personen' => ['seite' => 'stolpersteine', 'id' => (int) $r['id']],
             'personen'                               => ['seite' => 'personen', 'id' => (int) $r['id']],
+            'personen_nachweise'                     => isset($r['person_id']) ? ['seite' => 'personen', 'id' => (int) $r['person_id']] : null,
             'verlegeorte'                            => ['seite' => 'verlegeorte', 'id' => (int) $r['id']],
             'verlegeort_fotos', 'verlegeort_foto_zuschnitte' => isset($r['ort_id']) ? ['seite' => 'verlegeorte', 'id' => (int) $r['ort_id']] : null,
             default                                  => null,
@@ -443,6 +448,8 @@ final class AuditService
                             FROM adress_lokationen a LEFT JOIN strassen st ON st.id = a.strasse_id
                             LEFT JOIN stadtteile t ON t.id = a.stadtteil_id WHERE a.id IN (%s)",
         'quellen'       => "SELECT id, COALESCE(anzeigename, domain) AS name FROM quellen WHERE id IN (%s)",
+        'personen_nachweise' => "SELECT n.id, n.person_id, CONCAT_WS(' · ', CONCAT_WS(' ', p.vorname, p.nachname), q.anzeigename, n.kennung) AS name
+                            FROM personen_nachweise n LEFT JOIN personen p ON p.id = n.person_id LEFT JOIN quellen q ON q.id = n.quelle_id WHERE n.id IN (%s)",
         'hinweise'      => "SELECT id, CONCAT('Hinweis #', id) AS name FROM hinweise WHERE id IN (%s)",
         'templates'     => "SELECT id, CONCAT(zielsystem, ' · ', name, ' v', version) AS name FROM templates WHERE id IN (%s)",
         'wikidata_akzeptiert' => "SELECT id, CONCAT(feld, ' · ', COALESCE(NULLIF(qid, ''), '–'), COALESCE(CONCAT(' · Stein ', stolperstein_id), '')) AS name

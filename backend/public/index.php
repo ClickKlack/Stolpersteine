@@ -66,6 +66,9 @@ $router->add('POST',   '/personen',        'Stolpersteine\Api\PersonenHandler', 
 $router->add('GET',    '/personen/{id}',   'Stolpersteine\Api\PersonenHandler', 'show');
 $router->add('PUT',    '/personen/{id}',   'Stolpersteine\Api\PersonenHandler', 'update');
 $router->add('DELETE', '/personen/{id}',   'Stolpersteine\Api\PersonenHandler', 'delete');
+$router->add('POST',   '/personen/{id}/nachweise',       'Stolpersteine\Api\PersonenHandler', 'nachweisAnlegen');
+$router->add('PUT',    '/personen/{id}/nachweise/{nid}', 'Stolpersteine\Api\PersonenHandler', 'nachweisAendern');
+$router->add('DELETE', '/personen/{id}/nachweise/{nid}', 'Stolpersteine\Api\PersonenHandler', 'nachweisLoeschen');
 
 // Verlegeorte
 $router->add('GET',    '/verlegeorte',      'Stolpersteine\Api\VerlegeorteHandler', 'index');

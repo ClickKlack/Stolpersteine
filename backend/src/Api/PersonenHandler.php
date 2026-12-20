@@ -6,6 +6,7 @@ namespace Stolpersteine\Api;
 
 use Stolpersteine\Auth\Auth;
 use Stolpersteine\Config\Logger;
+use Stolpersteine\Repository\NachweisRepository;
 use Stolpersteine\Repository\PersonRepository;
 use Stolpersteine\Repository\StolpersteinRepository;
 use Stolpersteine\Repository\AuditRepository;
@@ -52,6 +53,7 @@ class PersonenHandler extends BaseHandler
             Response::error('Person nicht gefunden.', 404);
         }
 
+        $person['nachweise'] = (new NachweisRepository())->fuerPerson($id);
         Response::success($person);
     }
 
@@ -123,6 +125,105 @@ class PersonenHandler extends BaseHandler
         Logger::get()->warning('Person gelöscht', ['id' => $id, 'nachname' => $alt['nachname'] ?? null, 'von' => $user['benutzername']]);
 
         Response::noContent();
+    }
+
+    // =========================================================================
+    // Nachweise in externen Archiven und Datenbanken
+    // =========================================================================
+
+    // POST /personen/{id}/nachweise
+    public function nachweisAnlegen(array $params): void
+    {
+        $user = Auth::required();
+        $id   = $this->intParam($params, 'id');
+        if ($this->repo->findById($id) === null) {
+            Response::error('Person nicht gefunden.', 404);
+        }
+        $repo  = new NachweisRepository();
+        $daten = $this->nachweisDaten($repo);
+        try {
+            $nid = $repo->create($id, $daten, $user['benutzername']);
+        } catch (\PDOException $e) {
+            if ($e->getCode() === '23000') {
+                Logger::get()->warning('Nachweis doppelt', ['person' => $id, 'quelle' => $daten['quelle_id'], 'kennung' => $daten['kennung']]);
+                Response::error('Diesen Nachweis gibt es bei der Person schon.', 409);
+            }
+            throw $e;
+        }
+        $neu = $repo->findById($nid);
+        AuditRepository::log($user['benutzername'], 'INSERT', 'personen_nachweise', $nid, null, $neu);
+        Logger::get()->info('Nachweis angelegt', ['id' => $nid, 'person' => $id, 'quelle' => $neu['quelle_domain'], 'von' => $user['benutzername']]);
+        Response::created($neu);
+    }
+
+    // PUT /personen/{id}/nachweise/{nid}
+    public function nachweisAendern(array $params): void
+    {
+        $user = Auth::required();
+        $repo = new NachweisRepository();
+        $alt  = $this->nachweisDerPerson($repo, $params);
+        $daten = $this->nachweisDaten($repo);
+        try {
+            $repo->update((int) $alt['id'], $daten, $user['benutzername']);
+        } catch (\PDOException $e) {
+            if ($e->getCode() === '23000') {
+                Response::error('Diesen Nachweis gibt es bei der Person schon.', 409);
+            }
+            throw $e;
+        }
+        $neu = $repo->findById((int) $alt['id']);
+        AuditRepository::log($user['benutzername'], 'UPDATE', 'personen_nachweise', (int) $alt['id'], $alt, $neu);
+        Logger::get()->info('Nachweis geändert', ['id' => $alt['id'], 'person' => $alt['person_id'], 'von' => $user['benutzername']]);
+        Response::success($neu);
+    }
+
+    // DELETE /personen/{id}/nachweise/{nid}
+    public function nachweisLoeschen(array $params): void
+    {
+        $user = Auth::required();
+        $repo = new NachweisRepository();
+        $alt  = $this->nachweisDerPerson($repo, $params);
+        $repo->delete((int) $alt['id']);
+        AuditRepository::log($user['benutzername'], 'DELETE', 'personen_nachweise', (int) $alt['id'], $alt, null);
+        Logger::get()->warning('Nachweis gelöscht', ['id' => $alt['id'], 'person' => $alt['person_id'], 'von' => $user['benutzername']]);
+        Response::noContent();
+    }
+
+    private function nachweisDerPerson(NachweisRepository $repo, array $params): array
+    {
+        $id  = $this->intParam($params, 'id');
+        $nid = $this->intParam($params, 'nid');
+        $n   = $repo->findById($nid);
+        if ($n === null || (int) $n['person_id'] !== $id) {
+            Response::error('Nachweis nicht gefunden.', 404);
+        }
+        return $n;
+    }
+
+    /** Eingaben prüfen: Quelle Pflicht; Kennung (bei Quelle mit Muster) oder eigene http(s)-URL */
+    private function nachweisDaten(NachweisRepository $repo): array
+    {
+        $b      = $this->jsonBody();
+        $quelle = isset($b['quelle_id']) && ctype_digit((string) $b['quelle_id']) ? $repo->quelle((int) $b['quelle_id']) : null;
+        if ($quelle === null) {
+            Response::error('Bitte eine Quelle wählen.', 422);
+        }
+        $text = fn(string $k, int $max) => ($v = trim((string) ($b[$k] ?? ''))) === '' ? null : mb_substr($v, 0, $max);
+        $d = [
+            'quelle_id'   => (int) $quelle['id'],
+            'kennung'     => $text('kennung', 100),
+            'url'         => $text('url', 500),
+            'angabe'      => $text('angabe', 255),
+            'oeffentlich' => !empty($b['oeffentlich']) ? 1 : 0,
+            'notiz'       => $text('notiz', 65535),
+        ];
+        if ($d['url'] !== null && !preg_match('#^https?://\S+$#i', $d['url'])) {
+            Response::error('Der Link muss mit http:// oder https:// beginnen.', 422);
+        }
+        if (NachweisRepository::link($quelle['url_muster'], $d['kennung'], $d['url']) === null) {
+            Response::error($quelle['url_muster'] ? 'Bitte die Kennung beim Anbieter angeben.' : 'Diese Quelle hat kein Linkmuster – bitte den Link angeben.', 422);
+        }
+        return $d;
     }
 
     private function validateRequiredFields(array $body): void

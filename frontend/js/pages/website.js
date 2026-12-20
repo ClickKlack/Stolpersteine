@@ -19,7 +19,7 @@ document.addEventListener('alpine:init', () => {
         // ----- Quellen -----------------------------------------------------
         quellen: [],
         quellenOhne: [],
-        quelleForm: { id: null, domain: '', anzeigename: '', url: '', nutzungshinweis: '' },
+        quelleForm: { id: null, domain: '', anzeigename: '', url: '', url_muster: '', nutzungshinweis: '' },
         quelleSpeichert: false,
 
         // ----- Hinweise ----------------------------------------------------
@@ -194,11 +194,11 @@ document.addEventListener('alpine:init', () => {
         },
 
         quelleNeu(domain = '') {
-            this.quelleForm = { id: null, domain, anzeigename: '', url: domain ? 'https://' + domain : '', nutzungshinweis: '' };
+            this.quelleForm = { id: null, domain, anzeigename: '', url: domain ? 'https://' + domain : '', url_muster: '', nutzungshinweis: '' };
         },
 
         quelleBearbeiten(q) {
-            this.quelleForm = { id: q.id, domain: q.domain, anzeigename: q.anzeigename, url: q.url || '', nutzungshinweis: q.nutzungshinweis || '' };
+            this.quelleForm = { id: q.id, domain: q.domain, anzeigename: q.anzeigename, url: q.url || '', url_muster: q.url_muster || '', nutzungshinweis: q.nutzungshinweis || '' };
         },
 
         async quelleSpeichern() {

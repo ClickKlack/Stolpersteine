@@ -142,7 +142,8 @@ class WebsiteHandler extends BaseHandler
     {
         Auth::required();
         $quellen = $this->pdo->query(
-            "SELECT q.*, (SELECT COUNT(*) FROM dokumente d WHERE d.quelle = q.domain) AS dokumente
+            "SELECT q.*, (SELECT COUNT(*) FROM dokumente d WHERE d.quelle = q.domain) AS dokumente,
+                    (SELECT COUNT(*) FROM personen_nachweise n WHERE n.quelle_id = q.id) AS nachweise
              FROM quellen q ORDER BY q.domain"
         )->fetchAll();
         // Domains aus Dokumenten, für die noch kein Anzeigename gepflegt ist
@@ -160,8 +161,8 @@ class WebsiteHandler extends BaseHandler
         $user  = Auth::required();
         $daten = $this->quelleDaten();
         try {
-            $this->pdo->prepare('INSERT INTO quellen (domain, anzeigename, url, nutzungshinweis) VALUES (?, ?, ?, ?)')
-                ->execute([$daten['domain'], $daten['anzeigename'], $daten['url'], $daten['nutzungshinweis']]);
+            $this->pdo->prepare('INSERT INTO quellen (domain, anzeigename, url, url_muster, nutzungshinweis) VALUES (?, ?, ?, ?, ?)')
+                ->execute([$daten['domain'], $daten['anzeigename'], $daten['url'], $daten['url_muster'], $daten['nutzungshinweis']]);
         } catch (\PDOException $e) {
             if ($e->getCode() === '23000') {
                 Response::error('Für diese Domain gibt es schon einen Eintrag.', 409);
@@ -186,8 +187,8 @@ class WebsiteHandler extends BaseHandler
         if (!$alt) {
             Response::error('Quelle nicht gefunden.', 404);
         }
-        $this->pdo->prepare('UPDATE quellen SET domain = ?, anzeigename = ?, url = ?, nutzungshinweis = ? WHERE id = ?')
-            ->execute([$daten['domain'], $daten['anzeigename'], $daten['url'], $daten['nutzungshinweis'], $id]);
+        $this->pdo->prepare('UPDATE quellen SET domain = ?, anzeigename = ?, url = ?, url_muster = ?, nutzungshinweis = ? WHERE id = ?')
+            ->execute([$daten['domain'], $daten['anzeigename'], $daten['url'], $daten['url_muster'], $daten['nutzungshinweis'], $id]);
         AuditRepository::log($user['benutzername'], 'UPDATE', 'quellen', $id, $alt, $daten);
         Logger::get()->info('Quelle geändert', ['id' => $id, 'domain' => $daten['domain']]);
         Response::success(['id' => $id] + $daten);
@@ -198,6 +199,12 @@ class WebsiteHandler extends BaseHandler
     {
         $user = Auth::required();
         $id   = $this->intParam($params, 'id');
+        $stmt = $this->pdo->prepare('SELECT COUNT(*) FROM personen_nachweise WHERE quelle_id = ?');
+        $stmt->execute([$id]);
+        if ((int) $stmt->fetchColumn() > 0) {
+            Logger::get()->warning('Quelle mit Nachweisen nicht gelöscht', ['id' => $id]);
+            Response::error('Die Quelle wird von Nachweisen bei Personen verwendet und kann nicht gelöscht werden.', 409);
+        }
         $stmt = $this->pdo->prepare('DELETE FROM quellen WHERE id = ?');
         $stmt->execute([$id]);
         if ($stmt->rowCount() === 0) {
@@ -394,10 +401,15 @@ class WebsiteHandler extends BaseHandler
             Response::error('Die URL muss mit http:// oder https:// beginnen.', 422);
         }
         $hinweis = trim((string) ($body['nutzungshinweis'] ?? ''));
+        $muster  = trim((string) ($body['url_muster'] ?? ''));
+        if ($muster !== '' && (!preg_match('#^https?://#i', $muster) || !str_contains($muster, '{id}'))) {
+            Response::error('Das Linkmuster muss mit http:// oder https:// beginnen und {id} enthalten.', 422);
+        }
         return [
             'domain'          => mb_substr($domain, 0, 191),
             'anzeigename'     => mb_substr($name, 0, 255),
             'url'             => $url !== '' ? mb_substr($url, 0, 255) : null,
+            'url_muster'      => $muster !== '' ? mb_substr($muster, 0, 255) : null,
             'nutzungshinweis' => $hinweis !== '' ? $hinweis : null,
         ];
     }

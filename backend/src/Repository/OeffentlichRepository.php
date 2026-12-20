@@ -133,6 +133,7 @@ class OeffentlichRepository
                 COALESCE((SELECT MAX(geaendert_am) FROM verlegeort_fotos), '1970-01-01'),
                 COALESCE((SELECT MAX(geaendert_am) FROM verlegeort_foto_zuschnitte), '1970-01-01'),
                 COALESCE((SELECT MAX(geaendert_am) FROM stolperstein_personen), '1970-01-01'),
+                COALESCE((SELECT MAX(geaendert_am) FROM personen_nachweise), '1970-01-01'),
                 COALESCE((SELECT MAX(aktualisiert_am) FROM suchindex), '1970-01-01'),
                 COALESCE((SELECT MAX(extrahiert_am) FROM dokument_texte), '1970-01-01')
              ) AS stand"
@@ -570,6 +571,42 @@ class OeffentlichRepository
         );
         $stmt->execute([$biografieId ?? 0, $personId, $biografieId ?? 0]);
         return $stmt->fetchAll();
+    }
+
+    /** Öffentliche Nachweise einer Person in Archiven und Datenbanken (nur Verweise) */
+    public function nachweiseDerPerson(int $personId): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT n.id, n.kennung, n.url, n.angabe, q.anzeigename AS quelle_name, q.url_muster
+             FROM personen_nachweise n JOIN quellen q ON q.id = n.quelle_id
+             WHERE n.person_id = ? AND n.oeffentlich = 1
+             ORDER BY q.anzeigename, n.angabe, n.kennung, n.id'
+        );
+        $stmt->execute([$personId]);
+        $liste = [];
+        foreach ($stmt->fetchAll() as $n) {
+            $link = \Stolpersteine\Repository\NachweisRepository::link($n['url_muster'], $n['kennung'], $n['url']);
+            if ($link !== null) {
+                $liste[] = ['quelle' => $n['quelle_name'], 'angabe' => $n['angabe'], 'link' => $link];
+            }
+        }
+        return $liste;
+    }
+
+    /** Quellen der öffentlichen Nachweise mit Anzahl (nur Personen mit freigegebenem Eintrag) */
+    public function nachweisQuellen(): array
+    {
+        $frei = self::FREI;
+        return $this->pdo->query(
+            "SELECT q.anzeigename AS name, q.url, q.nutzungshinweis, COUNT(*) AS nachweise
+             FROM personen_nachweise n JOIN quellen q ON q.id = n.quelle_id
+             WHERE n.oeffentlich = 1
+               AND (EXISTS (SELECT 1 FROM stolpersteine s WHERE s.person_id = n.person_id AND $frei)
+                    OR EXISTS (SELECT 1 FROM stolperstein_personen sp JOIN stolpersteine s ON s.id = sp.stolperstein_id
+                               WHERE sp.person_id = n.person_id AND $frei))
+             GROUP BY q.id, q.anzeigename, q.url, q.nutzungshinweis
+             ORDER BY nachweise DESC, q.anzeigename"
+        )->fetchAll();
     }
 
     /** Personenregister: alle Personen mit freigegebenem Stein */

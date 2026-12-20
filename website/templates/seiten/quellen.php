@@ -1,5 +1,5 @@
 <?php
-/** @var array $dok_quellen @var array $gruppen @var int $eigene */
+/** @var array $dok_quellen @var array $nachweis_quellen @var array $gruppen @var int $eigene */
 use Stolpersteine\Website\Links;
 ?>
 <article class="textseite">
@@ -16,6 +16,19 @@ use Stolpersteine\Website\Links;
         <?php endforeach; ?>
     </ul>
     <?php if ($bio_quelle): ?><p>Kurzbiografien ohne eigene Quellenangabe: <?= e($bio_quelle) ?>.</p><?php endif; ?>
+
+    <?php if ($nachweis_quellen !== []): ?>
+        <h2>Nachweise in Archiven</h2>
+        <p>Zu vielen Personen verlinken wir Einträge in Gedenkbüchern, Archiven und Opferdatenbanken. Übernommen werden nur
+           einzelne Angaben wie Signatur oder Bestand; Texte und Dokumente bleiben beim Anbieter.</p>
+        <ul>
+            <?php foreach ($nachweis_quellen as $q): ?>
+                <li><?php if ($q['url']): ?><?= extern($q['url'], $q['name']) ?><?php else: ?><?= e($q['name']) ?><?php endif; ?>
+                    – <?= mz((int) $q['nachweise'], 'Nachweis', 'Nachweise') ?>
+                    <?php if ($q['nutzungshinweis']): ?><br><span class="gedaempft"><?= e($q['nutzungshinweis']) ?></span><?php endif; ?></li>
+            <?php endforeach; ?>
+        </ul>
+    <?php endif; ?>
 
     <h2>Fotos</h2>
     <?php if ($eigene > 0): ?>

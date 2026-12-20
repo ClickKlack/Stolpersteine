@@ -512,13 +512,43 @@ CREATE TABLE IF NOT EXISTS quellen (
     domain          VARCHAR(191)    NOT NULL COMMENT 'z. B. magdeburg.de (ohne www.)',
     anzeigename     VARCHAR(255)    NOT NULL,
     url             VARCHAR(255)    NULL COMMENT 'Startseite des Anbieters',
+    url_muster      VARCHAR(255)    NULL COMMENT 'Link je Kennung, {id} wird ersetzt',
     nutzungshinweis TEXT            NULL,
     PRIMARY KEY (id),
     UNIQUE KEY uq_quellen_domain (domain)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT IGNORE INTO quellen (domain, anzeigename, url) VALUES
-    ('magdeburg.de', 'Landeshauptstadt Magdeburg', 'https://www.magdeburg.de');
+INSERT IGNORE INTO quellen (domain, anzeigename, url, url_muster) VALUES
+    ('magdeburg.de',          'Landeshauptstadt Magdeburg',         'https://www.magdeburg.de', NULL),
+    ('bundesarchiv.de',       'Bundesarchiv, Gedenkbuch',           'https://www.bundesarchiv.de/gedenkbuch/', 'https://www.bundesarchiv.de/gedenkbuch/de{id}'),
+    ('arolsen-archives.org',  'Arolsen Archives',                   'https://collections.arolsen-archives.org/', 'https://collections.arolsen-archives.org/de/document/{id}'),
+    ('holocaust.cz',          'holocaust.cz – Datenbank der Opfer', 'https://www.holocaust.cz/databaze-obeti/', 'https://www.holocaust.cz/databaze-obeti/obet/{id}/'),
+    ('yadvashem.org',         'Yad Vashem',                         'https://collections.yadvashem.org/', NULL);
+
+
+-- ------------------------------------------------------------
+-- Nachweise zu Personen in externen Archiven und Datenbanken (nur Verweise)
+-- ------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS personen_nachweise (
+    id              INT             NOT NULL AUTO_INCREMENT,
+    person_id       INT             NOT NULL,
+    quelle_id       INT             NOT NULL,
+    kennung         VARCHAR(100)    NULL COMMENT 'ID beim Anbieter, ergibt mit quellen.url_muster den Link',
+    url             VARCHAR(500)    NULL COMMENT 'Eigener Link, falls die Quelle kein Muster hat',
+    angabe          VARCHAR(255)    NULL COMMENT 'Kurzangabe, z. B. Signatur oder Bestand (öffentlich)',
+    oeffentlich     TINYINT(1)      NOT NULL DEFAULT 1,
+    notiz           TEXT            NULL COMMENT 'Intern',
+    erstellt_am     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    erstellt_von    VARCHAR(100)    NOT NULL,
+    geaendert_am    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    geaendert_von   VARCHAR(100)    NOT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT fk_nachweis_person FOREIGN KEY (person_id) REFERENCES personen(id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_nachweis_quelle FOREIGN KEY (quelle_id) REFERENCES quellen(id) ON DELETE RESTRICT ON UPDATE CASCADE,
+    UNIQUE KEY uq_nachweis (person_id, quelle_id, kennung),
+    INDEX idx_nachweis_quelle (quelle_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
 -- ------------------------------------------------------------

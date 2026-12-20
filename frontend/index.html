@@ -777,6 +777,83 @@
                                                 </table>
                                             </div>
                                         </template>
+
+                                        <!-- Nachweise in Archiven und Datenbanken -->
+                                        <div style="margin-top:1rem;">
+                                            <div style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem; margin-bottom:0.5rem;">
+                                                <h6 style="margin:0;">Nachweise in Archiven und Datenbanken
+                                                    <span x-show="nachweise.length > 0" x-text="'(' + nachweise.length + ')'" style="color:var(--pico-muted-color); font-weight:normal;"></span></h6>
+                                                <button type="button" class="outline" x-show="!nachweisForm" @click="nachweisNeu()"
+                                                        style="margin:0; padding:0.2rem 0.6rem; font-size:0.8rem; width:auto;">+ Nachweis</button>
+                                            </div>
+                                            <small style="display:block; color:var(--pico-muted-color); margin-bottom:0.5rem;">
+                                                Nur Verweise (Link/Kennung, kurze Angabe wie Signatur) – keine Texte oder Scans der Anbieter.
+                                                Öffentliche Nachweise erscheinen auf der Website unter „Nachweise“. Wird sofort gespeichert.</small>
+                                            <template x-if="nachweise.length > 0">
+                                                <table style="font-size:0.875rem; margin:0 0 0.5rem;">
+                                                    <tbody>
+                                                        <template x-for="n in nachweise" :key="n.id">
+                                                            <tr>
+                                                                <td>
+                                                                    <a x-show="n.link" :href="n.link" target="_blank" rel="noopener" x-text="n.quelle_name"></a>
+                                                                    <span x-show="!n.link" x-text="n.quelle_name"></span>
+                                                                    <small x-show="n.kennung" x-text="n.kennung" style="color:var(--pico-muted-color);"></small>
+                                                                    <div x-show="n.angabe" x-text="n.angabe"></div>
+                                                                    <small x-show="n.notiz" x-text="n.notiz" style="display:block; color:var(--pico-muted-color); white-space:pre-line;"></small>
+                                                                </td>
+                                                                <td>
+                                                                    <span class="feld-sichtbarkeit" :class="n.oeffentlich ? 'feld-oeffentlich' : 'feld-intern'"
+                                                                          x-text="n.oeffentlich ? 'öffentlich' : 'intern'"></span>
+                                                                </td>
+                                                                <td style="text-align:right; white-space:nowrap;">
+                                                                    <button type="button" class="btn-icon btn-outlined" title="Bearbeiten" :disabled="!!nachweisBusy" @click="nachweisBearbeiten(n)">✎</button>
+                                                                    <button type="button" class="btn-icon btn-outlined" title="Löschen" :disabled="!!nachweisBusy" @click="nachweisLoeschen(n)">✕</button>
+                                                                </td>
+                                                            </tr>
+                                                        </template>
+                                                    </tbody>
+                                                </table>
+                                            </template>
+                                            <template x-if="nachweisForm">
+                                                <div class="nachweis-form" style="border:1px solid var(--pico-muted-border-color); border-radius:var(--pico-border-radius); padding:0.75rem;">
+                                                    <div class="grid">
+                                                        <label>Quelle
+                                                            <select x-model="nachweisForm.quelle_id" :disabled="!!nachweisBusy">
+                                                                <option value="">– wählen –</option>
+                                                                <template x-for="q in nachweisQuellen" :key="q.id">
+                                                                    <option :value="String(q.id)" x-text="q.anzeigename" :selected="String(q.id) === nachweisForm.quelle_id"></option>
+                                                                </template>
+                                                            </select>
+                                                        </label>
+                                                        <label x-show="nachweisQuelle()?.url_muster">Kennung beim Anbieter
+                                                            <input type="text" x-model="nachweisForm.kennung" maxlength="100" :disabled="!!nachweisBusy" placeholder="z. B. 1190427">
+                                                        </label>
+                                                    </div>
+                                                    <label x-show="nachweisQuelle() && !nachweisQuelle().url_muster">Link
+                                                        <input type="url" x-model="nachweisForm.url" maxlength="500" :disabled="!!nachweisBusy" placeholder="https://…">
+                                                    </label>
+                                                    <small x-show="nachweisLink()" style="display:block; margin:-0.5rem 0 0.75rem; word-break:break-all;">
+                                                        Link: <a :href="nachweisLink()" target="_blank" rel="noopener" x-text="nachweisLink()"></a></small>
+                                                    <label>Angabe <span class="feld-sichtbarkeit feld-oeffentlich">öffentlich</span>
+                                                        <input type="text" x-model="nachweisForm.angabe" maxlength="255" :disabled="!!nachweisBusy"
+                                                               placeholder="z. B. 1.2.1.1 Deportationsliste Berlin · Transport XX/1, Nr. 17">
+                                                    </label>
+                                                    <label>Notiz <span class="feld-sichtbarkeit feld-intern">intern</span>
+                                                        <textarea x-model="nachweisForm.notiz" rows="2" :disabled="!!nachweisBusy"
+                                                                  placeholder="z. B. Geburtsdatum hier 25.12.1896"></textarea>
+                                                    </label>
+                                                    <label><input type="checkbox" x-model="nachweisForm.oeffentlich" :disabled="!!nachweisBusy">
+                                                        Auf der Website zeigen <small>(nicht bei Überlebenden, die noch leben könnten)</small></label>
+                                                    <p x-show="nachweisFehler" x-text="nachweisFehler" style="color:var(--pico-del-color); margin:0.5rem 0;"></p>
+                                                    <div style="display:flex; gap:0.5rem; justify-content:flex-end;">
+                                                        <button type="button" class="outline" style="width:auto; margin:0;" @click="nachweisForm = null; nachweisFehler = null" :disabled="!!nachweisBusy">Abbrechen</button>
+                                                        <button type="button" style="width:auto; margin:0;" @click="nachweisSpeichern()"
+                                                                :aria-busy="!!nachweisBusy" :disabled="!!(nachweisBusy || !nachweisForm.quelle_id || !nachweisLink())">Nachweis speichern</button>
+                                                    </div>
+                                                </div>
+                                            </template>
+                                            <p x-show="nachweisFehler && !nachweisForm" x-text="nachweisFehler" style="color:var(--pico-del-color);"></p>
+                                        </div>
                                     </div>
                                 </template>
                             </article>
@@ -5843,10 +5920,11 @@
                         <section x-show="tab === 'quellen'">
                             <p style="font-size:0.9rem;">
                                 Anzeigenamen für die Herkunft verlinkter Dokumente, z. B. <em>magdeburg.de → Landeshauptstadt Magdeburg</em>.
-                                Ohne Eintrag zeigt die Website die Domain.
+                                Ohne Eintrag zeigt die Website die Domain. Quellen mit Linkmuster stehen bei Personen als Nachweis zur Wahl
+                                (Kennung statt Link, z. B. Gedenkbuch, Arolsen Archives).
                             </p>
                             <table style="font-size:0.9rem;">
-                                <thead><tr><th>Domain</th><th>Anzeigename</th><th>Website</th><th>Dokumente</th><th></th></tr></thead>
+                                <thead><tr><th>Domain</th><th>Anzeigename</th><th>Website</th><th>Dokumente</th><th>Nachweise</th><th></th></tr></thead>
                                 <tbody>
                                     <template x-for="q in quellen" :key="q.id">
                                         <tr>
@@ -5854,6 +5932,7 @@
                                             <td x-text="q.anzeigename"></td>
                                             <td><a x-show="q.url" :href="q.url" target="_blank" rel="noopener" x-text="q.url"></a></td>
                                             <td x-text="q.dokumente"></td>
+                                            <td x-text="q.nachweise" :title="q.url_muster || 'kein Linkmuster'"></td>
                                             <td style="white-space:nowrap;">
                                                 <button class="btn-icon btn-outlined" title="Bearbeiten" @click="quelleBearbeiten(q)">✎</button>
                                                 <button class="btn-icon btn-outlined" title="Löschen" @click="quelleLoeschen(q)">✕</button>
@@ -5866,6 +5945,7 @@
                                             <td><em>kein Anzeigename</em></td>
                                             <td></td>
                                             <td x-text="o.dokumente"></td>
+                                            <td></td>
                                             <td><button class="btn-icon btn-outlined" title="Anlegen" @click="quelleNeu(o.domain)">+</button></td>
                                         </tr>
                                     </template>
@@ -5878,6 +5958,8 @@
                                     <label>Anzeigename <input x-model="quelleForm.anzeigename" placeholder="Landeshauptstadt Magdeburg"></label>
                                 </div>
                                 <label>Website des Anbieters <input x-model="quelleForm.url" placeholder="https://www.magdeburg.de"></label>
+                                <label>Linkmuster für Nachweise (optional) <input x-model="quelleForm.url_muster" placeholder="https://www.bundesarchiv.de/gedenkbuch/de{id}">
+                                    <small>{id} wird durch die Kennung des Nachweises ersetzt.</small></label>
                                 <label>Nutzungshinweis (optional) <textarea x-model="quelleForm.nutzungshinweis" rows="2"></textarea></label>
                                 <div style="display:flex; gap:0.5rem;">
                                     <button type="button" style="width:auto;" @click="quelleSpeichern()"
