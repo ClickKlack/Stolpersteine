@@ -102,6 +102,7 @@ final class Daten
     public function sitemap(array $p): Antwort
     {
         $daten = $this->repo->sitemap();
+        // [Pfad, geändert, Bild-Adresse]
         $urls  = [['/', null], ['/stadtteile', null], ['/personen', null], ['/orte', null], ['/steine', null], ['/karte', null], ['/quellen', null], ['/ueber', null]];
         foreach ($this->repo->stadtteile() as $st) {
             $urls[] = [Links::stadtteil($st['name']), null];
@@ -110,18 +111,25 @@ final class Daten
             $urls[] = [Links::ort($o), $o['geaendert']];
         }
         foreach ($daten['steine'] as $s) {
-            $urls[] = [Links::stein($s), $s['geaendert']];
+            $urls[] = [Links::stein($s), $s['geaendert'], Bilder::fuerStein($s)['gross'] ?? null];
         }
         foreach ($daten['personen'] as $p) {
             $urls[] = [Links::person($p), $p['geaendert']];
         }
-        $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
-        foreach ($urls as [$pfad, $geaendert]) {
+        $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n"
+            . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">' . "\n";
+        $bilder = 0;
+        foreach ($urls as $u) {
+            [$pfad, $geaendert] = $u;
+            $bild = $u[2] ?? null;
+            $bilder += $bild !== null ? 1 : 0;
             $xml .= '  <url><loc>' . htmlspecialchars(Links::absolut($pfad), ENT_XML1) . '</loc>'
-                . ($geaendert ? '<lastmod>' . substr((string) $geaendert, 0, 10) . '</lastmod>' : '') . "</url>\n";
+                . ($geaendert ? '<lastmod>' . substr((string) $geaendert, 0, 10) . '</lastmod>' : '')
+                . ($bild !== null ? '<image:image><image:loc>' . htmlspecialchars(Links::absolut($bild), ENT_XML1) . '</image:loc></image:image>' : '')
+                . "</url>\n";
         }
         $xml .= "</urlset>\n";
-        Logger::get()->info('Sitemap erzeugt', ['urls' => count($urls)]);
+        Logger::get()->info('Sitemap erzeugt', ['urls' => count($urls), 'bilder' => $bilder]);
         return Antwort::text($xml, 'application/xml');
     }
 

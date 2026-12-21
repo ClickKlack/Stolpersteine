@@ -35,7 +35,18 @@ final class Seiten
             'datenstand'   => $this->repo->datenstand(),
             'website_titel'=> Konfig::titel(),
         ];
+        // Vorschaubild beim Teilen: Seiten ohne eigenes Bild zeigen das Startseitenfoto
+        if ($daten['og_bild'] === null && empty($daten['noindex'])) {
+            $daten['og_bild'] = $this->standardBild();
+        }
         return Antwort::html($this->view->seite($template, $daten));
+    }
+
+    /** Startseitenfoto (Konfiguration startseite_ortfoto_id) als Standard-Vorschaubild, sonst null */
+    private function standardBild(): ?string
+    {
+        $fid = (int) Konfig::get('startseite_ortfoto_id', '0');
+        return $fid > 0 ? ($this->startfoto($fid)['gross'] ?? null) : null;
     }
 
     // =========================================================================
@@ -130,10 +141,11 @@ final class Seiten
 
         Logger::get()->debug('Stadtteilseite', ['stadtteil' => $stadtteil['name']]);
         return $this->seite('seiten/stadtteil', [
-            'titel'        => 'Stolpersteine in ' . $stadtteil['name'],
+            'titel'        => 'Stolpersteine in ' . Konfig::stadt() . '-' . $stadtteil['name'],
             'beschreibung' => mz((int) $stadtteil['steine'], 'Stolperstein', 'Stolpersteine') . ' an ' . mz((int) $stadtteil['orte'], 'Ort', 'Orten')
                 . ' in ' . Konfig::stadt() . '-' . $stadtteil['name'] . '.',
             'kanonisch'    => Links::stadtteil($stadtteil['name']),
+            'og_bild'      => $stadtteil['ortfoto'] ? (Bilder::fuerOrtfoto($stadtteil['ortfoto'], '')['gross'] ?? null) : null,
             'brotkrumen'   => [['Stadtteile', '/stadtteile'], [$stadtteil['name'], null]],
             'stadtteil'    => $stadtteil,
             'strassen'     => $strassen,
@@ -156,7 +168,7 @@ final class Seiten
         }
         ksort($gruppen);
         return $this->seite('seiten/personen', [
-            'titel'        => 'Personen',
+            'titel'        => 'Namensregister – Stolpersteine in ' . Konfig::stadt(),
             'beschreibung' => 'Namensregister: ' . count($personen) . ' Menschen, an die Stolpersteine in ' . Konfig::stadt() . ' erinnern.',
             'kanonisch'    => '/personen',
             'brotkrumen'   => [['Personen', null]],

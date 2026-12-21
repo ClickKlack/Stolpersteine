@@ -322,6 +322,53 @@ final class WebsiteSeitenTest extends WebsiteTestCase
         $this->assertStringNotContainsString('/stein/' . $this->id['s_verborgen'] . '-', $xml);
     }
 
+    public function testSitemapMitBildern(): void
+    {
+        $xml = $this->seite('/sitemap.xml');
+        $this->assertStringContainsString('xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"', $xml);
+        // Stein mit Commons-Foto: dasselbe Bild wie auf der Steinseite, große Variante
+        $this->assertMatchesRegularExpression(
+            '#<loc>[^<]*/stein/' . $this->id['s_cohn_max'] . '-dr-max-cohn</loc><lastmod>[0-9-]+</lastmod><image:image><image:loc>[^<]*/bild/stein/' . $this->id['s_cohn_max'] . '/1600</image:loc></image:image></url>#',
+            $xml
+        );
+        // Stein ohne Foto: kein Bild-Eintrag
+        $this->assertMatchesRegularExpression('#/stein/' . $this->id['s_abel'] . '-kurt-abel</loc><lastmod>[0-9-]+</lastmod></url>#', $xml);
+    }
+
+    public function testSeitentitelUndSuchmaschinenDaten(): void
+    {
+        $titel = fn(string $html) => preg_match('#<title>([^<]*)</title>#', $html, $m) ? html_entity_decode($m[1]) : null;
+
+        // Ortsseite: Website-Name nicht doppelt
+        $ort = $this->seite('/ort/' . $this->id['ort_breiter_weg'] . '-breiter-weg-12');
+        $this->assertSame('Breiter Weg 12 – Stolpersteine in Magdeburg', $titel($ort));
+
+        // Stadtteil mit Stadt; Vorschaubild = Stadtteilfoto
+        $altstadt = $this->seite('/stadtteil/altstadt');
+        $this->assertSame('Stolpersteine in Magdeburg-Altstadt', $titel($altstadt));
+        $this->assertStringContainsString('<meta property="og:image" content="https://', $altstadt);
+        $this->assertStringContainsString('/bild/ortfoto/' . $this->id['foto_breiter_weg'] . '/1600"', $altstadt);
+
+        // Personen: sprechender Titel, Überschrift bleibt kurz
+        $personen = $this->seite('/personen');
+        $this->assertSame('Namensregister – Stolpersteine in Magdeburg', $titel($personen));
+        $this->assertStringContainsString('<h1>Personen</h1>', $personen);
+
+        // Seiten ohne Stadtnamen im Titel behalten den Website-Namen
+        $this->assertSame('Stadtteile · Stolpersteine in Magdeburg', $titel($this->seite('/stadtteile')));
+
+        // Brotkrumen als strukturierte Daten; letzter Eintrag = kanonische Adresse
+        preg_match_all('#<script type="application/ld\+json">(.*?)</script>#s', $ort, $m);
+        $listen = array_values(array_filter(array_map(fn($j) => json_decode($j, true), $m[1]), fn($d) => ($d['@type'] ?? '') === 'BreadcrumbList'));
+        $this->assertCount(1, $listen);
+        $punkte = $listen[0]['itemListElement'];
+        $this->assertSame('Start', $punkte[0]['name']);
+        $this->assertSame([1, 2, 3], array_column($punkte, 'position'));
+        $this->assertStringEndsWith('/stadtteil/altstadt', $punkte[1]['item']);
+        $this->assertStringEndsWith('/ort/' . $this->id['ort_breiter_weg'] . '-breiter-weg-12', end($punkte)['item']);
+        $this->assertStringNotContainsString('BreadcrumbList', $this->seite('/'), 'Startseite hat keine Brotkrumen');
+    }
+
     public function testInfoSeiten(): void
     {
         foreach (['/karte', '/quellen', '/ueber', '/impressum', '/datenschutz', '/hinweis', '/robots.txt'] as $pfad) {

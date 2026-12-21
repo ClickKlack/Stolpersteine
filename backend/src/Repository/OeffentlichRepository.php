@@ -808,10 +808,10 @@ class OeffentlichRepository
     {
         $frei = self::FREI;
         return [
+            // Felder wie auf der Steinseite, damit die Sitemap dasselbe Bild nennt (Bilder::fuerStein)
             'steine' => $this->pdo->query(
-                "SELECT s.id, s.typ, s.bezeichnung, p.titel, p.vorname, p.nachname,
-                        GREATEST(s.geaendert_am, COALESCE(p.geaendert_am, s.geaendert_am)) AS geaendert
-                 FROM stolpersteine s LEFT JOIN personen p ON p.id = s.person_id WHERE $frei"
+                preg_replace('/^SELECT /', 'SELECT GREATEST(s.geaendert_am, COALESCE(p.geaendert_am, s.geaendert_am)) AS geaendert, ', $this->steinSelect())
+                . " WHERE $frei"
             )->fetchAll(),
             'personen' => array_values(array_filter($this->pdo->query(
                 'SELECT p.id AS person_id, p.titel, p.vorname, p.nachname, p.geaendert_am AS geaendert FROM personen p'

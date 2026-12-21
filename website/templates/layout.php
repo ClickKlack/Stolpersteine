@@ -10,7 +10,9 @@ $kanonisch     ??= null;
 $brotkrumen    ??= [];
 $datenstand    ??= null;
 
-$seitentitel = $titel === $website_titel ? $titel : $titel . ' · ' . $website_titel;
+// Website-Name nur anhängen, wenn der Titel die Stadt nicht schon nennt
+// („Falkenbergstraße – Stolpersteine in Magdeburg“ statt „… · Stolpersteine in Magdeburg“ doppelt)
+$seitentitel = $titel === $website_titel || str_contains($titel, Konfig::stadt()) ? $titel : $titel . ' · ' . $website_titel;
 
 // Hauptmenü (Desktop-Leiste und aufklappbares Menü am Handy nutzen dieselbe Liste)
 // [Adresse, Text, Präfix der Einzelseiten des Bereichs]
@@ -26,6 +28,16 @@ $menueListe = static function () use ($menue, $pfadJetzt): string {
     return $html;
 };
 $assetVersion = '6';
+
+// Brotkrumen als strukturierte Daten (Suchmaschinen zeigen dann „Start › Altstadt › …“ statt der Adresse)
+$brotkrumenJsonld = null;
+if ($brotkrumen !== []) {
+    $eintraege = [['Start', '/'], ...array_map(fn($b) => [$b[0], $b[1] ?? $kanonisch], $brotkrumen)];
+    $brotkrumenJsonld = ['@context' => 'https://schema.org', '@type' => 'BreadcrumbList', 'itemListElement' => array_map(
+        fn($i, $b) => array_filter(['@type' => 'ListItem', 'position' => $i + 1, 'name' => $b[0], 'item' => $b[1] !== null ? Links::absolut($b[1]) : null]),
+        array_keys($eintraege), $eintraege
+    )];
+}
 ?><!DOCTYPE html>
 <html lang="de">
 <head>
@@ -62,9 +74,9 @@ $assetVersion = '6';
 <?php endif; ?>
 <script src="/assets/js/site.js?v=<?= $assetVersion ?>" defer></script>
 <script src="/assets/vendor/alpine/alpine.min.js" defer></script>
-<?php if (!empty($jsonld)): ?>
-<script type="application/ld+json"><?= json_encode($jsonld, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
-<?php endif; ?>
+<?php foreach (array_filter([$jsonld ?? null, $brotkrumenJsonld]) as $ld): ?>
+<script type="application/ld+json"><?= json_encode($ld, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
+<?php endforeach; ?>
 </head>
 <body>
 <a class="sprunglink" href="#inhalt">Zum Inhalt springen</a>

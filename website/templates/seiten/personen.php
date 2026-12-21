@@ -2,7 +2,7 @@
 /** @var array $gruppen @var int $anzahl */
 use Stolpersteine\Website\Format;
 ?>
-<h1><?= e($titel) ?></h1>
+<h1>Personen</h1>
 <p class="einleitung"><?= zahl($anzahl) ?> Menschen, an die Stolpersteine und Stolperschwellen erinnern. Ein Klick auf den Namen führt zum Stolperstein bzw. zur Seite der Person.</p>
 
 <?php $anker = fn($b) => 'buchstabe-' . ((string) $b === '#' ? 'andere' : $b); ?>
