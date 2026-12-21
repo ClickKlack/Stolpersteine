@@ -664,3 +664,32 @@ Benutzer in einem Zeitraum getan? Wer hat was freigegeben? Was wurde gelöscht? 
    15 Minuten Cache). Gemeinsame Anzeige-Helfer in `js/protokoll-hilfen.js`.
 4. Feldwert wiederherstellen (über den normalen Speicherweg, erzeugt selbst einen Audit-Eintrag), CSV-Export.
    Wiederherstellen gelöschter Objekte erst danach (Fremdschlüssel).
+
+### Phase 12: Ideen aus dem Austausch mit der AG Stolpersteine (Dezember 2026, noch offen)
+
+**Verlegeort:**
+- **Verlegenummer der Stadt** (`verlegeorte.verlegenummer`, `VARCHAR` statt `INT` wegen möglicher Präfixe/führender
+  Nullen, eindeutig, wenn gesetzt). Wird von der Stadt vergeben, u. a. im offiziellen Gedenkbuch verwendet.
+  Pflegbar in der Verwaltung, sichtbar auf der Website, eigene Suche (exakte Nummer → direkt zum Ort).
+  Laut AG genau eine Nummer je Verlegeort; Grundlage war immer die historische Anschrift.
+- **Fototyp „historisch“** (historische Aufnahme des Wohnhauses) in `verlegeort_fotos.typ`. Fotos stellt die AG.
+  Quelle/Urheber, Aufnahmejahr (ungefähr) und Nutzungsrecht erfassen; nicht Hauptbild, nicht nach Commons und
+  nicht in Zuschnitte/Steineditor, solange keine freie Lizenz vorliegt. Website: eigener Abschnitt „Damals“.
+- **Historische Anschrift:** steht heute als Freitext in `bemerkung_historisch` (205 von 294 Orten) und erscheint nur
+  auf der Ortsseite („Damalige Wohnadresse“), nicht auf der Steinseite. `adresse_alt` (JSON, Zeile unter der Überschrift)
+  ist ungenutzt. In der Produktion sauber bis auf 4 Gebäudenamen statt Anschrift (VO 83, 208, 215, 342).
+  Zusammen mit der Verlegenummer umstellen.
+
+**Person** (Begriffe Verfolgungsgrund, Schicksal, Sterbeort mit dem Nutzer abgestimmt):
+- **Verfolgungsgrund** (Mehrfachauswahl, eigene Tabelle `verfolgungsgruende` + `personen_verfolgungsgruende`):
+  jüdisch (verfolgt als Jüdin/Jude), Sinti und Roma, politisch/Widerstand, Zeugen Jehovas, Homosexualität,
+  „Euthanasie“-Opfer (Krankenmorde), als „asozial“/„Berufsverbrecher“ verfolgt, Fahnenflucht/Wehrkraftzersetzung, sonstige.
+  NS-Begriffe auf der Website in Anführungszeichen.
+- **Schicksal** (`personen.schicksal`), am Wortschatz der Inschriften ausgerichtet: ermordet, hingerichtet, tot (an Haftfolgen u. Ä.),
+  Flucht in den Tod, überlebt, Flucht/Emigration (überlebt), unbekannt. Ersetzt ein reines „überlebt ja/nein“.
+- **Sterbeort** (`personen.sterbeort_id` → Ortstabelle mit Wikidata-ID, z. B. Auschwitz, Theresienstadt, Riga,
+  Bernburg), passend zum vorhandenen `sterbedatum`. Bei Flucht in den Tod der tatsächliche Ort (z. B. Magdeburg).
+  Später evtl. Deportation (Datum, Ziel) als eigene Stationen.
+- Vorbelegung: Prüfliste an die AG (Dezember 2026, Excel mit Vorschlägen aus der Recherche); deren Rücklauf
+  (Verlegenummern, Verfolgungsgrund, Schicksal, Sterbeort, fehlende Orte/Steine) per `prod-sql.sh plan` einspielen.
+- Website: Anzeige + Filter; Wikidata-Abgleich: Sterbeort (P20); Export-Platzhalter + Legende in `export.js`.
