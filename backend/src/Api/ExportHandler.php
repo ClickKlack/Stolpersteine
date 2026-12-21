@@ -188,8 +188,9 @@ class ExportHandler extends BaseHandler
         header('X-Osm-Geaendert: ' . $r['zaehler']['geaendert']);
         header('X-Osm-Unveraendert: ' . $r['zaehler']['unveraendert']);
         header('X-Osm-Ohne-Koordinaten: ' . $r['zaehler']['ohne_koordinaten']);
+        header('X-Osm-Ausgebaut: ' . $r['zaehler']['ausgebaut']);
         header('X-Osm-Veraltet: ' . $r['veraltet']);
-        header('Access-Control-Expose-Headers: X-Osm-Neu, X-Osm-Geaendert, X-Osm-Unveraendert, X-Osm-Ohne-Koordinaten, X-Osm-Veraltet');
+        header('Access-Control-Expose-Headers: X-Osm-Neu, X-Osm-Geaendert, X-Osm-Unveraendert, X-Osm-Ohne-Koordinaten, X-Osm-Ausgebaut, X-Osm-Veraltet');
         echo $r['xml'];
         exit;
     }

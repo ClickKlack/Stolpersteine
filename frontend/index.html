@@ -4440,7 +4440,7 @@
                                             <article class="wd-stein" :class="'osm-kat-' + kategorie(s)">
                                                 <header class="wd-kopf" @click="aufgeklappt[s.lokal_id] = !aufgeklappt[s.lokal_id]">
                                                     <label class="osm-wahl" @click.stop
-                                                           :title="waehlbar(s) ? 'In die .osm-Datei aufnehmen' : (s.ohne_koordinaten ? 'Keine Koordinaten' : 'Nichts zu exportieren')">
+                                                           :title="waehlbar(s) ? 'In die .osm-Datei aufnehmen' : (s.ausgebaut && kategorie(s) === 'fehlend' ? 'Stein ausgebaut – kein neuer Knoten' : (s.ohne_koordinaten ? 'Keine Koordinaten' : 'Nichts zu exportieren'))">
                                                         <input type="checkbox"
                                                                :checked="!!auswahl[s.lokal_id]" :disabled="!waehlbar(s)"
                                                                @change="umschalten(s)">
@@ -4453,6 +4453,7 @@
                                                     <span class="wd-badge" x-show="(s.fremde_attribute || []).length && fremdeTags === 'behalten'"
                                                           :title="'Fremde Tags bleiben: ' + (s.fremde_attribute || []).join(', ')"
                                                           x-text="'+' + (s.fremde_attribute || []).length + ' fremd'"></span>
+                                                    <span class="wd-badge" x-show="!!s.ausgebaut" title="Zustand „Stein fehlend“: in OSM als disused:memorial">ausgebaut</span>
                                                     <span class="wd-badge wd-badge-blau" x-show="kategorie(s) === 'neu'" x-text="s.ohne_koordinaten ? 'neu – ohne Koordinaten' : 'neu'"></span>
                                                     <span class="wd-badge wd-badge-rot" x-show="kategorie(s) === 'fehlend'" x-text="'Knoten ' + s.osm_id_lokal + ' fehlt' + (s.kandidat ? ' – Kandidat gefunden' : '')"></span>
                                                     <span class="wd-badge" x-show="kategorie(s) === 'zuordnen'" :class="s.sicher ? 'wd-badge-gruen' : ''" x-text="'zuordnen: ' + (MATCH_TEXT[s.match_typ] || s.match_typ)"></span>

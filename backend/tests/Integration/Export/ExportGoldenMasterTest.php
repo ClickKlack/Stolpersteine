@@ -193,7 +193,7 @@ final class ExportGoldenMasterTest extends DbTestCase
         $this->assertStringContainsString("<node id='-1' action='modify'", $r['xml']);
         $this->assertStringContainsString('Ölze', $r['xml']);
         $this->assertStringNotContainsString('Rosa', $r['xml']);
-        $this->assertSame(['neu' => 1, 'geaendert' => 1, 'unveraendert' => 0, 'osm_fehlt' => 0, 'ohne_koordinaten' => 0], $r['zaehler']);
+        $this->assertSame(['neu' => 1, 'geaendert' => 1, 'unveraendert' => 0, 'osm_fehlt' => 0, 'ohne_koordinaten' => 0, 'ausgebaut' => 0], $r['zaehler']);
         $this->assertSame(1, $r['veraltet'], 'Version 8 ist neuer als der gespeicherte Stand (7)');
         $this->assertSame(['osm:900000001'], $this->export->aufrufe, 'Overpass wird für die Datei nicht gebraucht');
     }
@@ -311,5 +311,131 @@ final class ExportGoldenMasterTest extends DbTestCase
         $g = self::steinImAbgleich($this->export->osmDiff(), $schwelle);
         $this->assertSame('zuordnen', $g['kategorie']);
         $this->assertSame(900000012, $g['osm_id']);
+    }
+
+    // =========================================================================
+    // Vorübergehend ausgebaute Steine (Zustand „stein_fehlend“, in OSM disused:memorial)
+    // =========================================================================
+
+    private function ausbauen(string $schluessel): void
+    {
+        $this->pdo->prepare("UPDATE stolpersteine SET zustand = 'stein_fehlend' WHERE id = ?")->execute([$this->id[$schluessel]]);
+    }
+
+    /** Export-Eintrag eines Steins (Tags und Koordinaten wie im OSM-Export) */
+    private function exportEintrag(string $schluessel): array
+    {
+        $id = $this->id[$schluessel];
+        return array_values(array_filter($this->export->osmExport(null)['steine'], fn($s) => $s['lokal_id'] === $id))[0];
+    }
+
+    public function testOsmAusgebautExportiertDisusedMemorial(): void
+    {
+        $this->ausbauen('s_cohn_max');
+        $max = $this->exportEintrag('s_cohn_max');
+        $this->assertSame('stolperstein', $max['tags']['disused:memorial']);
+        $this->assertArrayNotHasKey('memorial', $max['tags']);
+        $this->assertSame('memorial', $max['tags']['historic'], 'historic bleibt ohne Präfix');
+    }
+
+    public function testOsmAbgleichAusgebautPasstZumUmgebautenKnoten(): void
+    {
+        $this->ausbauen('s_cohn_max');
+        $max = $this->exportEintrag('s_cohn_max');
+        $this->standSchreiben([[
+            'id' => 900000001, 'version' => 3, 'lat' => $max['koordinaten']['lat'], 'lon' => $max['koordinaten']['lon'],
+            'tags' => $max['tags'] + ['note' => 'Baustelle', 'check_date' => '2026-12-21'],
+        ]]);
+        $g = self::steinImAbgleich($this->export->osmDiff(), $this->id['s_cohn_max']);
+        $this->assertSame('abgleich', $g['kategorie'], 'Knoten mit disused:memorial wird gefunden, nicht „fehlend“');
+        $this->assertTrue($g['ausgebaut']);
+        $this->assertSame([], $g['geaenderte_attribute']);
+        $this->assertSame(['check_date', 'note'], $g['fremde_attribute']);
+    }
+
+    public function testOsmAbgleichAusgebautKnotenNochVorhanden(): void
+    {
+        $this->ausbauen('s_cohn_max');
+        $max = $this->exportEintrag('s_cohn_max');
+        $tags = $max['tags'];
+        unset($tags['disused:memorial']);
+        $this->standSchreiben([[
+            'id' => 900000001, 'version' => 3, 'lat' => $max['koordinaten']['lat'], 'lon' => $max['koordinaten']['lon'],
+            'tags' => $tags + ['memorial' => 'stolperstein'],
+        ]]);
+        $g = self::steinImAbgleich($this->export->osmDiff(), $this->id['s_cohn_max']);
+        $this->assertSame('abgleich', $g['kategorie']);
+        $this->assertEqualsCanonicalizing(['disused:memorial', 'memorial'], $g['geaenderte_attribute']);
+        $this->assertSame([], $g['fremde_attribute'], 'memorial ist kein fremder Tag, der Export ersetzt ihn');
+    }
+
+    public function testOsmAbgleichWiederverlegtKnotenNochAusgebaut(): void
+    {
+        $max = $this->exportEintrag('s_cohn_max');
+        $tags = $max['tags'];
+        unset($tags['memorial']);
+        $this->standSchreiben([[
+            'id' => 900000001, 'version' => 3, 'lat' => $max['koordinaten']['lat'], 'lon' => $max['koordinaten']['lon'],
+            'tags' => $tags + ['disused:memorial' => 'stolperstein'],
+        ]]);
+        $g = self::steinImAbgleich($this->export->osmDiff(), $this->id['s_cohn_max']);
+        $this->assertSame('abgleich', $g['kategorie']);
+        $this->assertFalse($g['ausgebaut']);
+        $this->assertEqualsCanonicalizing(['disused:memorial', 'memorial'], $g['geaenderte_attribute']);
+        $this->assertSame([], $g['fremde_attribute']);
+
+        // .osm-Datei: memorial zurück, disused:memorial weg – auch wenn fremde Tags bleiben
+        $this->export->osmKnoten[900000001] = [
+            'id' => 900000001, 'version' => 3, 'lat' => $max['koordinaten']['lat'], 'lon' => $max['koordinaten']['lon'],
+            'tags' => $tags + ['disused:memorial' => 'stolperstein', 'note' => 'Baustelle'],
+        ];
+        $xml = $this->export->osmDatei([$this->id['s_cohn_max']])['xml'];
+        $this->assertStringContainsString("<tag k='memorial' v='stolperstein'/>", $xml);
+        $this->assertStringNotContainsString('disused:memorial', $xml);
+        $this->assertStringContainsString("<tag k='note' v='Baustelle'/>", $xml, 'Fremde Tags bleiben (Notiz von Hand entfernen)');
+    }
+
+    public function testOsmDateiAusgebaut(): void
+    {
+        $this->ausbauen('s_cohn_max');
+        $max = $this->exportEintrag('s_cohn_max');
+        $tags = $max['tags'];
+        unset($tags['disused:memorial']);
+
+        // Knoten noch mit memorial: Datei setzt das Präfix
+        $this->export->osmKnoten[900000001] = [
+            'id' => 900000001, 'version' => 3, 'lat' => $max['koordinaten']['lat'], 'lon' => $max['koordinaten']['lon'],
+            'tags' => $tags + ['memorial' => 'stolperstein'],
+        ];
+        $r = $this->export->osmDatei([$this->id['s_cohn_max']]);
+        $this->assertStringContainsString("<node id='900000001' action='modify' version='3'", $r['xml']);
+        $this->assertStringContainsString("<tag k='disused:memorial' v='stolperstein'/>", $r['xml']);
+        $this->assertStringNotContainsString("k='memorial'", $r['xml']);
+
+        // Knoten schon umgebaut: nichts zu tun
+        $this->export->osmKnoten[900000001]['tags'] = $max['tags'] + ['note' => 'Baustelle'];
+        $this->assertSame(1, $this->export->osmDatei([$this->id['s_cohn_max']])['zaehler']['unveraendert']);
+
+        // Knoten weg: kein neuer Knoten für einen Stein, der nicht da ist
+        $this->export->osmKnoten = [];
+        $r = $this->export->osmDatei([$this->id['s_cohn_max'], $this->id['s_oelze']]);
+        $this->assertSame(1, $r['zaehler']['ausgebaut']);
+        $this->assertSame(1, $r['zaehler']['neu'], 'nur Ölze');
+        $this->assertStringNotContainsString('Max Cohn', $r['xml']);
+    }
+
+    public function testOsmAbgleichAusgebautOhneOsmIdNichtNeu(): void
+    {
+        $this->ausbauen('s_cohn_rosa');
+        $this->standSchreiben([]);
+        $r = $this->export->osmDiff();
+        $this->assertNull(self::steinImAbgleich($r, $this->id['s_cohn_rosa']), 'Ausgebaut und nie in OSM: nicht als „neu“ anbieten');
+        $max = self::steinImAbgleich($r, $this->id['s_cohn_max']);
+        $this->assertSame('fehlend', $max['kategorie']);
+
+        $this->ausbauen('s_cohn_max');
+        $max = self::steinImAbgleich($this->export->osmDiff(), $this->id['s_cohn_max']);
+        $this->assertSame('fehlend', $max['kategorie'], 'Mit osm_id: Hinweis, dass der Knoten weg ist');
+        $this->assertTrue($max['ausgebaut']);
     }
 }

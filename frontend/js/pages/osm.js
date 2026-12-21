@@ -5,6 +5,8 @@
  *
  * „Fremde Tags“ = in OSM gesetzt, unser Export hat keinen Wert dafür. Behalten: bleiben in der
  * Datei stehen und machen einen Stein nicht zu „geändert“. Entfernen: fallen weg und zählen mit.
+ *
+ * „Ausgebaut“ = Zustand „stein_fehlend“: in OSM als disused:memorial erwartet, nie als neuer Knoten.
  */
 document.addEventListener('alpine:init', () => {
     Alpine.data('osmAbgleich', () => ({
@@ -250,7 +252,8 @@ document.addEventListener('alpine:init', () => {
         waehlbar(s) {
             const k = this.kategorie(s);
             if (k === 'geaendert') return true;
-            return (k === 'neu' || k === 'fehlend') && !s.ohne_koordinaten;
+            // Ausgebaute Steine ohne Knoten: nichts anlegen, was es vor Ort nicht gibt
+            return (k === 'neu' || k === 'fehlend') && !s.ohne_koordinaten && !s.ausgebaut;
         },
 
         umschalten(s) {
@@ -342,6 +345,7 @@ document.addEventListener('alpine:init', () => {
             let text = zahl('X-Osm-Neu') + ' neu, ' + zahl('X-Osm-Geaendert') + ' geändert, '
                 + zahl('X-Osm-Unveraendert') + ' unverändert';
             if (zahl('X-Osm-Ohne-Koordinaten')) text += ', ' + zahl('X-Osm-Ohne-Koordinaten') + ' ohne Koordinaten übersprungen';
+            if (zahl('X-Osm-Ausgebaut')) text += ', ' + zahl('X-Osm-Ausgebaut') + ' ausgebaut ohne Knoten übersprungen';
             const veraltet = zahl('X-Osm-Veraltet');
             if (veraltet) text += '. ⚠ ' + veraltet + ' Knoten wurden seit dem gespeicherten Stand in OSM geändert – neu laden und prüfen empfohlen';
             return text + '.';

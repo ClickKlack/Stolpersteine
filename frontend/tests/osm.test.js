@@ -154,6 +154,15 @@ describe('OSM-Abgleich: Auswahl', () => {
         expect(seite.ausgewaehlteSteine().map(s => s.person)).toEqual(['Blum, Rosa']);
     });
 
+    it('bietet ausgebaute Steine ohne Knoten nicht an, geänderte schon', () => {
+        seite.daten.steine[4].ausgebaut = true;   // fehlend
+        seite.daten.steine[0].ausgebaut = true;   // geändert (z. B. Präfix in OSM noch nicht gesetzt)
+        expect(seite.waehlbar(seite.daten.steine[4])).toBe(false);
+        expect(seite.waehlbar(seite.daten.steine[0])).toBe(true);
+        const h = new Headers({ 'X-Osm-Neu': '0', 'X-Osm-Geaendert': '1', 'X-Osm-Unveraendert': '0', 'X-Osm-Ausgebaut': '2' });
+        expect(seite.hinweisAusHeadern(h)).toContain('2 ausgebaut ohne Knoten übersprungen');
+    });
+
     it('übernimmt die Wahl der fremden Tags in die Adresse der Gesamtdatei', () => {
         expect(seite.gesamtUrl()).toBe('http://api/export/osm/datei?fremde_tags=behalten');
     });

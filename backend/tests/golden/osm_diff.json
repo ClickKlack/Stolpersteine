@@ -29,6 +29,7 @@
             "osm_id_lokal": null,
             "kategorie": "neu",
             "ohne_koordinaten": false,
+            "ausgebaut": false,
             "osm_id": null,
             "koordinaten": {
                 "lokal": {
@@ -59,6 +60,7 @@
             "osm_id_lokal": 900000001,
             "kategorie": "abgleich",
             "ohne_koordinaten": false,
+            "ausgebaut": false,
             "osm_id": 900000001,
             "match_typ": "osm_id",
             "sicher": false,
@@ -284,6 +286,7 @@
             "osm_id_lokal": null,
             "kategorie": "neu",
             "ohne_koordinaten": false,
+            "ausgebaut": false,
             "osm_id": null,
             "koordinaten": {
                 "lokal": {
@@ -315,6 +318,7 @@
             "osm_id_lokal": null,
             "kategorie": "neu",
             "ohne_koordinaten": false,
+            "ausgebaut": false,
             "osm_id": null,
             "koordinaten": {
                 "lokal": {
@@ -344,6 +348,7 @@
             "osm_id_lokal": null,
             "kategorie": "neu",
             "ohne_koordinaten": false,
+            "ausgebaut": false,
             "osm_id": null,
             "koordinaten": {
                 "lokal": {
@@ -373,6 +378,7 @@
             "osm_id_lokal": null,
             "kategorie": "zuordnen",
             "ohne_koordinaten": false,
+            "ausgebaut": false,
             "osm_id": 900000002,
             "match_typ": "name",
             "sicher": true,

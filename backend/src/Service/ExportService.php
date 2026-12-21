@@ -861,6 +861,10 @@ class ExportService
      *   abgleich – Knoten über osm_id gefunden; ob „geändert“ oder „ok“, entscheidet die Verwaltung je nach
      *              Umgang mit fremden Tags (geaenderte_attribute bzw. zusätzlich fremde_attribute)
      *
+     * Vorübergehend ausgebaute Steine (Zustand „stein_fehlend“, ausgebaut = true) erwarten in OSM
+     * disused:memorial statt memorial; die jeweils andere Variante zählt als Änderung. Ohne osm_id
+     * und ohne passenden Knoten erscheinen sie nicht als „neu“.
+     *
      * @throws \RuntimeException bei Overpass-Fehler oder fehlenden Templates
      */
     public function osmDiff(bool $neu = false): array
@@ -988,6 +992,15 @@ class ExportService
                 $tags[$tag] = $wert;
             }
         }
+        // Vorübergehend ausgebaut (Zustand „stein_fehlend“): in OSM mit Lebenszyklus-Präfix
+        // (disused:memorial=…), damit Karten ihn nicht als vorhanden zeigen; historic bleibt
+        if (($stein['zustand'] ?? '') === 'stein_fehlend' && isset($tags['memorial'])) {
+            $umbenannt = [];
+            foreach ($tags as $k => $v) {
+                $umbenannt[$k === 'memorial' ? 'disused:memorial' : $k] = $v;
+            }
+            $tags = $umbenannt;
+        }
         $eintrag = [
             'lokal_id'    => (int) $stein['id'],
             'person'      => $istSchwelle
@@ -1008,6 +1021,38 @@ class ExportService
         ];
         $eintrag['tags'] = $tags;
         return $eintrag;
+    }
+
+    /** memorial-Tag mit und ohne Lebenszyklus-Präfix (vorhanden bzw. vorübergehend ausgebaut) */
+    private const OSM_LEBENSZYKLUS = ['memorial', 'disused:memorial'];
+
+    /** Art des Gedenkzeichens eines Tag-Satzes, auch bei ausgebauten (disused:memorial) */
+    private static function osmMemorialTyp(array $tags): string
+    {
+        return (string) ($tags['memorial'] ?? $tags['disused:memorial'] ?? 'stolperstein');
+    }
+
+    /** Stein ist (laut Export-Tags) vorübergehend ausgebaut */
+    private static function osmAusgebaut(array $eintrag): bool
+    {
+        return isset($eintrag['tags']['disused:memorial']) && !isset($eintrag['tags']['memorial']);
+    }
+
+    /**
+     * OSM-Tags ohne die memorial-Varianten, die unser Export ersetzt: Setzen wir memorial, fällt
+     * disused:memorial weg und umgekehrt (Wiederverlegung bzw. Ausbau).
+     */
+    private static function osmOhneErsetztenLebenszyklus(array $osmTags, array $unsere): array
+    {
+        if (!array_intersect_key($unsere, array_flip(self::OSM_LEBENSZYKLUS))) {
+            return $osmTags;
+        }
+        foreach (self::OSM_LEBENSZYKLUS as $k) {
+            if (!isset($unsere[$k])) {
+                unset($osmTags[$k]);
+            }
+        }
+        return $osmTags;
     }
 
     /**
@@ -1036,6 +1081,8 @@ class ExportService
      * $fremdeBehalten stehen, sonst fallen sie weg. Tags aus dem Template „ignorieren“ bleiben immer.
      * Ohne eigene Koordinaten bleibt die OSM-Position. action='modify' nur bei Änderung.
      * Gelöschte oder nicht vorhandene Knoten werden als neue Knoten ausgegeben.
+     * Ausnahme: vorübergehend ausgebaute Steine (Zustand „stein_fehlend“) – ohne Knoten nichts anlegen.
+     * Mit Knoten setzt die Datei disused:memorial und entfernt memorial (bei Wiederverlegung umgekehrt).
      *
      * @param list<int>|null $steinIds
      * @return array{xml: string, zaehler: array<string,int>, veraltet: int}
@@ -1063,7 +1110,7 @@ class ExportService
 
         $negId = -1;
         $veraltet = 0;
-        $zaehler = ['neu' => 0, 'geaendert' => 0, 'unveraendert' => 0, 'osm_fehlt' => 0, 'ohne_koordinaten' => 0];
+        $zaehler = ['neu' => 0, 'geaendert' => 0, 'unveraendert' => 0, 'osm_fehlt' => 0, 'ohne_koordinaten' => 0, 'ausgebaut' => 0];
         foreach ($steine as $stein) {
             $osmNode = $stein['osm_id'] !== null ? ($vorhanden[$stein['osm_id']] ?? null) : null;
 
@@ -1078,11 +1125,12 @@ class ExportService
                         $stein['tags'][$k] = $osmV;
                     }
                 }
+                $osmBasis = self::osmOhneErsetztenLebenszyklus($osmNode['tags'], $stein['tags']);
                 if ($fremdeBehalten) {
-                    $tags = $stein['tags'] + $osmNode['tags']; // unsere Werte gewinnen, alles andere bleibt
+                    $tags = $stein['tags'] + $osmBasis; // unsere Werte gewinnen, alles andere bleibt
                 } else {
                     $tags = $stein['tags'];
-                    foreach ($osmNode['tags'] as $k => $v) {
+                    foreach ($osmBasis as $k => $v) {
                         if ($this->osmIgnoriert((string) $k, $ignorieren)) {
                             $tags[$k] = $v;
                         }
@@ -1103,6 +1151,14 @@ class ExportService
             } else {
                 $lat = $stein['koordinaten']['lat'];
                 $lon = $stein['koordinaten']['lon'];
+                if (self::osmAusgebaut($stein)) {
+                    // Ausgebauter Stein ohne Knoten: nichts anzulegen, was es vor Ort nicht gibt
+                    $zaehler['ausgebaut']++;
+                    Logger::get()->info('OSM-Datei: ausgebauter Stein ohne Knoten übersprungen', [
+                        'stein_id' => $stein['lokal_id'], 'osm_id' => $stein['osm_id'],
+                    ]);
+                    continue;
+                }
                 if ($lat === null || $lon === null) {
                     $zaehler['ohne_koordinaten']++;
                     continue; // Keine Koordinaten → überspringen
@@ -1366,8 +1422,9 @@ class ExportService
         };
         // Pass 2–4 ordnen nur Knoten desselben Typs zu (memorial=stolperstein bzw. stolperschwelle):
         // sonst „fände“ eine Schwelle den Stein daneben und umgekehrt
+        // (mit oder ohne Präfix disused: – ein ausgebauter Stein findet auch seinen umgebauten Knoten)
         $gleicherTyp = fn(array $stein, array $node): bool =>
-            ($node['tags']['memorial'] ?? 'stolperstein') === ($stein['tags']['memorial'] ?? 'stolperstein');
+            self::osmMemorialTyp($node['tags']) === self::osmMemorialTyp($stein['tags']);
         $zuordnen = function (array $stein, array $node, string $typ) use (&$gematchte, &$gematchteOsmIds, &$gematchteLokalIds): void {
             $gematchteOsmIds[$node['id']]         = true;
             $gematchteLokalIds[$stein['lokal_id']] = true;
@@ -1497,8 +1554,11 @@ class ExportService
                 $osmWert   = $osmNode['tags'][$tag] ?? null;
                 $ignoriert = $this->osmIgnoriert($tag, $ignorieren);
                 $gleich    = self::osmWertGleich($tag, $lokalWert, $osmWert);
-                // fremd: in OSM gesetzt, unser Export hat keinen Wert dafür
-                $istFremd  = !$ignoriert && $lokalWert === null && $osmWert !== null;
+                // fremd: in OSM gesetzt, unser Export hat keinen Wert dafür – außer der memorial-Variante,
+                // die unser Export ersetzt (memorial ↔ disused:memorial): die ist eine echte Änderung
+                $ersetzt   = in_array($tag, self::OSM_LEBENSZYKLUS, true)
+                    && array_intersect_key($lokalStein['tags'], array_flip(self::OSM_LEBENSZYKLUS)) !== [];
+                $istFremd  = !$ignoriert && $lokalWert === null && $osmWert !== null && !$ersetzt;
                 if (!$gleich && !$ignoriert) {
                     if ($istFremd) {
                         $fremd[] = $tag;
@@ -1542,6 +1602,7 @@ class ExportService
             'osm_id_lokal' => $stein['osm_id'],
             'kategorie'    => $kategorie,
             'ohne_koordinaten' => $stein['koordinaten']['lat'] === null || $stein['koordinaten']['lon'] === null,
+            'ausgebaut'    => self::osmAusgebaut($stein),
         ];
 
         $steine = [];
@@ -1578,6 +1639,9 @@ class ExportService
         }
 
         foreach ($matching['nurLokal'] as $stein) {
+            if ($stein['osm_id'] === null && self::osmAusgebaut($stein)) {
+                continue; // ausgebaut und nie in OSM: gehört dort derzeit nicht hin
+            }
             $kategorie = $stein['osm_id'] !== null ? 'fehlend' : 'neu';
             $zaehler[$kategorie]++;
             $steine[] = $basis($stein, $kategorie) + [
