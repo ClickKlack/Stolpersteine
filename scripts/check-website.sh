@@ -98,8 +98,9 @@ status 404 /gibt-es-nicht
 status 404 /stein/999999999
 status 404 /ort/999999999
 
-# Nicht freigegebener Stein → 404 (nur mit lokaler Datenbank)
-if command -v mariadb >/dev/null 2>&1; then
+# Nicht freigegebener Stein → 404 (nur gegen die lokale Website: die ID stammt aus der lokalen Datenbank,
+# deren Freigabestand nicht zur Produktion passt)
+if [[ "$BASIS" == *localhost* || "$BASIS" == *127.0.0.1* ]] && command -v mariadb >/dev/null 2>&1; then
     nicht_frei=$(mariadb Stolpersteine -N -e "SELECT id FROM stolpersteine WHERE status <> 'freigegeben' LIMIT 1" 2>/dev/null || true)
     if [[ -n "$nicht_frei" ]]; then
         status 404 "/stein/$nicht_frei"

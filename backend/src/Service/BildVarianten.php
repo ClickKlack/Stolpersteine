@@ -15,6 +15,9 @@ use Stolpersteine\Website\Konfig;
  * - Ergebnis liegt im Cache (storage/cache/bilder/<typ>/…); der Schlüssel enthält Pfad und
  *   Änderungszeit der Quelle, ein ersetztes Foto erzeugt also eine neue Variante.
  * - WebP, wenn der Browser es annimmt, sonst JPEG. EXIF-Ausrichtung wird angewendet.
+ * - Commons-Rohdaten werden atomar geschrieben und auf Vollständigkeit geprüft: Mehrere Steine
+ *   können dasselbe Foto nutzen, ihre Bilder werden gleichzeitig angefragt. Früher las eine Anfrage
+ *   die halb geschriebene Datei der anderen, GD füllte den Rest grau auf (Bild unten grau).
  *
  * Wer das Bild sehen darf, prüft der Aufrufer (Website: nur freigegeben; Verwaltung: angemeldet).
  */
@@ -24,6 +27,11 @@ final class BildVarianten
     public const GROESSEN = [160, 320, 480, 800, 1200, 1600];
     private const QUALITAET_JPEG = 82;
     private const QUALITAET_WEBP = 80;
+    /**
+     * Teil des Cache-Schlüssels. Erhöhen, um alle Varianten (und Commons-Rohdaten) neu zu erzeugen.
+     * 2: Dezember 2026 – Varianten aus halb geschriebenen Commons-Dateien (unten grau) verwerfen.
+     */
+    private const CACHE_VERSION = 2;
 
     /**
      * Sendet die Variante oder einen Fehlerstatus und beendet die Anfrage.
@@ -91,7 +99,7 @@ final class BildVarianten
         return [
             'lokal'      => $lokalPfad,
             'commons'    => $lokalPfad === null ? $commons : null,
-            'schluessel' => substr(md5(($lokalPfad ? 'l:' . $lokal . ':' . filemtime($lokalPfad) : 'c:' . $commons)), 0, 10),
+            'schluessel' => substr(md5(self::CACHE_VERSION . '|' . ($lokalPfad ? 'l:' . $lokal . ':' . filemtime($lokalPfad) : 'c:' . $commons)), 0, 10),
         ];
     }
 
@@ -103,7 +111,9 @@ final class BildVarianten
         }
 
         $roh = Konfig::cacheDir() . '/bilder/commons/' . $quelle['schluessel'] . '_' . $groesse . '.bin';
-        if (is_file($roh) && filesize($roh) > 0) {
+        // GD liest auch abgeschnittene Dateien und füllt den Rest grau auf – daher selbst prüfen.
+        // (Nur Commons: lokale Handyfotos dürfen Daten hinter der JPEG-Endmarke haben, z. B. Motion Photos.)
+        if (is_file($roh) && self::vollstaendig((string) file_get_contents($roh))) {
             return $roh;
         }
 
@@ -114,8 +124,18 @@ final class BildVarianten
             Logger::get()->warning('Commons-Bild konnte nicht geladen werden', ['datei' => $name, 'status' => $status, 'typ' => $typ]);
             return null;
         }
+        if (!self::vollstaendig($daten)) {
+            Logger::get()->warning('Commons-Bild unvollständig oder unlesbar', ['datei' => $name, 'bytes' => strlen($daten)]);
+            return null;
+        }
+        // atomar schreiben: parallele Anfragen sehen die Datei erst, wenn sie vollständig ist
         $this->verzeichnis(dirname($roh));
-        file_put_contents($roh, $daten, LOCK_EX);
+        $tmp = $roh . '.' . bin2hex(random_bytes(4)) . '.tmp';
+        if (file_put_contents($tmp, $daten) !== strlen($daten) || !rename($tmp, $roh)) {
+            @unlink($tmp);
+            Logger::get()->error('Commons-Bild konnte nicht zwischengespeichert werden', ['datei' => $name]);
+            return null;
+        }
         Logger::get()->info('Commons-Bild zwischengespeichert', ['datei' => $name, 'breite' => $groesse, 'bytes' => strlen($daten)]);
         return $roh;
     }
@@ -156,7 +176,7 @@ final class BildVarianten
             default        => false,
         };
         if ($bild === false) {
-            Logger::get()->warning('Bildformat nicht unterstützt', ['datei' => basename($original), 'typ' => $info['mime'] ?? null]);
+            Logger::get()->warning('Bild unvollständig oder Format nicht unterstützt', ['datei' => basename($original), 'typ' => $info['mime'] ?? null]);
             return false;
         }
 
@@ -181,6 +201,28 @@ final class BildVarianten
         }
         Logger::get()->debug('Bild erzeugt', ['ziel' => basename($ziel)]);
         return true;
+    }
+
+    /**
+     * Ist die Bilddatei vollständig? Prüft die Endmarke (JPEG FFD9, PNG IEND, GIF 3B) bzw. die
+     * Längenangabe im RIFF-Kopf (WebP). Unbekannte Formate gelten als vollständig.
+     */
+    public static function vollstaendig(string $daten): bool
+    {
+        if (str_starts_with($daten, "\xFF\xD8")) {
+            // nach der Endmarke darf Füllmaterial folgen (manche Kameras hängen Nullen an)
+            return str_contains(substr(rtrim($daten, "\x00\r\n "), -2), "\xFF\xD9");
+        }
+        if (str_starts_with($daten, "\x89PNG")) {
+            return str_contains(substr($daten, -12), 'IEND');
+        }
+        if (str_starts_with($daten, 'RIFF') && substr($daten, 8, 4) === 'WEBP') {
+            return strlen($daten) >= unpack('V', substr($daten, 4, 4))[1] + 8;
+        }
+        if (str_starts_with($daten, 'GIF8')) {
+            return str_ends_with(rtrim($daten, "\x00"), "\x3B");
+        }
+        return $daten !== '';
     }
 
     /** JPEG-Ausrichtung aus EXIF anwenden (Handyfotos) */
