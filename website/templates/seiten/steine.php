@@ -10,6 +10,17 @@ $query = fn(array $neu) => '/steine?' . http_build_query(array_filter(array_merg
     'verlegejahr' => $filter['verlegejahr'], 'zustand' => $filter['zustand'], 'mit_foto' => $filter['mit_foto'] ? 1 : null,
     'sort' => $filter['sort'] !== 'name' ? $filter['sort'] : null,
 ], $neu), fn($v) => $v !== null && $v !== '' && $v !== false));
+// Seitenwahl über und unter der Tabelle (oben spart bei 50 Zeilen das Scrollen ans Ende)
+$seitenwahl = function (string $label, string $lage) use ($seite, $seiten, $query): string {
+    if ($seiten <= 1) {
+        return '';
+    }
+    $html = '<nav class="seitenwahl seitenwahl-' . $lage . '" aria-label="' . e($label) . '">';
+    $html .= $seite > 1 ? '<a href="' . e($query(['seite' => $seite - 1 > 1 ? $seite - 1 : null])) . '" rel="prev">' . icon('zurueck') . ' Zurück</a>' : '<span></span>';
+    $html .= '<span>Seite ' . $seite . ' von ' . $seiten . '</span>';
+    $html .= $seite < $seiten ? '<a href="' . e($query(['seite' => $seite + 1])) . '" rel="next">Weiter ' . icon('pfeil') . '</a>' : '<span></span>';
+    return $html . '</nav>';
+};
 ?>
 <h1>Stolpersteine</h1>
 
@@ -23,7 +34,7 @@ $query = fn(array $neu) => '/steine?' . http_build_query(array_filter(array_merg
     </details>
 <?php endif; ?>
 
-<form class="filterleiste" action="/steine" method="get">
+<form class="filterleiste" action="/steine" method="get" data-sofort>
     <label>Verlegejahr
         <select name="verlegejahr">
             <option value="">alle</option>
@@ -41,10 +52,11 @@ $query = fn(array $neu) => '/steine?' . http_build_query(array_filter(array_merg
         </select>
     </label>
     <label class="haken"><input type="checkbox" name="mit_foto" value="1" <?= $filter['mit_foto'] ? 'checked' : '' ?>> nur mit Foto</label>
-    <button type="submit">Anzeigen</button>
+    <button type="submit" class="nur-ohne-js">Anzeigen</button>
 </form>
 
-<p class="trefferzahl"><?= mz($gesamt, 'Stolperstein', 'Stolpersteine') ?><?= $seiten > 1 ? ' · Seite ' . $seite . ' von ' . $seiten : '' ?></p>
+<p class="trefferzahl"><?= mz($gesamt, 'Stolperstein', 'Stolpersteine') ?></p>
+<?= $seitenwahl('Seiten (oben)', 'oben') ?>
 
 <div class="tabelle-rahmen">
 <table class="steintabelle">
@@ -70,10 +82,4 @@ $query = fn(array $neu) => '/steine?' . http_build_query(array_filter(array_merg
 </div>
 <?= $view->teil('teile/nachweisliste', ['steine' => $steine]) ?>
 
-<?php if ($seiten > 1): ?>
-<nav class="seitenwahl" aria-label="Seiten">
-    <?php if ($seite > 1): ?><a href="<?= e($query(['seite' => $seite - 1 > 1 ? $seite - 1 : null])) ?>" rel="prev"><?= icon('zurueck') ?> Zurück</a><?php endif; ?>
-    <span>Seite <?= $seite ?> von <?= $seiten ?></span>
-    <?php if ($seite < $seiten): ?><a href="<?= e($query(['seite' => $seite + 1])) ?>" rel="next">Weiter <?= icon('pfeil') ?></a><?php endif; ?>
-</nav>
-<?php endif; ?>
+<?= $seitenwahl('Seiten', 'unten') ?>

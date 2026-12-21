@@ -50,11 +50,38 @@ final class WebsiteSeitenTest extends WebsiteTestCase
         $this->assertStringNotContainsString('Verborgen', $html);
     }
 
+    public function testSprungleistenUeberLangenListen(): void
+    {
+        // Personen: festes Alphabet A–Z, Buchstaben ohne Namen ausgegraut, Abschnitte mit Sprungschlüssel
+        $html = $this->seite('/personen');
+        $this->assertSame(1, substr_count($html, '<nav class="sprungleiste sprungleiste-alphabet" aria-label="Namen nach Anfangsbuchstaben">'));
+        $this->assertStringContainsString('<a href="#buchstabe-C" data-sprung="C">C</a>', $html);
+        $this->assertStringContainsString('<section class="register" id="buchstabe-C" data-sprung="C">', $html);
+        $this->assertStringContainsString('<li class="leer" aria-hidden="true"><span>Q</span></li>', $html);
+        $this->assertSame(26, preg_match_all('/<li(?: class="leer"[^>]*)?>\s*<(?:a|span)[^>]*>[A-Z]</', $html));
+
+        // Verlegeorte nach Stadtteil: Stadtteilnamen; nach Straße: Buchstaben
+        $orte = $this->seite('/orte');
+        $this->assertStringContainsString('<a href="#stadtteil-altstadt" data-sprung="altstadt">Altstadt</a>', $orte);
+        $this->assertStringContainsString('<section class="strasse" id="stadtteil-altstadt" data-sprung="altstadt">', $orte);
+        $this->assertStringContainsString('<a href="#buchstabe-B" data-sprung="B">B</a>', $this->seite('/orte?nach=strasse'));
+
+        // Stadtteil mit wenigen Straßen: keine Leiste, aber Sprungziele je Straße
+        $altstadt = $this->seite('/stadtteil/altstadt');
+        $this->assertStringNotContainsString('class="sprungleiste', $altstadt);
+        $this->assertStringContainsString('id="strasse-breiter-weg" data-sprung="B"', $altstadt);
+
+        // „Nach oben“ auf jeder Seite, ohne JavaScript verborgen
+        $this->assertStringContainsString('<a class="nach-oben" href="#" hidden>', $html);
+    }
+
     public function testListenOrteUndSteine(): void
     {
         $this->assertStringContainsString('Breiter Weg', $this->seite('/orte'));
         $steine = $this->seite('/steine');
         $this->assertStringContainsString('Cohn', $steine);
+        $this->assertStringContainsString('<form class="filterleiste" action="/steine" method="get" data-sofort>', $steine, 'Filter wirken sofort');
+        $this->assertStringContainsString('<button type="submit" class="nur-ohne-js">Anzeigen</button>', $steine);
         $this->assertStringNotContainsString('Verborgen', $steine);
     }
 

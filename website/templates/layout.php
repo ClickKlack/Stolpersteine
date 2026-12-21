@@ -25,7 +25,7 @@ $menueListe = static function () use ($menue, $pfadJetzt): string {
     }
     return $html;
 };
-$assetVersion = '4';
+$assetVersion = '6';
 ?><!DOCTYPE html>
 <html lang="de">
 <head>
@@ -118,6 +118,9 @@ $assetVersion = '4';
 <main id="inhalt" tabindex="-1">
 <?= $inhalt ?>
 </main>
+
+<?php /* Erscheint (per site.js) erst nach längerem Scrollen; ohne JavaScript bleibt er verborgen */ ?>
+<a class="nach-oben" href="#" hidden><?= icon('hoch') ?><span class="visually-hidden">Nach oben</span></a>
 
 <footer class="fuss">
     <div class="fuss-innen">

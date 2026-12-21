@@ -14,6 +14,133 @@ document.addEventListener('click', (ev) => {
     if (menue && !menue.contains(ev.target)) menue.open = false;
 });
 
+// ----- Orientierung beim Scrollen ----------------------------------------------
+// 1. Kopf: auf breiten Fenstern immer sichtbar (reines CSS). Auf schmalen verschwindet er beim
+//    Herunterscrollen und kommt beim Hochscrollen sofort zurück (.kopf-weg an <html>).
+// 2. Sprungleiste (Buchstaben, Stadtteile): markiert den Abschnitt, in dem man gerade ist.
+// 3. „Nach oben“-Knopf nach längerem Scrollen.
+(() => {
+    const wurzel = document.documentElement;
+    wurzel.classList.add('js');
+    const kopf = document.querySelector('.kopf');
+    const leiste = document.querySelector('.sprungleiste');
+    const leisteListe = leiste?.querySelector('ul');
+    const nachOben = document.querySelector('.nach-oben');
+    const medien = (q) => window.matchMedia?.(q) ?? { matches: false };
+    const schmal = medien('(max-width: 55.99rem)');
+    const ruhig = medien('(prefers-reduced-motion: reduce)');
+    const ziele = leiste ? [...document.querySelectorAll('[data-sprung]:not(a)')] : [];
+    const links = new Map([...(leiste?.querySelectorAll('a[data-sprung]') ?? [])].map(a => [a.dataset.sprung, a]));
+
+    // Höhen als CSS-Variablen (für sticky-Abstände und scroll-padding)
+    const messen = () => {
+        if (kopf) wurzel.style.setProperty('--kopf-hoehe', kopf.offsetHeight + 'px');
+        if (leiste) wurzel.style.setProperty('--leiste-hoehe', leiste.offsetHeight + 'px');
+    };
+    if ('ResizeObserver' in window) {
+        const ro = new ResizeObserver(messen);
+        [kopf, leiste].forEach(el => el && ro.observe(el));
+    } else {
+        messen();
+        window.addEventListener('resize', messen);
+    }
+
+    // --- Kopf ein- und ausblenden (nur schmale Fenster) ---
+    let merkY = window.scrollY;      // Position der letzten Richtungsentscheidung
+    let kopfSperreBis = 0;           // nach Sprüngen über die Leiste Kopf kurz nicht zurückholen
+    const kopfWeg = (weg) => wurzel.classList.toggle('kopf-weg', weg);
+    const kopfInBenutzung = () => !!kopf && (kopf.contains(document.activeElement) || !!kopf.querySelector('.menue-aufklapp[open]'));
+
+    const kopfAktualisieren = (y) => {
+        wurzel.classList.toggle('gescrollt', y > 4);
+        if (!schmal.matches || y <= (kopf?.offsetHeight ?? 0)) { kopfWeg(false); merkY = y; return; }
+        if (Date.now() < kopfSperreBis || kopfInBenutzung()) { merkY = y; return; }
+        const d = y - merkY;
+        if (d > 8) { kopfWeg(true); merkY = y; }
+        else if (d < -8) { kopfWeg(false); merkY = y; }
+    };
+
+    // --- Aktuellen Abschnitt in der Sprungleiste markieren ---
+    let aktuell;
+    let spySperreBis = 0;
+    const markieren = (schluessel) => {
+        if (schluessel === aktuell) return;
+        aktuell = schluessel;
+        links.forEach((a, k) => k === schluessel ? a.setAttribute('aria-current', 'location') : a.removeAttribute('aria-current'));
+        const a = links.get(schluessel);
+        if (!a || !leisteListe) return;
+        // markierten Eintrag in der (seitlich wischbaren) Leiste sichtbar halten
+        const u = leisteListe.getBoundingClientRect(), r = a.getBoundingClientRect();
+        if (r.left >= u.left + 16 && r.right <= u.right - 16) return;
+        leisteListe.scrollBy({ left: r.left - u.left - (u.width - r.width) / 2, behavior: ruhig.matches ? 'auto' : 'smooth' });
+    };
+    const spyAktualisieren = () => {
+        if (!ziele.length || Date.now() < spySperreBis) return;
+        const grenze = leiste.getBoundingClientRect().bottom + 16;
+        let treffer = null;
+        if (window.innerHeight + window.scrollY >= wurzel.scrollHeight - 4) {
+            treffer = ziele[ziele.length - 1];
+        } else {
+            for (const z of ziele) {
+                if (z.getBoundingClientRect().top > grenze) break;
+                treffer = z;
+            }
+        }
+        markieren(treffer?.dataset.sprung ?? null);
+    };
+    leiste?.addEventListener('click', (ev) => {
+        const a = ev.target.closest('a[data-sprung]');
+        if (!a) return;
+        // Vor dem Sprung festlegen: am Handy Kopf weg (mehr Platz), Markierung = angeklickter Eintrag.
+        // Der Sprung selbst ist der normale Anker-Sprung (scroll-padding hält Platz für die Leiste frei).
+        if (schmal.matches) { kopfWeg(true); kopfSperreBis = Date.now() + 400; }
+        spySperreBis = Date.now() + 400;
+        markieren(a.dataset.sprung);
+    });
+
+    // --- Nach oben ---
+    // Am Handy nur zusammen mit dem Kopf (beim Hochscrollen), damit er beim Lesen nichts verdeckt
+    const nachObenAktualisieren = (y) => {
+        if (nachOben) nachOben.hidden = y < window.innerHeight * 1.5 || (schmal.matches && wurzel.classList.contains('kopf-weg'));
+    };
+
+    let geplant = false;
+    const aktualisieren = () => {
+        geplant = false;
+        const y = Math.max(0, window.scrollY);
+        kopfAktualisieren(y);
+        spyAktualisieren();
+        nachObenAktualisieren(y);
+    };
+    window.addEventListener('scroll', () => {
+        if (!geplant) { geplant = true; requestAnimationFrame(aktualisieren); }
+    }, { passive: true });
+    schmal.addEventListener?.('change', aktualisieren);
+    // Erst nach dem Layout (Schriften, Bilder) – und nach einem Anker-Sprung beim Laden
+    window.addEventListener('load', aktualisieren);
+    aktualisieren();
+})();
+
+// ----- Filter sofort anwenden --------------------------------------------------
+// Formulare mit data-sofort werden bei jeder Änderung abgeschickt (kein „Anzeigen“-Klick nötig).
+// Nach dem Neuladen steht der Fokus wieder auf dem geänderten Feld (wichtig für Tastatur und Screenreader).
+(() => {
+    const SCHLUESSEL = 'sofort-fokus';
+    document.addEventListener('change', (ev) => {
+        const form = ev.target.closest?.('form[data-sofort]');
+        if (!form || !ev.target.name) return;
+        try { sessionStorage.setItem(SCHLUESSEL, form.getAttribute('action') + '|' + ev.target.name); } catch (e) { /* privat: egal */ }
+        form.requestSubmit ? form.requestSubmit() : form.submit();
+    });
+    let merk = null;
+    try { merk = sessionStorage.getItem(SCHLUESSEL); sessionStorage.removeItem(SCHLUESSEL); } catch (e) { /* egal */ }
+    if (!merk) return;
+    const [ziel, name] = merk.split('|');
+    const esc = window.CSS?.escape ?? (t => t.replace(/["\\]/g, '\\$&'));
+    const feld = document.querySelector(`form[data-sofort][action="${esc(ziel)}"] [name="${esc(name)}"]`);
+    feld?.focus({ preventScroll: true });
+})();
+
 document.addEventListener('alpine:init', () => {
 
     // ----- Live-Vorschläge im Suchfeld (Combobox) ------------------------------

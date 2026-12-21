@@ -12,8 +12,18 @@ use Stolpersteine\Website\Links;
     · <a href="/karte">Karte</a>
 </p>
 
+<?php
+$schluessel = fn($g) => $nach === 'strasse' ? (string) $g : Format::slug((string) $g);
+$anker = fn($g) => ($nach === 'strasse' ? 'buchstabe-' : 'stadtteil-') . ($schluessel($g) === '#' ? 'andere' : $schluessel($g));
+?>
+<?= $view->teil('teile/sprungleiste', [
+    'titel'     => $nach === 'strasse' ? 'Straßen nach Anfangsbuchstaben' : 'Stadtteile',
+    'alphabet'  => $nach === 'strasse',
+    'eintraege' => array_map(fn($g) => [$schluessel($g), (string) $g, $anker($g)], array_keys($gruppen)),
+]) ?>
+
 <?php foreach ($gruppen as $gruppe => $liste): ?>
-    <section class="strasse">
+    <section class="strasse" id="<?= e($anker($gruppe)) ?>" data-sprung="<?= e($schluessel($gruppe)) ?>">
         <h2><?= e($gruppe) ?></h2>
         <ul class="ortsliste">
             <?php foreach ($liste as $o): ?>

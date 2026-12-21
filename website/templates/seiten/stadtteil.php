@@ -21,8 +21,21 @@ $kartenOrte = array_values(array_filter(array_map(fn($o) => $o['lat'] !== null ?
          role="region" aria-label="Karte der Verlegeorte in <?= e($stadtteil['name']) ?> (die Liste darunter enthält dieselben Orte)"></div>
 <?php endif; ?>
 
+<?php
+// Viele Straßen (z. B. Altstadt): Buchstabenleiste, die zur ersten Straße des Buchstabens springt
+$buchstabe = fn($s) => preg_match('/^[A-Z]/', $b = mb_strtoupper(mb_substr(Format::umschrift((string) $s), 0, 1))) ? $b : '#';
+$anker = fn($s) => 'strasse-' . Format::slug((string) $s);
+$sprungziele = [];
+foreach (array_keys($strassen) as $s) {
+    $sprungziele[$buchstabe($s)] ??= [$buchstabe($s), $buchstabe($s), $anker($s)];
+}
+?>
+<?php if (count($strassen) >= 12 && count($sprungziele) > 1): ?>
+    <?= $view->teil('teile/sprungleiste', ['titel' => 'Straßen nach Anfangsbuchstaben', 'alphabet' => true, 'eintraege' => array_values($sprungziele)]) ?>
+<?php endif; ?>
+
 <?php foreach ($strassen as $strasse => $liste): ?>
-    <section class="strasse">
+    <section class="strasse" id="<?= e($anker($strasse)) ?>" data-sprung="<?= e($buchstabe($strasse)) ?>">
         <h2><?= e($strasse) ?></h2>
         <ul class="ortsliste">
             <?php foreach ($liste as $o): ?>
