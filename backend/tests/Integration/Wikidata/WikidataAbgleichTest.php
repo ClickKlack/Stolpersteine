@@ -179,12 +179,21 @@ final class WikidataAbgleichTest extends DbTestCase
         $this->assertSame('ohne', $k['fehlt_art']);
     }
 
-    /** Client ohne Netz: liefert Objekte aus $stand, Labels als „Name von Q…“; SPARQL wahlweise mit Fehler */
-    private function ladeClient(array $stand, bool $sparqlFehler = false): WikidataClient
+    /**
+     * Client ohne Netz: liefert Objekte aus $stand, Labels als „Name von Q…“; SPARQL wahlweise mit Fehler.
+     * Die Stadt Q1733 hat Koordinaten; die Wikidata-Suche liefert $suchtreffer (Objekte dazu in $stand).
+     */
+    private function ladeClient(array $stand, bool $sparqlFehler = false, array $suchtreffer = []): WikidataClient
     {
-        return new class ($stand, $sparqlFehler) extends WikidataClient {
+        return new class ($stand, $sparqlFehler, $suchtreffer) extends WikidataClient {
             public array $labelAnfragen = [];
-            public function __construct(private array $stand, private bool $sparqlFehler) {}
+            public array $suchen = [];
+            public function __construct(private array $stand, private bool $sparqlFehler, private array $suchtreffer) {}
+            public function neuesteObjekte(string $suche, int $seit, int $maxSeiten = 5): array
+            {
+                $this->suchen[] = ['suche' => $suche, 'seit' => $seit];
+                return $this->suchtreffer;
+            }
             public function sparqlQids(string $abfrage): array
             {
                 if ($this->sparqlFehler) {
@@ -194,6 +203,10 @@ final class WikidataAbgleichTest extends DbTestCase
             }
             public function entities(array $ids, string $props = 'labels|descriptions|claims|sitelinks'): array
             {
+                if ($props === 'claims' && $ids === ['Q1733']) {
+                    return ['entities' => ['Q1733' => ['id' => 'Q1733', 'aussagen' => ['P625' => [['t' => 'coord', 'lat' => 52.131667, 'lon' => 11.639167]]]]],
+                        'redirects' => [], 'fehlend' => []];
+                }
                 if ($props === 'labels') {
                     $this->labelAnfragen = array_merge($this->labelAnfragen, $ids);
                     $e = [];
@@ -292,6 +305,56 @@ final class WikidataAbgleichTest extends DbTestCase
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage('Wikidata nicht erreichbar (HTTP 0).');
         (new WikidataAbgleichService(null, $this->ladeClient($stand, true), $this->datei))->abgleich(true);
+    }
+
+    public function testSucheErgaenztNeueObjekteDieSparqlNochNichtKennt(): void
+    {
+        $stand = $this->gespeicherterStand();
+        $stein = fn(string $q, array $aussagen) => ['id' => $q, 'labels' => ['de' => 'Stolperstein ' . $q], 'beschreibungen' => [],
+            'aliase' => [], 'dewiki' => null, 'aussagen' => ['P31' => [['t' => 'item', 'v' => 'Q26703203']]] + $aussagen];
+        $item  = fn(string $q) => [['t' => 'item', 'v' => $q]];
+        $stand['entities']['Q7001'] = $stein('Q7001', ['P131' => $item('Q445520')]);   // Ort wie ein bekannter Treffer
+        $stand['entities']['Q7002'] = $stein('Q7002', ['P131' => $item('Q1733')]);     // direkt die Stadt
+        $stand['entities']['Q7003'] = $stein('Q7003', []);                             // ohne P131 im Umkreis
+        $stand['entities']['Q7004'] = $stein('Q7004', ['P131' => $item('Q14937')]);    // Nachbarort im Umkreis
+        $alteAbfrage = $stand['abfrage'];
+
+        $client = $this->ladeClient($stand, false, ['Q7001', 'Q7002', 'Q7003', 'Q7004', 'Q100']);
+        $r = (new WikidataAbgleichService(null, $client, $this->datei))->abgleich(true);
+
+        $this->assertCount(1, $client->suchen);
+        $this->assertSame('haswbstatement:P31=Q26703203|P31=Q43638585 nearcoord:15km,52.13167,11.63917', $client->suchen[0]['suche']);
+        $this->assertLessThanOrEqual(time() - 14 * 86400, $client->suchen[0]['seit']);
+
+        $neu = $this->gespeicherterStand();
+        $this->assertSame(array_merge($alteAbfrage, ['Q7001', 'Q7002', 'Q7003']), $neu['abfrage']);
+        $this->assertArrayNotHasKey('Q7004', $neu['entities'], 'Nachbarort wird verworfen');
+        $nurWd = array_column($r['nur_wikidata'], 'qid');
+        $this->assertContains('Q7001', $nurWd);
+        $this->assertNotContains('Q7004', $nurWd);
+    }
+
+    public function testSucheMitFehlerLaesstSparqlTrefferStehen(): void
+    {
+        $stand  = $this->gespeicherterStand();
+        $client = new class ($stand) extends WikidataClient {
+            public function __construct(private array $stand) {}
+            public function sparqlQids(string $abfrage): array { return $this->stand['abfrage']; }
+            public function neuesteObjekte(string $suche, int $seit, int $maxSeiten = 5): array
+            {
+                throw new \RuntimeException('Wikidata nicht erreichbar (HTTP 0).');
+            }
+            public function entities(array $ids, string $props = 'labels|descriptions|claims|sitelinks'): array
+            {
+                if ($props === 'claims') {
+                    return ['entities' => ['Q1733' => ['id' => 'Q1733', 'aussagen' => ['P625' => [['t' => 'coord', 'lat' => 52.1, 'lon' => 11.6]]]]],
+                        'redirects' => [], 'fehlend' => []];
+                }
+                return ['entities' => array_intersect_key($this->stand['entities'], array_flip($ids)), 'redirects' => [], 'fehlend' => []];
+            }
+        };
+        (new WikidataAbgleichService(null, $client, $this->datei))->abgleich(true);
+        $this->assertSame($stand['abfrage'], $this->gespeicherterStand()['abfrage']);
     }
 
     public function testWegbeschreibungAlsKlartextNurWennVorhanden(): void

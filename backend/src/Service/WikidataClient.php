@@ -53,6 +53,57 @@ class WikidataClient
     }
 
     /**
+     * Neueste Objekte über die Wikidata-Suche (CirrusSearch), absteigend nach Anlagezeit; nur seit $seit geänderte.
+     * Der Suchindex ist praktisch aktuell – im Gegensatz zum SPARQL-Dienst, der zeitweise Stunden zurückliegt.
+     *
+     * @param  string $suche z. B. „haswbstatement:P31=Q26703203 nearcoord:15km,52.13,11.63“
+     * @param  int    $seit  Unix-Zeit: ältere Objekte werden nicht mehr gelesen
+     * @return list<string>
+     */
+    public function neuesteObjekte(string $suche, int $seit, int $maxSeiten = 5): array
+    {
+        $qids   = [];
+        $offset = 0;
+        for ($seite = 1; $seite <= $maxSeiten; $seite++) {
+            $url = self::API . '?' . http_build_query([
+                'action'   => 'query',
+                'list'     => 'search',
+                'srsearch' => $suche,
+                'srsort'   => 'create_timestamp_desc',
+                'srprop'   => 'timestamp',
+                'srlimit'  => 100,
+                'sroffset' => $offset,
+                'maxlag'   => 5,
+                'format'   => 'json',
+            ]);
+            $daten = json_decode($this->abrufen($url), true);
+            if (!is_array($daten) || !isset($daten['query']['search'])) {
+                $fehler = is_array($daten) ? ($daten['error']['info'] ?? 'unbekannt') : 'kein JSON';
+                throw new \RuntimeException('Wikidata-Suche fehlgeschlagen: ' . $fehler);
+            }
+            // Sortiert nach Anlagezeit; „timestamp“ ist die letzte Änderung (≥ Anlage). Was seit $seit angelegt
+            // wurde, ist also auch seitdem geändert – ältere, unveränderte Objekte fallen weg. Ein Treffer
+            // mit Änderung vor $seit wurde vor $seit angelegt, alle folgenden ebenso: dann nicht weiterblättern.
+            $fertig = false;
+            foreach ($daten['query']['search'] as $t) {
+                $zeit = strtotime((string) ($t['timestamp'] ?? ''));
+                if ($zeit !== false && $zeit < $seit) {
+                    $fertig = true;
+                }
+                if (preg_match('/^Q\d+$/', (string) ($t['title'] ?? '')) && $zeit !== false && $zeit >= $seit) {
+                    $qids[] = (string) $t['title'];
+                }
+            }
+            $offset = $daten['continue']['sroffset'] ?? null;
+            if ($fertig || $offset === null || $daten['query']['search'] === []) {
+                break;
+            }
+        }
+        Logger::get()->debug('Wikidata: Suche nach neuen Objekten', ['treffer' => count($qids), 'seiten' => $seite]);
+        return $qids;
+    }
+
+    /**
      * Lädt Objekte. Weitergeleitete IDs stehen in „redirects“ (von → nach), das Objekt unter dem Ziel;
      * gelöschte bzw. unbekannte IDs in „fehlend“.
      *

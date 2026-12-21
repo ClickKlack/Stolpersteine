@@ -50,6 +50,12 @@ class WikidataAbgleichService
     /** Labels der Verweise (Straßen, Klassen …) werden so lange aus dem letzten Stand übernommen */
     private const LABELS_MAX_ALTER_TAGE = 30;
 
+    /** Wikidata-Suche nach neuen Objekten: mindestens so weit zurück (der SPARQL-Dienst hängt zeitweise Stunden hinterher) */
+    private const SUCHE_TAGE = 14;
+    /** Vorgaben, falls das SPARQL-Template keine Klassen (VALUES ?klasse) bzw. keinen Radius nennt */
+    private const KLASSEN_VORGABE = ['Q26703203', 'Q43638585'];
+    private const RADIUS_VORGABE_KM = 15;
+
     private PDO $pdo;
     private ExportService $export;
     private WikidataClient $client;
@@ -258,15 +264,21 @@ class WikidataAbgleichService
             ]);
         }
 
-        $ids = $abfrage;
+        // Neue Objekte, die der SPARQL-Dienst noch nicht kennt, über die (aktuelle) Wikidata-Suche
+        $suchKandidaten = $this->sucheNeueObjekte((string) $tpl['inhalt'], $stadt, $abfrage, $abfrageAm);
+
+        $verknuepft = $this->listenQids();
         foreach ($steine as ['stein' => $s]) {
-            $ids[] = self::qid($s['wikidata_id_stein'] ?? null);
-            $ids[] = self::qid($s['wikidata_id_person'] ?? null);
+            $verknuepft[] = self::qid($s['wikidata_id_stein'] ?? null);
+            $verknuepft[] = self::qid($s['wikidata_id_person'] ?? null);
         }
-        foreach ($this->listenQids() as $q) {
-            $ids[] = $q;
+        $r = $this->client->entities(array_values(array_filter(array_merge($abfrage, $suchKandidaten, $verknuepft))));
+        $neuGefunden = $this->suchtrefferFiltern($suchKandidaten, $abfrage, $r['entities'], $stadt);
+        // Abgelehnte Suchtreffer (z. B. Nachbarorte im Umkreis) nicht im Stand behalten, sofern nichts anderes auf sie zeigt
+        foreach (array_diff($suchKandidaten, $neuGefunden, $verknuepft) as $q) {
+            unset($r['entities'][$q]);
         }
-        $r = $this->client->entities(array_values(array_filter($ids)));
+        $abfrage = array_values(array_unique(array_merge($abfrage, $neuGefunden)));
 
         // Zweite Runde: Personen, auf die Stein-Objekte per P547 verweisen (Gegenprobe bei der Übernahme)
         $nach = [];
@@ -351,10 +363,93 @@ class WikidataAbgleichService
             'abfrage'  => count($abfrage),
             'fehlend'  => count($stand['fehlend']),
             'labels_nachgeladen' => count($nachladen),
+            'suche_neu' => count($neuGefunden),
             'sparql_ersatz' => $hinweise !== [],
             'dauer_s'  => round(microtime(true) - $beginn, 1),
         ]);
         return $stand;
+    }
+
+    /**
+     * Kandidaten aus der Wikidata-Suche: Objekte der Klassen aus dem SPARQL-Template im Umkreis der Stadt,
+     * neu angelegt seit SUCHE_TAGE (bzw. seit der verwendeten Trefferliste), die die Abfrage nicht kennt.
+     * Fehler sind nicht schlimm (Warnung im Log) – dann bleibt es bei der SPARQL-Trefferliste.
+     *
+     * @return list<string>
+     */
+    private function sucheNeueObjekte(string $sparql, string $stadt, array $abfrage, string $abfrageAm): array
+    {
+        try {
+            $mitte = $this->client->entities([$stadt], 'claims')['entities'][$stadt]['aussagen']['P625'][0] ?? null;
+            if (!isset($mitte['lat'], $mitte['lon'])) {
+                Logger::get()->warning('Wikidata: Stadt ohne Koordinaten, keine Suche nach neuen Objekten', ['stadt' => $stadt]);
+                return [];
+            }
+            $klassen = self::KLASSEN_VORGABE;
+            if (preg_match('/VALUES\s+\?klasse\s*\{([^}]*)\}/i', $sparql, $m)
+                && preg_match_all('/wd:(Q\d+)/', $m[1], $k) && $k[1] !== []) {
+                $klassen = $k[1];
+            }
+            $radius = preg_match('/wikibase:radius\s+"(\d+(?:\.\d+)?)"/', $sparql, $m) ? $m[1] : (string) self::RADIUS_VORGABE_KM;
+            $suche  = 'haswbstatement:' . implode('|', array_map(fn($q) => 'P31=' . $q, $klassen))
+                . ' nearcoord:' . $radius . 'km,' . round((float) $mitte['lat'], 5) . ',' . round((float) $mitte['lon'], 5);
+
+            $seit = time() - self::SUCHE_TAGE * 86400;
+            $am   = $abfrageAm !== '' ? strtotime($abfrageAm) : false;
+            if ($am !== false) {
+                $seit = min($seit, $am - 86400);
+            }
+            return array_values(array_diff($this->client->neuesteObjekte($suche, $seit), $abfrage));
+        } catch (\Throwable $ex) {
+            Logger::get()->warning('Wikidata: Suche nach neuen Objekten fehlgeschlagen', ['fehler' => $ex->getMessage()]);
+            return [];
+        }
+    }
+
+    /**
+     * Suchtreffer wie die SPARQL-Abfrage eingrenzen (die Suche kennt nur den Umkreis, nicht P131*):
+     * übernommen wird, was P131 oder P276 auf die Stadt oder einen Ort zeigt, auf den schon ein Treffer der
+     * Abfrage per P131/P276 zeigt (Stadtteile, Straßen …), oder was ohne P131 im Umkreis liegt.
+     *
+     * @return list<string>
+     */
+    private function suchtrefferFiltern(array $kandidaten, array $abfrage, array $entities, string $stadt): array
+    {
+        if ($kandidaten === []) {
+            return [];
+        }
+        $orte = [$stadt => true];
+        foreach ($this->pdo->query("SELECT wikidata_id FROM stadtteile WHERE wikidata_id IS NOT NULL AND wikidata_id <> ''")->fetchAll(PDO::FETCH_COLUMN) as $q) {
+            $orte[self::qid((string) $q)] = true;
+        }
+        foreach ($abfrage as $q) {
+            foreach (['P131', 'P276'] as $p) {
+                foreach ($entities[$q]['aussagen'][$p] ?? [] as $a) {
+                    if (($a['t'] ?? '') === 'item') {
+                        $orte[$a['v']] = true;
+                    }
+                }
+            }
+        }
+        $aus = [];
+        $abgelehnt = [];
+        foreach ($kandidaten as $q) {
+            $e = $entities[$q] ?? null;
+            if ($e === null) {
+                continue;
+            }
+            $werte = fn(string $p) => array_map(fn($a) => $a['v'] ?? null, $e['aussagen'][$p] ?? []);
+            $p131  = $werte('P131');
+            if ($p131 === [] || array_intersect_key(array_flip(array_filter(array_merge($p131, $werte('P276')))), $orte) !== []) {
+                $aus[] = $q;
+            } else {
+                $abgelehnt[] = $q;
+            }
+        }
+        if ($aus !== [] || $abgelehnt !== []) {
+            Logger::get()->info('Wikidata: neue Objekte über die Suche', ['uebernommen' => $aus, 'abgelehnt' => count($abgelehnt)]);
+        }
+        return $aus;
     }
 
     private function stadtQid(): ?string

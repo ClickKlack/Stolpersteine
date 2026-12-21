@@ -213,4 +213,26 @@ final class WikidataTest extends TestCase
         }
         $this->assertSame(2, $client->aufrufe, 'nur ein neuer Versuch, kein minutenlanges Warten');
     }
+
+    public function testNeuesteObjekteBlaettertBisSeit(): void
+    {
+        $client = new class extends WikidataClient {
+            public array $urls = [];
+            protected function httpGet(string $url, array $header, int $timeout): array
+            {
+                $this->urls[] = $url;
+                parse_str((string) parse_url($url, PHP_URL_QUERY), $q);
+                $seite = $q['sroffset'] === '0'
+                    ? ['search' => [['title' => 'Q3', 'timestamp' => '2026-12-21T11:00:00Z'], ['title' => 'Q2', 'timestamp' => '2026-12-20T11:00:00Z']], 'weiter' => 2]
+                    : ['search' => [['title' => 'Q1', 'timestamp' => '2026-12-01T11:00:00Z'], ['title' => 'Lexeme:L1', 'timestamp' => '2026-12-21T11:00:00Z']], 'weiter' => 4];
+                return ['status' => 200, 'retry_after' => 0,
+                    'body' => json_encode(['continue' => ['sroffset' => $seite['weiter']], 'query' => ['search' => $seite['search']]])];
+            }
+        };
+        $qids = $client->neuesteObjekte('haswbstatement:P31=Q26703203', strtotime('2026-12-10T00:00:00Z'));
+        $this->assertSame(['Q3', 'Q2'], $qids, 'Q1 zu alt, Lexem kein Objekt');
+        $this->assertCount(2, $client->urls, 'nach der Seite mit einem älteren Treffer wird nicht weitergeblättert');
+        parse_str((string) parse_url($client->urls[0], PHP_URL_QUERY), $q);
+        $this->assertSame('create_timestamp_desc', $q['srsort']);
+    }
 }
