@@ -179,14 +179,17 @@ final class WikidataAbgleichTest extends DbTestCase
         $this->assertSame('ohne', $k['fehlt_art']);
     }
 
-    public function testNeuLadenHoltLabelsDerVerweiseNach(): void
+    /** Client ohne Netz: liefert Objekte aus $stand, Labels als „Name von Q…“; SPARQL wahlweise mit Fehler */
+    private function ladeClient(array $stand, bool $sparqlFehler = false): WikidataClient
     {
-        $stand  = json_decode((string) file_get_contents($this->datei), true);
-        $client = new class ($stand) extends WikidataClient {
+        return new class ($stand, $sparqlFehler) extends WikidataClient {
             public array $labelAnfragen = [];
-            public function __construct(private array $stand) {}
+            public function __construct(private array $stand, private bool $sparqlFehler) {}
             public function sparqlQids(string $abfrage): array
             {
+                if ($this->sparqlFehler) {
+                    throw new \RuntimeException('Wikidata nicht erreichbar (HTTP 0).');
+                }
                 return $this->stand['abfrage'];
             }
             public function entities(array $ids, string $props = 'labels|descriptions|claims|sitelinks'): array
@@ -206,6 +209,16 @@ final class WikidataAbgleichTest extends DbTestCase
                 ];
             }
         };
+    }
+
+    private function gespeicherterStand(): array
+    {
+        return json_decode((string) file_get_contents($this->datei), true);
+    }
+
+    public function testNeuLadenHoltLabelsDerVerweiseNach(): void
+    {
+        $client = $this->ladeClient($this->gespeicherterStand());
         $r = (new WikidataAbgleichService(null, $client, $this->datei))->abgleich(true);
 
         // Verweise ohne eigenes Objekt (Straße, Stadtteil, Klassen) werden nur mit Label geholt …
@@ -217,6 +230,68 @@ final class WikidataAbgleichTest extends DbTestCase
         // … die DB-Namen gehen in der Anzeige aber vor
         $this->assertSame('Breiter Weg', $r['bezeichnungen']['Q15108008']);
         $this->assertSame('Name von Q26703203', $r['bezeichnungen']['Q26703203']);
+    }
+
+    public function testNeuLadenUebernimmtJungeLabelsDesLetztenStands(): void
+    {
+        $stand = $this->gespeicherterStand();
+        $stand['labels']    = ['Q15108008' => 'Alter Name', 'Q999999' => 'nicht mehr verwiesen'];
+        $stand['labels_am'] = date('c', time() - 5 * 86400);
+        file_put_contents($this->datei, json_encode($stand));
+
+        $client = $this->ladeClient($stand);
+        (new WikidataAbgleichService(null, $client, $this->datei))->abgleich(true);
+
+        $this->assertNotContains('Q15108008', $client->labelAnfragen, 'Label aus dem letzten Stand');
+        $this->assertContains('Q26703203', $client->labelAnfragen, 'neuer Verweis wird nachgeladen');
+        $neu = $this->gespeicherterStand();
+        $this->assertSame('Alter Name', $neu['labels']['Q15108008']);
+        $this->assertSame('Name von Q26703203', $neu['labels']['Q26703203']);
+        $this->assertArrayNotHasKey('Q999999', $neu['labels'], 'nicht mehr verwiesene Labels fallen weg');
+        $this->assertSame($stand['labels_am'], $neu['labels_am'], 'Alter der übernommenen Labels bleibt');
+    }
+
+    public function testNeuLadenErneuertAlteLabels(): void
+    {
+        $stand = $this->gespeicherterStand();
+        $stand['labels']    = ['Q15108008' => 'Alter Name'];
+        $stand['labels_am'] = date('c', time() - 40 * 86400);
+        file_put_contents($this->datei, json_encode($stand));
+
+        $client = $this->ladeClient($stand);
+        (new WikidataAbgleichService(null, $client, $this->datei))->abgleich(true);
+
+        $this->assertContains('Q15108008', $client->labelAnfragen);
+        $neu = $this->gespeicherterStand();
+        $this->assertSame('Name von Q15108008', $neu['labels']['Q15108008']);
+        $this->assertGreaterThan(time() - 60, strtotime($neu['labels_am']));
+    }
+
+    public function testSparqlFehlerNutztTrefferlisteDesLetztenStands(): void
+    {
+        $stand = $this->gespeicherterStand();
+        $r = (new WikidataAbgleichService(null, $this->ladeClient($stand, true), $this->datei))->abgleich(true);
+
+        $this->assertStringContainsString('SPARQL-Abfrage bei Wikidata ist fehlgeschlagen (Wikidata nicht erreichbar (HTTP 0).)', $r['hinweise'][0]);
+        $this->assertStringContainsString('17.12.2026', $r['hinweise'][0]);
+        $neu = $this->gespeicherterStand();
+        $this->assertSame($stand['abfrage'], $neu['abfrage']);
+        $this->assertSame($stand['geladen_am'], $neu['abfrage_am'], 'Alter der Trefferliste bleibt erhalten');
+        $this->assertGreaterThan(time() - 60, strtotime($neu['geladen_am']), 'Objekte sind trotzdem frisch');
+
+        // Hinweis bleibt am gespeicherten Stand, bis erfolgreich neu geladen wird
+        $this->assertSame($r['hinweise'][0], $this->abgleich()['hinweise'][0]);
+        $r = (new WikidataAbgleichService(null, $this->ladeClient($stand), $this->datei))->abgleich(true);
+        $this->assertSame([], array_filter($r['hinweise'], fn($h) => str_contains($h, 'SPARQL')));
+    }
+
+    public function testSparqlFehlerOhneLetztenStandBrichtAb(): void
+    {
+        $stand = $this->gespeicherterStand();
+        unlink($this->datei);
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('Wikidata nicht erreichbar (HTTP 0).');
+        (new WikidataAbgleichService(null, $this->ladeClient($stand, true), $this->datei))->abgleich(true);
     }
 
     public function testWegbeschreibungAlsKlartextNurWennVorhanden(): void

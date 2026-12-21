@@ -47,6 +47,9 @@ class WikidataAbgleichService
 
     private const KANDIDAT_NAEHE_M = 30.0;
 
+    /** Labels der Verweise (Straßen, Klassen …) werden so lange aus dem letzten Stand übernommen */
+    private const LABELS_MAX_ALTER_TAGE = 30;
+
     private PDO $pdo;
     private ExportService $export;
     private WikidataClient $client;
@@ -198,13 +201,21 @@ class WikidataAbgleichService
      */
     public function stand(bool $neu, array $steine): array
     {
-        if (!$neu && is_file($this->cacheDatei)) {
-            $stand = json_decode((string) file_get_contents($this->cacheDatei), true);
-            if (is_array($stand) && isset($stand['entities'])) {
-                return $stand;
-            }
+        $alt = $this->standAusDatei();
+        if (!$neu && $alt !== null) {
+            return $alt;
         }
-        return $this->standLaden($steine);
+        return $this->standLaden($steine, $alt);
+    }
+
+    /** Gespeicherter Stand oder null */
+    private function standAusDatei(): ?array
+    {
+        if (!is_file($this->cacheDatei)) {
+            return null;
+        }
+        $stand = json_decode((string) file_get_contents($this->cacheDatei), true);
+        return is_array($stand) && isset($stand['entities']) ? $stand : null;
     }
 
     /** Alter des gespeicherten Stands (für die Oberfläche), null = keiner vorhanden */
@@ -213,7 +224,12 @@ class WikidataAbgleichService
         return is_file($this->cacheDatei);
     }
 
-    private function standLaden(array $steine): array
+    /**
+     * Lädt den Stand frisch. Aus dem bisherigen Stand ($alt) werden übernommen:
+     *  - die Trefferliste der SPARQL-Abfrage, falls der Abfragedienst nicht antwortet (mit Hinweis),
+     *  - die Labels der Verweise, solange sie jünger als LABELS_MAX_ALTER_TAGE sind (nur neue nachladen).
+     */
+    private function standLaden(array $steine, ?array $alt = null): array
     {
         $beginn = microtime(true);
         $stadt  = $this->stadtQid();
@@ -224,7 +240,23 @@ class WikidataAbgleichService
         if ($stadt === null) {
             throw new \RuntimeException('Keine Wikidata-ID der Stadt (Konfiguration „wikidata_city_id“).');
         }
-        $abfrage = $this->client->sparqlQids(strtr((string) $tpl['inhalt'], ['[[STADT.WIKIDATA]]' => $stadt]));
+        $hinweise  = [];
+        $abfrageAm = date('c');
+        try {
+            $abfrage = $this->client->sparqlQids(strtr((string) $tpl['inhalt'], ['[[STADT.WIKIDATA]]' => $stadt]));
+        } catch (\RuntimeException $ex) {
+            if (!isset($alt['abfrage']) || $alt['abfrage'] === []) {
+                throw $ex;
+            }
+            $abfrage   = $alt['abfrage'];
+            $abfrageAm = (string) ($alt['abfrage_am'] ?? $alt['geladen_am'] ?? '');
+            $hinweise[] = 'Die SPARQL-Abfrage bei Wikidata ist fehlgeschlagen (' . $ex->getMessage() . '). '
+                . 'Verwendet wird die Trefferliste vom ' . self::datumAnzeige($abfrageAm) . ' (' . count($abfrage) . ' Objekte, '
+                . 'alle frisch geladen); seitdem in Wikidata neu angelegte Objekte fehlen. Später erneut laden.';
+            Logger::get()->warning('Wikidata: SPARQL fehlgeschlagen, Trefferliste aus dem letzten Stand', [
+                'fehler' => $ex->getMessage(), 'abfrage_am' => $abfrageAm, 'treffer' => count($abfrage),
+            ]);
+        }
 
         $ids = $abfrage;
         foreach ($steine as ['stein' => $s]) {
@@ -272,9 +304,20 @@ class WikidataAbgleichService
             }
         }
         $verweise = array_keys(array_diff_key($verweise, $r['entities']));
-        if ($verweise !== []) {
+
+        // Labels aus dem letzten Stand übernehmen, solange sie nicht zu alt sind; nur neue Verweise nachladen
+        $labelsAm  = date('c');
+        $altAm     = (string) ($alt['labels_am'] ?? $alt['geladen_am'] ?? '');
+        $altZeit   = $altAm !== '' ? strtotime($altAm) : false;
+        if ($altZeit !== false && isset($alt['labels']) && is_array($alt['labels'])
+            && $altZeit > time() - self::LABELS_MAX_ALTER_TAGE * 86400) {
+            $labels   = array_intersect_key($alt['labels'], array_flip($verweise));
+            $labelsAm = $altAm;
+        }
+        $nachladen = array_values(array_diff($verweise, array_keys($labels)));
+        if ($nachladen !== []) {
             try {
-                foreach ($this->client->entities($verweise, 'labels')['entities'] as $q => $e) {
+                foreach ($this->client->entities($nachladen, 'labels')['entities'] as $q => $e) {
                     $l = self::label($e);
                     if ($l !== null) {
                         $labels[$q] = $l;
@@ -287,6 +330,9 @@ class WikidataAbgleichService
 
         $stand = [
             'geladen_am' => date('c'),
+            'abfrage_am' => $abfrageAm,
+            'labels_am'  => $labelsAm,
+            'hinweise'   => $hinweise,
             'labels'     => $labels,
             'abfrage'    => $abfrage,
             'entities'   => $r['entities'],
@@ -304,6 +350,8 @@ class WikidataAbgleichService
             'objekte'  => count($stand['entities']),
             'abfrage'  => count($abfrage),
             'fehlend'  => count($stand['fehlend']),
+            'labels_nachgeladen' => count($nachladen),
+            'sparql_ersatz' => $hinweise !== [],
             'dauer_s'  => round(microtime(true) - $beginn, 1),
         ]);
         return $stand;
@@ -506,7 +554,7 @@ class WikidataAbgleichService
             'nur_wikidata'    => $nurWikidata,
             'personen'        => $this->personenInfo($ergebnis, $entities),
             'bezeichnungen'   => $this->bezeichnungen($ergebnis, $nurWikidata, $entities, $stand['labels'] ?? [], $listen),
-            'hinweise'        => $this->listenHinweise($listen, $entities, $redirects),
+            'hinweise'        => array_merge($stand['hinweise'] ?? [], $this->listenHinweise($listen, $entities, $redirects)),
         ];
     }
 
@@ -1316,6 +1364,13 @@ class WikidataAbgleichService
     public static function istWerte(array $entity, string $p): array
     {
         return array_values(array_map(fn($a) => (string) ($a['v'] ?? ''), $entity['aussagen'][$p] ?? []));
+    }
+
+    /** ISO-Zeitpunkt → „21.12.2026, 10:08“ (leer → „unbekannt“) */
+    private static function datumAnzeige(string $iso): string
+    {
+        $t = $iso !== '' ? strtotime($iso) : false;
+        return $t === false ? 'unbekannt' : date('d.m.Y, H:i', $t);
     }
 
     private static function label(array $e): ?string

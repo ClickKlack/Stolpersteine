@@ -163,7 +163,6 @@ final class WikidataTest extends TestCase
                 }
                 return ['status' => 200, 'retry_after' => 0, 'body' => json_encode(['entities' => $ents])];
             }
-            protected function pause(): void {}
             protected function warten(int $sekunden): void {}
         };
 
@@ -174,5 +173,44 @@ final class WikidataTest extends TestCase
         $this->assertArrayHasKey('Q4', $r['entities']);
         $this->assertCount(61, $r['entities']);
         $this->assertCount(4, $client->urls, '1× gedrosselt, Block 1 mit Q999, Block 1 ohne, Block 2');
+    }
+
+    private function clientMitVerbindungsfehlern(int $fehler): WikidataClient
+    {
+        return new class ($fehler) extends WikidataClient {
+            public int $aufrufe = 0;
+            public array $gewartet = [];
+            public function __construct(private int $fehler) {}
+            protected function httpGet(string $url, array $header, int $timeout): array
+            {
+                $this->aufrufe++;
+                if ($this->fehler-- > 0) {
+                    return ['status' => 0, 'body' => '', 'retry_after' => 0, 'fehler' => 'curl 28: Operation timed out'];
+                }
+                return ['status' => 200, 'retry_after' => 0,
+                    'body' => json_encode(['results' => ['bindings' => [['item' => ['type' => 'uri', 'value' => 'http://www.wikidata.org/entity/Q1']]]]])];
+            }
+            protected function warten(int $sekunden): void { $this->gewartet[] = $sekunden; }
+        };
+    }
+
+    public function testClientVerbindungsfehlerEinmalWiederholt(): void
+    {
+        $client = $this->clientMitVerbindungsfehlern(1);
+        $this->assertSame(['Q1'], $client->sparqlQids('SELECT ?item {}'));
+        $this->assertSame(2, $client->aufrufe);
+        $this->assertSame([5], $client->gewartet);
+    }
+
+    public function testClientVerbindungsfehlerZweimalBrichtAb(): void
+    {
+        $client = $this->clientMitVerbindungsfehlern(2);
+        try {
+            $client->sparqlQids('SELECT ?item {}');
+            $this->fail('Ausnahme erwartet');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('Wikidata nicht erreichbar (HTTP 0).', $e->getMessage());
+        }
+        $this->assertSame(2, $client->aufrufe, 'nur ein neuer Versuch, kein minutenlanges Warten');
     }
 }

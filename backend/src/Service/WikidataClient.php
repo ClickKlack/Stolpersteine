@@ -11,7 +11,8 @@ use Stolpersteine\Config\Logger;
  *
  * Objekte werden auf eine kompakte Form gebracht (Labels, Beschreibungen, dewiki-Sitelink,
  * Aussagen mit Wert und Qualifikatoren), damit der Stand als JSON zwischengespeichert werden kann.
- * Tests überschreiben httpGet() bzw. pause().
+ * Blöcke werden nacheinander ohne feste Pause abgerufen (Wikimedia-Etikette: seriell statt parallel);
+ * bei Last bremst maxlag bzw. 429/503 mit Retry-After. Tests überschreiben httpGet() bzw. warten().
  */
 class WikidataClient
 {
@@ -20,6 +21,8 @@ class WikidataClient
 
     private const BLOCK       = 50;
     private const VERSUCHE    = 4;
+    /** Versuche bei Verbindungsfehlern (Status 0: Zeitüberschreitung, DNS, TLS …) */
+    private const VERSUCHE_VERBINDUNG = 2;
     private const SPRACHEN    = 'de|en|fr';
 
     /**
@@ -66,9 +69,6 @@ class WikidataClient
             $block = $bloecke[$nr];
             if ($block === []) {
                 continue;
-            }
-            if ($nr > 0) {
-                $this->pause();
             }
             $url = self::API . '?' . http_build_query([
                 'action'    => 'wbgetentities',
@@ -184,7 +184,8 @@ class WikidataClient
     private function abrufen(string $url, array $header = [], int $timeout = 30): string
     {
         for ($versuch = 1; ; $versuch++) {
-            ['status' => $status, 'body' => $body, 'retry_after' => $retryAfter] = $this->httpGet($url, $header, $timeout);
+            $antwort = $this->httpGet($url, $header, $timeout);
+            ['status' => $status, 'body' => $body, 'retry_after' => $retryAfter] = $antwort;
             if ($status === 200) {
                 // maxlag: Wikidata antwortet mit 200 und Fehler „maxlag“
                 if (str_contains($body, '"code":"maxlag"') && $versuch < self::VERSUCHE) {
@@ -200,13 +201,22 @@ class WikidataClient
                 $this->warten($sek);
                 continue;
             }
-            Logger::get()->error('Wikidata: Abruf fehlgeschlagen', ['status' => $status, 'url' => mb_substr($url, 0, 200)]);
+            if ($status === 0 && $versuch < self::VERSUCHE_VERBINDUNG) {
+                Logger::get()->warning('Wikidata: keine Verbindung, neuer Versuch', [
+                    'fehler' => $antwort['fehler'] ?? '', 'versuch' => $versuch, 'url' => mb_substr($url, 0, 200),
+                ]);
+                $this->warten(5);
+                continue;
+            }
+            Logger::get()->error('Wikidata: Abruf fehlgeschlagen', [
+                'status' => $status, 'fehler' => $antwort['fehler'] ?? '', 'versuch' => $versuch, 'url' => mb_substr($url, 0, 200),
+            ]);
             throw new \RuntimeException('Wikidata nicht erreichbar (HTTP ' . $status . ').');
         }
     }
 
     /**
-     * @return array{status: int, body: string, retry_after: int}
+     * @return array{status: int, body: string, retry_after: int, fehler?: string}
      */
     protected function httpGet(string $url, array $header, int $timeout): array
     {
@@ -218,6 +228,7 @@ class WikidataClient
             CURLOPT_USERAGENT      => HttpClient::userAgent(),
             CURLOPT_HTTPHEADER     => $header,
             CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_ENCODING       => '',   // gzip/deflate annehmen: wbgetentities-Antworten schrumpfen auf ~1/8
             CURLOPT_HEADERFUNCTION => function ($ch, string $zeile) use (&$retryAfter): int {
                 if (preg_match('/^Retry-After:\s*(\d+)/i', $zeile, $m)) {
                     $retryAfter = (int) $m[1];
@@ -226,14 +237,14 @@ class WikidataClient
             },
         ]);
         $body   = curl_exec($ch);
-        $status = curl_errno($ch) === 0 ? (int) curl_getinfo($ch, CURLINFO_HTTP_CODE) : 0;
-        return ['status' => $status, 'body' => is_string($body) ? $body : '', 'retry_after' => $retryAfter];
-    }
-
-    /** Pause zwischen zwei Blöcken (Wikimedia-Richtlinie) */
-    protected function pause(): void
-    {
-        sleep(1);
+        $errno  = curl_errno($ch);
+        $status = $errno === 0 ? (int) curl_getinfo($ch, CURLINFO_HTTP_CODE) : 0;
+        return [
+            'status'      => $status,
+            'body'        => is_string($body) ? $body : '',
+            'retry_after' => $retryAfter,
+            'fehler'      => $errno === 0 ? '' : 'curl ' . $errno . ': ' . curl_error($ch),
+        ];
     }
 
     protected function warten(int $sekunden): void
