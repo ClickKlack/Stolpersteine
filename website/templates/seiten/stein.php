@@ -62,6 +62,7 @@ $dokumentLink = fn(array $d, string $ueberschrift) => $view->teil('teile/dokumen
             <dt>Verlegeort</dt>
             <dd><a href="<?= e(Links::ort($ort)) ?>"><?= e($adresse) ?></a><?= !empty($stein['stadtteil']) ? ', ' . e($stein['stadtteil']) : '' ?>
                 <?php if (!empty($stein['ort_beschreibung'])): ?><br><span class="gedaempft"><?= Format::wikitext($stein['ort_beschreibung']) ?></span><?php endif; ?></dd>
+            <?php if (!empty($ort['bemerkung_historisch'])): ?><dt>Damalige Adresse</dt><dd><?= Format::wikitext($ort['bemerkung_historisch']) ?></dd><?php endif; ?>
             <?php if ($lage): ?><dt>Lage am Ort</dt><dd><?= e($lage) ?> (<a href="<?= e(Links::ort($ort)) ?>#lageplan-titel">Lageplan</a>)</dd><?php endif; ?>
             <?php if (!empty($stein['verlegedatum']) && $stein['zustand'] !== 'kein_stein'): ?><dt>Verlegt am</dt><dd><?= e(Format::datum($stein['verlegedatum'])) ?></dd><?php endif; ?>
         </dl>

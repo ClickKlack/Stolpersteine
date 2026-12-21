@@ -675,9 +675,10 @@ Benutzer in einem Zeitraum getan? Wer hat was freigegeben? Was wurde gelöscht? 
 - **Fototyp „historisch“** (historische Aufnahme des Wohnhauses) in `verlegeort_fotos.typ`. Fotos stellt die AG.
   Quelle/Urheber, Aufnahmejahr (ungefähr) und Nutzungsrecht erfassen; nicht Hauptbild, nicht nach Commons und
   nicht in Zuschnitte/Steineditor, solange keine freie Lizenz vorliegt. Website: eigener Abschnitt „Damals“.
-- **Historische Anschrift:** steht heute als Freitext in `bemerkung_historisch` (205 von 294 Orten) und erscheint nur
-  auf der Ortsseite („Damalige Wohnadresse“), nicht auf der Steinseite. `adresse_alt` (JSON, Zeile unter der Überschrift)
-  ist ungenutzt. In der Produktion sauber bis auf 4 Gebäudenamen statt Anschrift (VO 83, 208, 215, 342).
+- **Historische Anschrift:** steht heute als Freitext in `bemerkung_historisch` (185 von 295 Orten, Stand 21.12.2026) und erscheint auf
+  der Orts- und (seit Dezember 2026) der Steinseite als „Damalige Adresse“. `adresse_alt` (JSON, Zeile unter der
+  Überschrift) ist ungenutzt. In der Produktion sauber; bewusst Gebäudenamen statt Anschrift bei VO 83, 208
+  (Pfeiffersche Stiftungen) und 215 (Gemeindehaus St. Ambrosius). VO 342 („vor dem Eingang“) am 21.12.2026 in die Beschreibung verschoben.
   Zusammen mit der Verlegenummer umstellen.
 
 **Person** (Begriffe Verfolgungsgrund, Schicksal, Sterbeort mit dem Nutzer abgestimmt):

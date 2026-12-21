@@ -177,6 +177,11 @@ final class WebsiteSeitenTest extends WebsiteTestCase
         $this->assertStringContainsString('<strong>Externes Angebot:</strong>', $html);
         $this->assertStringContainsString('zur Webseite von Landeshauptstadt Magdeburg (example.org) – Sie verlassen damit dieses Angebot', $html);
         $this->assertStringContainsString('Breiter Weg', $html);
+        // Damalige Adresse des Verlegeorts steht auch auf der Steinseite, nicht nur auf der Ortsseite
+        $this->assertStringContainsString('<dt>Damalige Adresse</dt><dd>Breiter Weg 140</dd>', $html);
+        $this->assertStringContainsString('<h2>Damalige Adresse</h2>', $this->seite('/ort/' . $this->id['ort_breiter_weg'] . '-breiter-weg-12'), 'Ortsseite: gleiche Bezeichnung');
+        $ohne = $this->seite("/stein/{$this->id['s_abel']}-kurt-abel");
+        $this->assertStringNotContainsString('Damalige Adresse', $ohne, 'Ort ohne Angabe: keine leere Zeile');
     }
 
     public function testNachweiseInArchivenNurOeffentliche(): void
